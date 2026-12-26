@@ -16,7 +16,7 @@ import {
   loadProgress,
   type StudentProgressState,
 } from "@/lib/progress";
-import { getRecommendedNextStep } from "@/lib/recommender";
+import { buildDailyStudyPlan, getRecommendedNextStep } from "@/lib/recommender";
 import { ProgressRing } from "@/components/ProgressRing";
 
 interface HomeClientProps {
@@ -110,6 +110,8 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
   const recommendation = featuredChapter
     ? getRecommendedNextStep(featuredChapter, chapterProg)
     : null;
+  const dailyPlan = featuredChapter ? buildDailyStudyPlan(featuredChapter, chapterProg) : [];
+  const nextPlanItem = dailyPlan.find((item) => !item.done) || dailyPlan[0];
 
   const objectiveCount = featuredChapter
     ? featuredChapter.questions.filter((q) => q.type !== "written").length
@@ -282,10 +284,16 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  href={recommendation.href}
+                  href={nextPlanItem ? nextPlanItem.href : recommendation.href}
                   className="inline-flex min-h-[50px] items-center justify-center rounded-xl bg-[#1d4ed8] px-6 text-base font-bold text-white shadow-sm transition-all hover:bg-[#1e40af] active:scale-[0.98]"
                 >
-                  Continue Learning →
+                  Start Today’s Plan →
+                </Link>
+                <Link
+                  href={recommendation.href}
+                  className="inline-flex min-h-[50px] items-center justify-center rounded-xl border border-[#bfdbfe] bg-white px-4 text-sm font-semibold text-[#1d4ed8] hover:bg-[#eff6ff]"
+                >
+                  Continue Learning
                 </Link>
                 <Link
                   href={`/chapter/${featuredChapter.id}`}
@@ -294,6 +302,37 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
                   View all steps
                 </Link>
               </div>
+
+              {dailyPlan.length > 0 && (
+                <div className="mt-4 rounded-xl border border-[#e5e7eb] bg-white/95 p-4">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#4b5563]">
+                    Today’s study plan
+                  </p>
+                  <ol className="space-y-1.5 text-sm">
+                    {dailyPlan.map((item, idx) => (
+                      <li key={item.id}>
+                        <Link
+                          href={item.href}
+                          className={`flex items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-[#f8f7f4] ${
+                            item.done ? "text-[#15803d] line-through opacity-80" : "font-medium text-[#111827]"
+                          }`}
+                        >
+                          <span
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                              item.done
+                                ? "bg-[#dcfce7] text-[#15803d]"
+                                : "bg-[#eff6ff] text-[#1d4ed8]"
+                            }`}
+                          >
+                            {item.done ? "✓" : idx + 1}
+                          </span>
+                          <span>{item.text}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
             </div>
 
             <div className="flex shrink-0 items-center gap-4 self-start rounded-2xl border border-[#e5e7eb] bg-white/90 p-4 sm:self-center">
@@ -354,19 +393,19 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
           <p className="mb-4 text-xs font-bold uppercase tracking-wider text-[#4b5563]">
             Your Guided Journey
           </p>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-5 gap-1 sm:gap-2">
             {journeySteps.map((step) => {
               const isCurrent = recommendation?.stepKey === step.key;
               return (
                 <Link
                   key={step.key}
                   href={step.href}
-                  className={`flex flex-col items-center rounded-xl p-2 text-center transition-all hover:bg-[#f8f7f4] ${
+                  className={`flex flex-col items-center rounded-xl px-1 py-2 text-center transition-all hover:bg-[#f8f7f4] sm:p-2 ${
                     isCurrent ? "bg-[#eff6ff] ring-1 ring-[#bfdbfe]" : ""
                   }`}
                 >
                   <span
-                    className={`flex h-11 w-11 items-center justify-center rounded-full text-lg ${
+                    className={`flex h-10 w-10 items-center justify-center rounded-full text-base sm:h-11 sm:w-11 sm:text-lg ${
                       step.done
                         ? "bg-[#dcfce7] text-[#15803d]"
                         : isCurrent
@@ -377,7 +416,7 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
                     {step.done ? "✓" : step.icon}
                   </span>
                   <span
-                    className={`mt-1.5 text-xs font-semibold ${
+                    className={`mt-1.5 text-[10px] font-semibold leading-tight sm:text-xs ${
                       isCurrent ? "text-[#1d4ed8]" : "text-[#374151]"
                     }`}
                   >

@@ -5,9 +5,9 @@ import type { ChapterContent, ChapterEvent, ChapterPlace } from "@/lib/content";
 import {
   getChapterProgress,
   loadProgress,
-  markMapCompleted,
   markMatchesCompleted,
   markTimelineCompleted,
+  recordMapAttempt,
   recordMcqAnswer,
 } from "@/lib/progress";
 import { PageHeader } from "@/components/PageHeader";
@@ -75,6 +75,9 @@ export function PlayClient({ chapter }: PlayClientProps) {
   const mapRef = useRef<HTMLDivElement | null>(null);
   const [placeIdx, setPlaceIdx] = useState(0);
   const [foundPlaces, setFoundPlaces] = useState<string[]>([]);
+  const [missedPlaces, setMissedPlaces] = useState<string[]>([]);
+  const [placeAttempts, setPlaceAttempts] = useState<Record<string, number>>({});
+  const [revealedPlaceId, setRevealedPlaceId] = useState<string | null>(null);
   const [lastTap, setLastTap] = useState<{ x: number; y: number; ok: boolean } | null>(null);
   const [mapMessage, setMapMessage] = useState("");
 
@@ -84,6 +87,13 @@ export function PlayClient({ chapter }: PlayClientProps) {
   }, [chapter.matches]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const m = params.get("mode");
+      if (m === "map" || m === "timeline" || m === "match" || m === "fill" || m === "tf") {
+        setMode(m);
+      }
+    }
     const state = loadProgress();
     const prog = getChapterProgress(state, chapter.id);
     setCorrectIds(prog.mcqCorrect);
@@ -91,9 +101,9 @@ export function PlayClient({ chapter }: PlayClientProps) {
     if (prog.matchesCompleted) {
       setMatchedLefts(chapter.matches.map((m) => m.left));
     }
-    if (prog.mapCompleted) {
-      setFoundPlaces(chapter.places.map((p) => p.id));
-    }
+    setFoundPlaces(prog.mapFound);
+    setMissedPlaces(prog.mapMistakes);
+    setPlaceAttempts(prog.mapAttempts);
   }, [chapter.id, chapter.matches, chapter.places]);
 
   const activeMcqs = useMemo(() => {
@@ -161,28 +171,49 @@ export function PlayClient({ chapter }: PlayClientProps) {
   }
 
   const currentPlace: ChapterPlace | undefined = chapter.places[placeIdx];
+  const currentPlaceAttempts = currentPlace ? placeAttempts[currentPlace.id] || 0 : 0;
+  const resolvedPlacesCount = new Set([...foundPlaces, ...missedPlaces]).size;
+  const isPlaceLocked = currentPlace ? revealedPlaceId === currentPlace.id : false;
+
+  function advanceToNextPlace() {
+    setRevealedPlaceId(null);
+    setLastTap(null);
+    setMapMessage("");
+    setPlaceIdx((prev) => (prev + 1 < chapter.places.length ? prev + 1 : 0));
+  }
 
   function handleMapClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (!currentPlace || !mapRef.current) return;
+    if (!currentPlace || !mapRef.current || isPlaceLocked) return;
+    if (resolvedPlacesCount >= chapter.places.length) return;
+
     const rect = mapRef.current.getBoundingClientRect();
     const xPct = Math.round(((e.clientX - rect.left) / rect.width) * 100);
     const yPct = Math.round(((e.clientY - rect.top) / rect.height) * 100);
 
     const dist = Math.hypot(xPct - currentPlace.x, yPct - currentPlace.y);
-    const isHit = dist <= 11; // generous radius for easy tapping
+    const isHit = dist <= 11;
     setLastTap({ x: xPct, y: yPct, ok: isHit });
 
+    const updated = recordMapAttempt(chapter.id, currentPlace.id, isHit, chapter.places.length);
+    const prog = getChapterProgress(updated, chapter.id);
+    setFoundPlaces(prog.mapFound);
+    setMissedPlaces(prog.mapMistakes);
+    setPlaceAttempts(prog.mapAttempts);
+
     if (isHit) {
-      const nextFound = Array.from(new Set([...foundPlaces, currentPlace.id]));
-      setFoundPlaces(nextFound);
-      setMapMessage(`Spot on! You found ${currentPlace.name}.`);
-      if (nextFound.length === chapter.places.length) {
-        markMapCompleted(chapter.id);
-      } else {
-        setPlaceIdx((prev) => (prev + 1 < chapter.places.length ? prev + 1 : 0));
-      }
+      setMapMessage(`Nice work! You found ${currentPlace.name}.`);
+      setRevealedPlaceId(currentPlace.id);
+      return;
+    }
+
+    const attemptsNow = prog.mapAttempts[currentPlace.id] || 1;
+    if (attemptsNow === 1) {
+      setMapMessage("Not quite. Try again.");
+    } else if (attemptsNow === 2) {
+      setMapMessage("Look at the region carefully. One more try.");
     } else {
-      setMapMessage(`Not quite — try tapping closer to ${currentPlace.name}.`);
+      setRevealedPlaceId(currentPlace.id);
+      setMapMessage(`Here is ${currentPlace.name}. Added to your revision list.`);
     }
   }
 
@@ -724,30 +755,32 @@ export function PlayClient({ chapter }: PlayClientProps) {
             <ProgressBar
               value={foundPlaces.length}
               max={chapter.places.length}
-              label="Places located"
+              label={`${foundPlaces.length} of ${chapter.places.length} places found`}
             />
           </div>
 
           <div className="rounded-xl border border-[#e5e7eb] bg-white p-5 sm:p-6">
-            {currentPlace && foundPlaces.length < chapter.places.length ? (
+            {currentPlace && resolvedPlacesCount < chapter.places.length ? (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-lg font-bold text-[#111827]">
-                  Tap on the map to locate:{" "}
-                  <span className="text-[#1d4ed8]">{currentPlace.name}</span>
+                  Locate <span className="text-[#1d4ed8]">{currentPlace.name}</span>
                 </p>
-                <span className="text-sm text-[#4b5563]">
-                  ({foundPlaces.length}/{chapter.places.length} found)
+                <span className="rounded-lg bg-[#f3f4f6] px-3 py-1 text-sm font-semibold tabular-nums text-[#374151]">
+                  Attempts: {currentPlaceAttempts}/3
                 </span>
               </div>
             ) : (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#bbf7d0] bg-[#f0fdf4] p-3.5">
                 <span className="font-semibold text-[#15803d]">
-                  All {chapter.places.length} places located!
+                  Map activity finished! ({foundPlaces.length} of {chapter.places.length} places found)
                 </span>
                 <button
                   type="button"
                   onClick={() => {
                     setFoundPlaces([]);
+                    setMissedPlaces([]);
+                    setPlaceAttempts({});
+                    setRevealedPlaceId(null);
                     setPlaceIdx(0);
                     setLastTap(null);
                     setMapMessage("");
@@ -764,8 +797,10 @@ export function PlayClient({ chapter }: PlayClientProps) {
               onClick={handleMapClick}
               role="button"
               tabIndex={0}
-              aria-label="Interactive blank map"
-              className="relative w-full cursor-crosshair overflow-hidden rounded-xl border border-[#d1d5db]"
+              aria-label="Interactive blank world map"
+              className={`relative w-full overflow-hidden rounded-xl border border-[#d1d5db] ${
+                isPlaceLocked ? "cursor-default" : "cursor-crosshair"
+              }`}
             >
               <img
                 src="/maps/world.svg"
@@ -774,31 +809,74 @@ export function PlayClient({ chapter }: PlayClientProps) {
                 draggable={false}
               />
 
+              {/* Discovered places (green markers) */}
               {chapter.places
                 .filter((p) => foundPlaces.includes(p.id))
                 .map((p) => (
                   <div
                     key={p.id}
                     style={{ left: `${p.x}%`, top: `${p.y}%` }}
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                    className="animate-pop-in pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
                   >
-                    <span className="block h-3.5 w-3.5 rounded-full border-2 border-white bg-[#15803d] shadow" />
-                    <span className="mt-0.5 block whitespace-nowrap rounded bg-[#111827]/85 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                    <span className="block h-4 w-4 rounded-full border-2 border-white bg-[#15803d] shadow" />
+                    <span className="mt-0.5 block whitespace-nowrap rounded bg-[#14532d]/90 px-1.5 py-0.5 text-[11px] font-semibold text-white">
                       {p.name}
                     </span>
                   </div>
                 ))}
 
+              {/* Revealed missed places after 3rd wrong attempt (amber marker) */}
+              {chapter.places
+                .filter((p) => p.id === revealedPlaceId && !foundPlaces.includes(p.id))
+                .map((p) => (
+                  <div
+                    key={p.id}
+                    style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                    className="animate-pop-in pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                  >
+                    <span className="block h-4 w-4 rounded-full border-2 border-white bg-[#b45309] shadow" />
+                    <span className="mt-0.5 block whitespace-nowrap rounded bg-[#92400e]/95 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                      {p.name}
+                    </span>
+                  </div>
+                ))}
+
+              {/* Wrong tap indicator */}
               {lastTap && !lastTap.ok && (
                 <div
                   style={{ left: `${lastTap.x}%`, top: `${lastTap.y}%` }}
-                  className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#b91c1c]"
+                  className="animate-gentle-nudge pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#b91c1c]"
                 />
               )}
             </div>
 
             {mapMessage && (
-              <p className="mt-3 text-sm font-medium text-[#374151]">{mapMessage}</p>
+              <div
+                className={`mt-4 rounded-xl border p-3.5 text-sm ${
+                  lastTap?.ok
+                    ? "animate-pop-in border-[#bbf7d0] bg-[#f0fdf4] text-[#14532d]"
+                    : isPlaceLocked
+                    ? "animate-pop-in border-[#fde68a] bg-[#fffbeb] text-[#92400e]"
+                    : "animate-gentle-nudge border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]"
+                }`}
+              >
+                <p className="font-semibold">{mapMessage}</p>
+                {isPlaceLocked && currentPlace?.explanation && (
+                  <p className="mt-1">{currentPlace.explanation}</p>
+                )}
+              </div>
+            )}
+
+            {isPlaceLocked && currentPlace && resolvedPlacesCount < chapter.places.length && (
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  onClick={advanceToNextPlace}
+                  className="min-h-[48px] rounded-xl bg-[#1d4ed8] px-5 text-base font-semibold text-white hover:bg-[#1e40af]"
+                >
+                  Continue →
+                </button>
+              </div>
             )}
           </div>
         </section>

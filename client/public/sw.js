@@ -2,6 +2,7 @@ const CACHE_NAME = "tn10-social-v1";
 const STATIC_ASSETS = [
   "/",
   "/social-science",
+  "/topics",
   "/chapter/history-01",
   "/chapter/history-01/learn",
   "/chapter/history-01/remember",

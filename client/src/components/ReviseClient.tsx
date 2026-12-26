@@ -43,6 +43,12 @@ export function ReviseClient({ chapter }: ReviseClientProps) {
     return chapter.events.filter((e) => targetIds.has(e.id));
   }, [chapter.events, dueIds, prog]);
 
+  const missedPlaces = useMemo(() => {
+    if (!prog) return [];
+    const targetIds = new Set([...prog.mapMistakes, ...prog.weakItems]);
+    return chapter.places.filter((p) => targetIds.has(p.id));
+  }, [chapter.places, prog]);
+
   const quickFive = useMemo(
     () => chapter.questions.filter((q) => q.type === "mcq" || q.type === "tf").slice(0, 5),
     [chapter.questions]
@@ -67,10 +73,10 @@ export function ReviseClient({ chapter }: ReviseClientProps) {
 
       <section className="rounded-xl border border-[#e5e7eb] bg-white p-5">
         <h2 className="text-lg font-bold text-[#111827]">
-          Items to strengthen ({weakQuestions.length + dueFlashcards.length})
+          Items to strengthen ({weakQuestions.length + dueFlashcards.length + missedPlaces.length})
         </h2>
 
-        {weakQuestions.length === 0 && dueFlashcards.length === 0 ? (
+        {weakQuestions.length === 0 && dueFlashcards.length === 0 && missedPlaces.length === 0 ? (
           <p className="mt-2 text-base text-[#4b5563]">
             Nothing is due right now. Try the 5-question quick revision below!
           </p>
@@ -178,6 +184,37 @@ export function ReviseClient({ chapter }: ReviseClientProps) {
                       <p className="font-medium">{ev.text}</p>
                       {ev.trick && <p className="mt-1 text-xs">Memory trick: {ev.trick}</p>}
                     </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {missedPlaces.map((pl) => {
+              const isRevealed = Boolean(revealedIds[pl.id]);
+              return (
+                <div key={pl.id} className="rounded-xl border border-[#fed7aa] bg-[#fff7ed] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-[#c2410c]">Map Place: {pl.name}</p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedIds((prev) => ({ ...prev, [pl.id]: !prev[pl.id] }))
+                        }
+                        className="min-h-[36px] rounded-lg bg-[#c2410c] px-3 text-xs font-semibold text-white"
+                      >
+                        {isRevealed ? "Hide" : "Show hint"}
+                      </button>
+                      <Link
+                        href={`/chapter/${chapter.id}/play?mode=map`}
+                        className="inline-flex min-h-[36px] items-center rounded-lg border border-[#fdba74] bg-white px-3 text-xs font-semibold text-[#c2410c]"
+                      >
+                        Practise on map →
+                      </Link>
+                    </div>
+                  </div>
+                  {isRevealed && pl.explanation && (
+                    <p className="animate-pop-in mt-2 text-sm text-[#9a3412]">{pl.explanation}</p>
                   )}
                 </div>
               );

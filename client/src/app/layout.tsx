@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   title: "Class 10 Social Science | Samacheer Kalvi",
   description: "Simple notes, flashcards, interactive games, and exam practice for Class 10 Social Science.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/icons/icon-192.png",
+  },
 };
 
 export const viewport: Viewport = {

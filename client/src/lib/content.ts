@@ -36,6 +36,7 @@ export interface ChapterPlace {
   map: string;
   x: number;
   y: number;
+  explanation?: string;
 }
 
 export interface ChapterQuestion {

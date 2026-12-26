@@ -112,8 +112,16 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
         subtitle="Guided flow: Understand → Practise → Remember → Write → Revise."
       />
 
-      <section className="rounded-xl border border-[#e5e7eb] bg-white p-5">
-        <ProgressBar value={doneItems} max={totalItems} label="Overall chapter progress" />
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#bfdbfe] bg-[#eff6ff]/60 p-5">
+        <div className="min-w-[220px] flex-1">
+          <ProgressBar value={doneItems} max={totalItems} label="Overall chapter progress" />
+        </div>
+        <Link
+          href={recommendation.href}
+          className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#1d4ed8] px-5 text-base font-bold text-white hover:bg-[#1e40af]"
+        >
+          {recommendation.ctaLabel} →
+        </Link>
       </section>
 
       <section aria-label="Chapter activities" className="space-y-3">

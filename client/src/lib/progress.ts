@@ -19,6 +19,9 @@ export interface ChapterProgress {
   mcqHits: number;
   matchesCompleted: boolean;
   timelineCompleted: boolean;
+  mapAttempts: Record<string, number>;
+  mapMistakes: string[];
+  mapFound: string[];
   mapCompleted: boolean;
   writtenDone: string[];
   weakItems: string[];
@@ -66,6 +69,9 @@ export function emptyChapterProgress(): ChapterProgress {
     mcqHits: 0,
     matchesCompleted: false,
     timelineCompleted: false,
+    mapAttempts: {},
+    mapMistakes: [],
+    mapFound: [],
     mapCompleted: false,
     writtenDone: [],
     weakItems: [],
@@ -82,6 +88,9 @@ function normalizeChapterProgress(raw?: Partial<ChapterProgress>): ChapterProgre
     notesRead: raw.notesRead || [],
     flashcardsDone: raw.flashcardsDone || [],
     mcqCorrect: raw.mcqCorrect || [],
+    mapAttempts: raw.mapAttempts || {},
+    mapMistakes: raw.mapMistakes || [],
+    mapFound: raw.mapFound || [],
     writtenDone: raw.writtenDone || [],
     weakItems: raw.weakItems || [],
     itemStats: raw.itemStats || {},
@@ -250,6 +259,9 @@ function mergeChapterProgress(local: ChapterProgress, remote?: Partial<ChapterPr
     mcqHits: Math.max(local.mcqHits, srv.mcqHits),
     matchesCompleted: local.matchesCompleted || srv.matchesCompleted,
     timelineCompleted: local.timelineCompleted || srv.timelineCompleted,
+    mapAttempts: { ...srv.mapAttempts, ...local.mapAttempts },
+    mapMistakes: Array.from(new Set([...local.mapMistakes, ...srv.mapMistakes])),
+    mapFound: Array.from(new Set([...local.mapFound, ...srv.mapFound])),
     mapCompleted: local.mapCompleted || srv.mapCompleted,
     writtenDone,
     weakItems,
@@ -460,6 +472,64 @@ export function markTimelineCompleted(chapterId: string): StudentProgressState {
     chapters: {
       ...base.chapters,
       [chapterId]: { ...current, timelineCompleted: true },
+    },
+  });
+}
+
+export function recordMapAttempt(
+  chapterId: string,
+  placeId: string,
+  isCorrect: boolean,
+  totalPlaces: number
+): StudentProgressState {
+  const base = touchStreak(loadProgress());
+  const current = getChapterProgress(base, chapterId);
+  const prevAttempts = current.mapAttempts[placeId] || 0;
+  const nextAttempts = isCorrect ? prevAttempts : Math.min(3, prevAttempts + 1);
+
+  const mapFound = isCorrect
+    ? Array.from(new Set([...current.mapFound, placeId]))
+    : current.mapFound;
+
+  const failedThreeTimes = !isCorrect && nextAttempts >= 3;
+  const mapMistakes = isCorrect
+    ? current.mapMistakes.filter((id) => id !== placeId)
+    : failedThreeTimes
+    ? Array.from(new Set([...current.mapMistakes, placeId]))
+    : current.mapMistakes;
+
+  const weakItems = isCorrect
+    ? current.weakItems.filter((id) => id !== placeId)
+    : failedThreeTimes
+    ? Array.from(new Set([...current.weakItems, placeId]))
+    : current.weakItems;
+
+  const resolvedCount = new Set([...mapFound, ...mapMistakes]).size;
+  const mapCompleted = current.mapCompleted || resolvedCount >= totalPlaces;
+
+  enqueueAttempt({
+    subject: "social-science",
+    chapterId,
+    activity: "map",
+    questionId: placeId,
+    isCorrect,
+    score: isCorrect ? 1 : 0,
+  });
+  void flushAttemptQueue();
+
+  return saveProgress({
+    ...base,
+    chapters: {
+      ...base.chapters,
+      [chapterId]: {
+        ...current,
+        mapAttempts: { ...current.mapAttempts, [placeId]: nextAttempts },
+        mapFound,
+        mapMistakes,
+        weakItems,
+        mapCompleted,
+        itemStats: updateItemStats(current.itemStats, placeId, isCorrect),
+      },
     },
   });
 }

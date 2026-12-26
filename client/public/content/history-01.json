@@ -176,42 +176,48 @@
       "name": "Great Britain",
       "map": "world",
       "x": 18,
-      "y": 30
+      "y": 30,
+      "explanation": "Great Britain was a leading Triple Entente power in Western Europe (textbook p. 4)."
     },
     {
       "id": "p2",
       "name": "Germany",
       "map": "world",
       "x": 35,
-      "y": 38
+      "y": 38,
+      "explanation": "Germany was the central European power in the Triple Alliance (textbook p. 4, 9)."
     },
     {
       "id": "p3",
       "name": "France",
       "map": "world",
       "x": 26,
-      "y": 46
+      "y": 46,
+      "explanation": "France bordered Germany in Western Europe and hosted the Paris Peace Conference (textbook p. 9)."
     },
     {
       "id": "p4",
       "name": "Italy",
       "map": "world",
       "x": 37,
-      "y": 56
+      "y": 56,
+      "explanation": "Italy is a peninsula in Southern Europe extending into the Mediterranean Sea (textbook p. 4)."
     },
     {
       "id": "p5",
       "name": "Morocco",
       "map": "world",
       "x": 18,
-      "y": 78
+      "y": 78,
+      "explanation": "Morocco is in North-West Africa, where European colonial rivalry took place (textbook p. 5)."
     },
     {
       "id": "p6",
       "name": "Turkey",
       "map": "world",
       "x": 61,
-      "y": 57
+      "y": 57,
+      "explanation": "Turkey (the Ottoman Empire) lies between Europe and West Asia (textbook p. 10)."
     }
   ],
   "questions": [

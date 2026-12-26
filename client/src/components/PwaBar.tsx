@@ -80,25 +80,24 @@ export function PwaBar() {
   const isConnected = online && backendReachable;
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white px-3 py-1 font-medium text-[#374151]">
+    <div className="space-y-2 text-xs text-[#4b5563]">
+      <div className="flex items-center gap-2 px-1">
         <span
-          className={`h-2 w-2 rounded-full ${isConnected ? "bg-[#15803d]" : "bg-[#b45309]"}`}
+          className={`h-2 w-2 shrink-0 rounded-full ${isConnected ? "bg-[#15803d]" : "bg-[#b45309]"}`}
           aria-hidden="true"
         />
-        <span>
-          {isConnected ? "Online" : "Offline mode — progress saved on this device."}
-        </span>
-        {queuedCount > 0 && (
-          <span className="font-semibold text-[#b45309]">· {queuedCount} pending sync</span>
-        )}
+        <span>{isConnected ? "Synced · Online" : "Offline · Saved locally"}</span>
       </div>
+
+      {queuedCount > 0 && (
+        <p className="px-1 font-medium text-[#b45309]">{queuedCount} pending sync</p>
+      )}
 
       {installEvent && (
         <button
           type="button"
           onClick={handleInstallClick}
-          className="min-h-[34px] rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-3 font-semibold text-[#1d4ed8] hover:bg-[#dbeafe]"
+          className="w-full rounded-lg border border-[#e5e7eb] bg-[#f8f9fb] px-3 py-1.5 text-left font-semibold text-[#1d4ed8] hover:bg-[#eef2ff]"
         >
           Install app
         </button>
