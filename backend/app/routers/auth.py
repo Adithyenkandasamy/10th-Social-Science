@@ -1,0 +1,104 @@
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.database import get_db
+from app.models.user import User
+from app.schemas.auth import AuthResponse, GoogleLoginRequest, ProfileUpdateRequest, UserOut
+from app.security import create_session_token, get_current_user, verify_firebase_google_token
+
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        key=settings.cookie_name,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.jwt_expire_days * 24 * 60 * 60,
+        path="/",
+    )
+
+
+@router.post("/google", response_model=AuthResponse)
+def google_login(
+    body: GoogleLoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    claims = verify_firebase_google_token(body.id_token)
+    settings = get_settings()
+
+    firebase_uid = str(claims["sub"])
+    email = str(claims["email"]).strip().lower()
+    display_name = str(claims.get("name") or email.split("@")[0]).strip()
+    is_admin = bool(settings.admin_email and email == settings.admin_email.strip().lower())
+
+    user = db.scalar(select(User).where(User.firebase_uid == firebase_uid))
+    if user is None:
+        user = db.scalar(select(User).where(User.email == email))
+
+    if user is None:
+        user = User(
+            firebase_uid=firebase_uid,
+            email=email,
+            name=display_name,
+            school=None,
+            role="admin" if is_admin else "student",
+            onboarding_completed=False,
+        )
+        db.add(user)
+    else:
+        if user.is_blocked:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Account is blocked",
+            )
+        user.firebase_uid = firebase_uid
+        user.email = email
+        if is_admin and user.role != "admin":
+            user.role = "admin"
+
+    db.commit()
+    db.refresh(user)
+
+    token = create_session_token(user)
+    _set_session_cookie(response, token)
+    return AuthResponse(user=UserOut.model_validate(user))
+
+
+@router.get("/me", response_model=AuthResponse)
+def get_me(current_user: User = Depends(get_current_user)) -> AuthResponse:
+    return AuthResponse(user=UserOut.model_validate(current_user))
+
+
+@router.patch("/profile", response_model=AuthResponse)
+def update_profile(
+    body: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    current_user.name = body.name
+    current_user.school = body.school
+    current_user.onboarding_completed = True
+    db.commit()
+    db.refresh(current_user)
+    return AuthResponse(user=UserOut.model_validate(current_user))
+
+
+@router.post("/logout")
+def logout(response: Response) -> dict[str, bool]:
+    settings = get_settings()
+    response.delete_cookie(
+        key=settings.cookie_name,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path="/",
+    )
+    return {"ok": True}

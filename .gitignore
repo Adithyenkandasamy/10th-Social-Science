@@ -1,4 +1,12 @@
 .env
 .env.local
+.env*.local
 
 Books
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.db
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local

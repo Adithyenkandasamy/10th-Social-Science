@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg[binary]
+google-auth
+requests
+pyjwt
+python-dotenv
+tzdata
