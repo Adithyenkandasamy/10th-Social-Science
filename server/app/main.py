@@ -1,80 +1,83 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.config import Settings
-from app.content_loader import ChapterNotFoundError, ItemNotFoundError, load_chapter_item
-from app.explainer import ExplainService
-from app.rate_limit import SlidingWindowRateLimiter
+from app.db import Database
 
 
-class ExplainRequest(BaseModel):
-    chapterId: str = Field(..., min_length=1, max_length=64)
-    itemId: str = Field(..., min_length=1, max_length=64)
+class ProgressPayload(BaseModel):
+    nickname: str = Field(default="", max_length=64)
+    progress: dict[str, Any] = Field(default_factory=dict)
 
 
-class ExplainResponse(BaseModel):
-    chapterId: str
-    itemId: str
-    explanation: str
-    cached: bool
-    fallback: bool
-
-
-def create_app(settings: Settings | None = None, explain_service: ExplainService | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    database: Database | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or Settings()
-    service = explain_service or ExplainService(cfg)
-    limiter = SlidingWindowRateLimiter(
-        max_requests=cfg.rate_limit_requests,
-        window_seconds=cfg.rate_limit_window_seconds,
-    )
+    db = database or Database(cfg.database_url)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        await db.connect()
+        try:
+            yield
+        finally:
+            await db.close()
 
     app = FastAPI(
-        title="10th Social Science AI Service",
+        title="10th Social Science API",
         version="0.1.0",
-        description="Textbook-grounded simple explanation service for Class 10 Social Science.",
+        description="Progress sync API for the Class 10 Social Science learning website.",
+        lifespan=lifespan,
     )
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origin_list,
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "PUT"],
         allow_headers=["*"],
     )
 
+    @app.get("/")
+    async def root() -> dict[str, str]:
+        return {
+            "service": "10th Social Science API",
+            "status": "ok",
+            "health": "/health",
+            "docs": "/docs",
+        }
+
     @app.get("/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok"}
+        db_status = await db.ping()
+        return {"status": "ok", "database": db_status}
 
-    @app.post("/explain", response_model=ExplainResponse)
-    async def explain(
-        payload: ExplainRequest,
-        request: Request,
-        x_device_id: str | None = Header(default=None),
-    ) -> ExplainResponse:
-        device_key = (x_device_id or "").strip() or (request.client.host if request.client else "anonymous")
-        if not limiter.allow(device_key):
-            raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+    @app.get("/progress/{device_id}")
+    async def get_progress(device_id: str) -> dict[str, Any]:
+        if await db.ping() != "connected":
+            raise HTTPException(status_code=503, detail="Database is not connected.")
+        record = await db.get_progress(device_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Progress not found.")
+        return record
 
-        try:
-            item = load_chapter_item(cfg.resolved_content_dir, payload.chapterId, payload.itemId)
-        except ChapterNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ItemNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-        result = await service.explain(item)
-        return ExplainResponse(
-            chapterId=item.chapter_id,
-            itemId=item.item_id,
-            explanation=result.explanation,
-            cached=result.cached,
-            fallback=result.fallback,
-        )
+    @app.put("/progress/{device_id}")
+    async def put_progress(device_id: str, payload: ProgressPayload) -> dict[str, Any]:
+        if await db.ping() != "connected":
+            raise HTTPException(status_code=503, detail="Database is not connected.")
+        record = await db.upsert_progress(device_id, payload.nickname, payload.progress)
+        if record is None:
+            raise HTTPException(status_code=500, detail="Failed to save progress.")
+        return record
 
     return app
 

@@ -18,5 +18,5 @@ Chapter completion, accuracy, weak topics, daily streak.
 ## Phases
 1. Website foundation (Next.js + TypeScript + Tailwind) + one History chapter: content file, Learn, flashcards, choose, match, progress
 2. Timeline, map, 2 and 5 mark practice, wrong-answer revision, "Pass first" path
-3. AI "Explain simply" (FastAPI), then remaining chapters
+3. Remaining chapters across History, Geography, Civics, Economics
 Later: mobile/PWA offline support, read-aloud, daily challenge, badges, teacher view, tests, Tamil medium

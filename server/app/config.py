@@ -13,21 +13,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    ai_provider: str = "gemini"
-    llm_model: str = "gemini-2.5-flash"
-    llm_api_key: str = ""
-    openai_base_url: str = "https://api.openai.com/v1"
-    content_dir: str = str((SERVER_DIR.parent / "public" / "content").resolve())
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
-    rate_limit_requests: int = 20
-    rate_limit_window_seconds: int = 60
-
-    @property
-    def resolved_content_dir(self) -> Path:
-        path = Path(self.content_dir)
-        if not path.is_absolute():
-            return (SERVER_DIR / path).resolve()
-        return path
+    database_url: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:
