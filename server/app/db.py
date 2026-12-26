@@ -111,9 +111,17 @@ class Database:
     async def ensure_admin(self, username: str, password_hash: str) -> None:
         if self._pool is None or not username.strip():
             return
-        existing = await self.get_user_by_username(username)
-        if existing is None:
-            await self.create_user(username, "Admin", password_hash, role="admin")
+        clean_username = username.lower().strip()
+        async with self._pool.connection() as conn:
+            await conn.execute(
+                """
+                INSERT INTO users (username, display_name, password_hash, role)
+                VALUES (%s, 'Admin', %s, 'admin')
+                ON CONFLICT (username)
+                DO UPDATE SET password_hash = EXCLUDED.password_hash, role = 'admin'
+                """,
+                (clean_username, password_hash),
+            )
 
     async def get_user_progress(self, user_id: int) -> dict[str, Any] | None:
         if self._pool is None:

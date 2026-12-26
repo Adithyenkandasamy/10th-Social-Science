@@ -41,7 +41,7 @@ export interface ChapterPlace {
 export interface ChapterQuestion {
   id: string;
   marks: number;
-  type: "mcq" | "written";
+  type: "mcq" | "fill" | "written";
   q: string;
   options: string[];
   answer: string;

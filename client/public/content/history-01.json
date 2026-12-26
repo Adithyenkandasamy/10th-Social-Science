@@ -81,7 +81,7 @@
       "date": "1894",
       "sortKey": 18940000,
       "text": "Sino-Japanese War: Japan forced a war on China.",
-      "trick": "1894 -> 18 + 94: Japan rises in East Asia.",
+      "trick": "1894 -> Japan rises in East Asia.",
       "page": 2
     },
     {
@@ -234,7 +234,115 @@
       "reviewed": false
     },
     {
-      "id": "q7",
+      "id": "f1",
+      "marks": 1,
+      "type": "fill",
+      "q": "Japan forced a war on China in the year ______.",
+      "options": [],
+      "answer": "1894",
+      "keyPoints": ["1894"],
+      "hint": "Check the Sino-Japanese War on page 2.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "f2",
+      "marks": 1,
+      "type": "fill",
+      "q": "The new state of Albania was created according to the Treaty of ______ signed in May 1913.",
+      "options": [],
+      "answer": "London",
+      "keyPoints": ["London"],
+      "hint": "Capital of Britain.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "f3",
+      "marks": 1,
+      "type": "fill",
+      "q": "Japan entered into an alliance with England in the year ______.",
+      "options": [],
+      "answer": "1902",
+      "keyPoints": ["1902"],
+      "hint": "Two years after 1900.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "f4",
+      "marks": 1,
+      "type": "fill",
+      "q": "In the Balkans ______ had mixed population.",
+      "options": [],
+      "answer": "Macedonia",
+      "keyPoints": ["Macedonia"],
+      "hint": "Balkan states divided this region after the 1913 treaty.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "f5",
+      "marks": 1,
+      "type": "fill",
+      "q": "In the battle of Tannenberg ______ suffered heavy losses.",
+      "options": [],
+      "answer": "Russia",
+      "keyPoints": ["Russia"],
+      "hint": "Germany defeated this country's forces in East Prussia.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "f6",
+      "marks": 1,
+      "type": "fill",
+      "q": "______ as Prime Minister represented France in Paris Peace Conference.",
+      "options": [],
+      "answer": "Clemenceau",
+      "keyPoints": ["Clemenceau"],
+      "hint": "French Prime Minister at the 1919 conference.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "f7",
+      "marks": 1,
+      "type": "fill",
+      "q": "Locarno Treaty was signed in the year ______.",
+      "options": [],
+      "answer": "1925",
+      "keyPoints": ["1925"],
+      "hint": "Mid-1920s peace treaty in Western Europe.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "w1",
+      "marks": 2,
+      "type": "written",
+      "q": "How do you assess the importance of Sino-Japanese War?",
+      "options": [],
+      "answer": "In 1894, Japan forced a war on China and defeated it in the Sino-Japanese War (1894-95). This crushing defeat surprised the world and showed Japan as the strongest power in East Asia.",
+      "keyPoints": [
+        "Japan defeated China in 1894-95",
+        "Surprised the world",
+        "Proved Japan was the strongest power in East Asia"
+      ],
+      "hint": "Write about Japan's victory in 1894-95 and its rise in East Asia.",
+      "priority": "pass",
+      "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "w2",
       "marks": 2,
       "type": "written",
       "q": "Name the countries in the Triple Entente.",
@@ -247,7 +355,7 @@
       "reviewed": false
     },
     {
-      "id": "q8",
+      "id": "w3",
       "marks": 2,
       "type": "written",
       "q": "What were the three militant forms of nationalism in Europe?",
@@ -260,7 +368,41 @@
       "reviewed": false
     },
     {
-      "id": "q9",
+      "id": "w4",
+      "marks": 2,
+      "type": "written",
+      "q": "What do you know of trench warfare?",
+      "options": [],
+      "answer": "Trenches or ditches dug by troops enabled soldiers to safely stand and protect themselves from enemy fire. The Battle of Marne is remembered for trench warfare.",
+      "keyPoints": [
+        "Ditches dug by troops",
+        "Protected soldiers from enemy fire",
+        "Associated with the Battle of Marne"
+      ],
+      "hint": "Explain what trenches were and why soldiers dug them.",
+      "priority": "pass",
+      "page": 15,
+      "reviewed": false
+    },
+    {
+      "id": "w5",
+      "marks": 2,
+      "type": "written",
+      "q": "What was the role of Mustafa Kemal Pasha?",
+      "options": [],
+      "answer": "Mustafa Kemal Pasha opposed the Treaty of Sevres and played a remarkable role in Turkey's rebirth as a nation. He modernised Turkey.",
+      "keyPoints": [
+        "Opposed Treaty of Sevres",
+        "Helped Turkey's rebirth as a nation",
+        "Modernised Turkey"
+      ],
+      "hint": "Focus on how he saved and modernised Turkey after World War I.",
+      "priority": "pass",
+      "page": 15,
+      "reviewed": false
+    },
+    {
+      "id": "w6",
       "marks": 2,
       "type": "written",
       "q": "List out any two causes for the failure of the League of Nations.",
@@ -276,7 +418,7 @@
       "reviewed": false
     },
     {
-      "id": "q10",
+      "id": "d1",
       "marks": 5,
       "type": "written",
       "q": "Discuss the main causes of the First World War.",
@@ -290,6 +432,63 @@
         "Balkan power politics and assassination of Franz Ferdinand"
       ],
       "hint": "Remember: Alliances, Nationalism, Imperialism, Balkans, and the 1914 assassination.",
+      "priority": "more",
+      "page": 15,
+      "reviewed": false
+    },
+    {
+      "id": "d2",
+      "marks": 5,
+      "type": "written",
+      "q": "Highlight the provisions of the Treaty of Versailles relating to Germany.",
+      "options": [],
+      "answer": "1. Germany was found guilty of starting the War and had to pay war reparations. 2. The German army was limited to 100,000 men and a small navy was allowed. 3. Union of Austria and Germany was forbidden. 4. Germany lost all its colonies. 5. Alsace-Lorraine was returned to France, and Poland was recreated.",
+      "keyPoints": [
+        "War guilt and reparations",
+        "Army limited to 100,000 men",
+        "Union with Austria forbidden",
+        "Lost all colonies",
+        "Alsace-Lorraine returned to France"
+      ],
+      "hint": "Cover guilt, money (reparations), army size, and lost land/colonies.",
+      "priority": "more",
+      "page": 15,
+      "reviewed": false
+    },
+    {
+      "id": "d3",
+      "marks": 5,
+      "type": "written",
+      "q": "Explain the course of the Russian Revolution under the leadership of Lenin.",
+      "options": [],
+      "answer": "1. Lenin was influenced by Karl Marx and led the Bolshevik Party. 2. In October 1917, he persuaded the Bolshevik Central Committee for immediate revolution. 3. On 7 November 1917, armed workers and troops seized key buildings including the Winter Palace. 4. On 8 November 1917, a new Communist government took office with Lenin as head. 5. Lenin nationalised industries and banks, distributed land to poor peasants, and signed the Treaty of Brest-Litovsk in March 1918 to exit World War I.",
+      "keyPoints": [
+        "Bolshevik Party led by Lenin",
+        "Seizure of Winter Palace on 7 November 1917",
+        "New Communist government on 8 November 1917",
+        "Nationalised banks/industries and distributed land",
+        "Signed Treaty of Brest-Litovsk (March 1918)"
+      ],
+      "hint": "Cover November 1917 takeover, reforms, and the 1918 peace treaty.",
+      "priority": "more",
+      "page": 15,
+      "reviewed": false
+    },
+    {
+      "id": "d4",
+      "marks": 5,
+      "type": "written",
+      "q": "Estimate the work done by the League of Nations.",
+      "options": [],
+      "answer": "1. Formed in 1920 at Geneva to avoid war and promote cooperation. 2. Settled three disputes between 1920 and 1925: Aaland Islands (given to Finland), Upper Silesia frontier (Poland and Germany), and Greece-Bulgaria border dispute (1925). 3. Worked through the International Court of Justice at The Hague and the International Labour Organisation. 4. Later failed to stop aggression by Japan, Italy, and Germany, and was dissolved in 1946.",
+      "keyPoints": [
+        "Formed in 1920 at Geneva",
+        "Settled Aaland Islands dispute (1920)",
+        "Resolved Upper Silesia frontier",
+        "Stopped Greece-Bulgaria conflict (1925)",
+        "Failed against 1930s aggression; dissolved in 1946"
+      ],
+      "hint": "Mention the 3 successful disputes (1920-1925) and its later failure.",
       "priority": "more",
       "page": 15,
       "reviewed": false

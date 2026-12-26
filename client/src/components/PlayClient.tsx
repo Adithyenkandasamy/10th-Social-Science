@@ -27,8 +27,18 @@ export function PlayClient({ chapter }: PlayClientProps) {
     () => chapter.questions.filter((q) => q.type === "mcq"),
     [chapter.questions]
   );
-  const [mode, setMode] = useState<"mcq" | "match" | "timeline" | "map">("mcq");
+  const allFills = useMemo(
+    () => chapter.questions.filter((q) => q.type === "fill"),
+    [chapter.questions]
+  );
+  const [mode, setMode] = useState<"mcq" | "fill" | "match" | "timeline" | "map">("mcq");
   const [reviewOnly, setReviewOnly] = useState(false);
+
+  // Fill-in-the-blanks state
+  const [fillIdx, setFillIdx] = useState(0);
+  const [fillInput, setFillInput] = useState("");
+  const [fillChecked, setFillChecked] = useState<boolean | null>(null);
+  const [fillHint, setFillHint] = useState(false);
 
   // Progress-backed state
   const [correctIds, setCorrectIds] = useState<string[]>([]);
@@ -168,6 +178,7 @@ export function PlayClient({ chapter }: PlayClientProps) {
 
   const tabs: Array<{ id: typeof mode; label: string }> = [
     { id: "mcq", label: `Choose (${allMcqs.length})` },
+    { id: "fill", label: `Fill (${allFills.length})` },
     { id: "match", label: `Match (${chapter.matches.length})` },
     { id: "timeline", label: "Timeline" },
     { id: "map", label: `Map (${chapter.places.length})` },
@@ -304,6 +315,94 @@ export function PlayClient({ chapter }: PlayClientProps) {
                 {qIdx + 1 < activeMcqs.length ? "Next question →" : "Restart quiz"}
               </button>
             </div>
+          </div>
+        </section>
+      )}
+
+      {mode === "fill" && allFills[fillIdx] && (
+        <section className="rounded-xl border border-[#e5e7eb] bg-white p-5 sm:p-6">
+          <div className="mb-3 flex items-center justify-between text-sm text-[#4b5563]">
+            <span className="font-semibold tabular-nums">
+              Fill in the blank {fillIdx + 1} of {allFills.length}
+            </span>
+            <span className="rounded bg-[#f3f4f6] px-2 py-0.5 text-xs font-medium tabular-nums">
+              1 mark · p. {allFills[fillIdx].page}
+            </span>
+          </div>
+
+          <h2 className="text-xl font-bold leading-snug text-[#111827]">{allFills[fillIdx].q}</h2>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const current = allFills[fillIdx];
+              const ok = fillInput.trim().toLowerCase() === current.answer.trim().toLowerCase();
+              setFillChecked(ok);
+              const updated = recordMcqAnswer(chapter.id, current.id, ok);
+              setCorrectIds(getChapterProgress(updated, chapter.id).mcqCorrect);
+            }}
+            className="mt-4 flex flex-wrap gap-2.5"
+          >
+            <input
+              type="text"
+              value={fillInput}
+              onChange={(e) => {
+                setFillInput(e.target.value);
+                setFillChecked(null);
+              }}
+              placeholder="Type your answer"
+              className="min-h-[48px] flex-1 rounded-lg border border-[#d1d5db] bg-white px-3.5 text-base text-[#111827] focus:border-[#1d4ed8] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="min-h-[48px] rounded-lg bg-[#1d4ed8] px-5 text-base font-semibold text-white hover:bg-[#1e40af]"
+            >
+              Check
+            </button>
+          </form>
+
+          {fillChecked !== null && (
+            <div
+              className={`mt-4 rounded-lg border p-3.5 text-base font-medium ${
+                fillChecked
+                  ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d]"
+                  : "border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]"
+              }`}
+            >
+              {fillChecked
+                ? `Correct! The answer is ${allFills[fillIdx].answer}.`
+                : "Not quite yet. Check the hint and try again!"}
+            </div>
+          )}
+
+          {fillHint && (
+            <div className="mt-3 rounded-lg border border-[#fde68a] bg-[#fffbeb] p-3.5 text-sm text-[#92400e]">
+              <span className="font-semibold">Hint: </span>
+              {allFills[fillIdx].hint}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setFillHint((prev) => !prev)}
+              className="min-h-[44px] rounded-lg border border-[#d1d5db] bg-white px-4 text-sm font-semibold text-[#374151]"
+            >
+              {fillHint ? "Hide hint" : "Show hint"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setFillInput("");
+                setFillChecked(null);
+                setFillHint(false);
+                setFillIdx((prev) => (prev + 1 < allFills.length ? prev + 1 : 0));
+              }}
+              className="min-h-[48px] rounded-lg bg-[#1d4ed8] px-5 text-base font-semibold text-white hover:bg-[#1e40af]"
+            >
+              {fillIdx + 1 < allFills.length ? "Next →" : "Restart"}
+            </button>
           </div>
         </section>
       )}
