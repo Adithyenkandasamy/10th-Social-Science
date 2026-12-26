@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { ChapterContent } from "@/lib/content";
+import { getChapterProgress, loadProgress, markFlashcardDone } from "@/lib/progress";
+import { PageHeader } from "@/components/PageHeader";
+import { ProgressBar } from "@/components/ProgressBar";
+
+interface RememberClientProps {
+  chapter: ChapterContent;
+}
+
+export function RememberClient({ chapter }: RememberClientProps) {
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [masteredIds, setMasteredIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const state = loadProgress();
+    setMasteredIds(getChapterProgress(state, chapter.id).flashcardsDone);
+  }, [chapter.id]);
+
+  const cards = chapter.events;
+  const current = cards[index];
+
+  function handleMark(known: boolean) {
+    if (!current) return;
+    const updated = markFlashcardDone(chapter.id, current.id, known);
+    setMasteredIds(getChapterProgress(updated, chapter.id).flashcardsDone);
+    setFlipped(false);
+    setIndex((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
+  }
+
+  return (
+    <main className="space-y-6">
+      <PageHeader
+        backHref={`/chapter/${chapter.id}`}
+        backLabel="Chapter"
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Unit 1", href: `/chapter/${chapter.id}` },
+          { label: "Remember" },
+        ]}
+        title="Remember: Flashcards"
+        subtitle="Test your memory of key dates and events. Tap the card to flip."
+      />
+
+      <section className="rounded-xl border border-[#e5e7eb] bg-white p-5">
+        <ProgressBar value={masteredIds.length} max={cards.length} label="Cards mastered" />
+      </section>
+
+      {current && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between text-sm text-[#4b5563]">
+            <span className="font-semibold tabular-nums">
+              Card {index + 1} of {cards.length}
+            </span>
+            {masteredIds.includes(current.id) && (
+              <span className="rounded-md bg-[#f0fdf4] px-2.5 py-1 text-xs font-semibold text-[#15803d]">
+                Mastered ✓
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setFlipped((prev) => !prev)}
+            className="flex min-h-[240px] w-full flex-col items-center justify-center rounded-2xl border border-[#d1d5db] bg-white p-6 text-center transition-colors hover:border-[#1d4ed8]"
+          >
+            {!flipped ? (
+              <>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#1d4ed8]">
+                  Date / Year
+                </span>
+                <p className="mt-3 text-3xl font-bold tabular-nums text-[#111827]">
+                  {current.date}
+                </p>
+                <p className="mt-5 text-sm font-medium text-[#4b5563]">
+                  Tap card to see what happened
+                </p>
+              </>
+            ) : (
+              <div className="max-w-lg space-y-3">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#15803d]">
+                  {current.date} · Textbook p. {current.page}
+                </span>
+                <p className="text-xl font-bold leading-snug text-[#111827]">{current.text}</p>
+                {current.trick && (
+                  <p className="rounded-lg border border-[#fde68a] bg-[#fffbeb] px-3.5 py-2.5 text-sm text-[#92400e]">
+                    <span className="font-semibold">Memory trick: </span>
+                    {current.trick}
+                  </p>
+                )}
+              </div>
+            )}
+          </button>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => handleMark(false)}
+              className="min-h-[48px] rounded-lg border border-[#d1d5db] bg-white px-4 text-base font-semibold text-[#374151] hover:bg-[#f3f4f6]"
+            >
+              Review again later
+            </button>
+            <button
+              type="button"
+              onClick={() => handleMark(true)}
+              className="min-h-[48px] rounded-lg bg-[#1d4ed8] px-4 text-base font-semibold text-white hover:bg-[#1e40af]"
+            >
+              Got it ✓
+            </button>
+          </div>
+        </section>
+      )}
+
+      <div className="flex justify-end">
+        <Link
+          href={`/chapter/${chapter.id}/play`}
+          className="inline-flex min-h-[48px] items-center rounded-lg border border-[#d1d5db] bg-white px-5 text-base font-semibold text-[#111827] hover:bg-[#f3f4f6]"
+        >
+          Next: Play (Quiz & Match) →
+        </Link>
+      </div>
+    </main>
+  );
+}

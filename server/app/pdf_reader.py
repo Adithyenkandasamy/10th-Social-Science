@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -16,12 +17,6 @@ class BookNotFoundError(FileNotFoundError):
     """Raised when a requested textbook PDF is not found."""
 
 
-@dataclass(frozen=True)
-class PdfPageText:
-    page: int
-    text: str
-
-
 def _resolve_book_path(books_dir: Path, book_id: str) -> Path:
     filename = BOOK_MAP.get(book_id.lower())
     if not filename:
@@ -30,6 +25,29 @@ def _resolve_book_path(books_dir: Path, book_id: str) -> Path:
     if not path.is_file():
         raise BookNotFoundError(f"Textbook PDF not found: {filename}")
     return path
+
+
+def _extract_pages_pdftotext(path: Path, start: int, end: int) -> list[str] | None:
+    if shutil.which("pdftotext") is None:
+        return None
+    proc = subprocess.run(
+        ["pdftotext", "-f", str(start), "-l", str(end), str(path), "-"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    raw_pages = proc.stdout.split("\x0c")
+    # pdftotext appends a trailing form-feed after the last page
+    if raw_pages and raw_pages[-1] == "":
+        raw_pages.pop()
+    return [page.strip() for page in raw_pages]
+
+
+def _extract_page_pypdf(reader: PdfReader, page_num: int) -> str:
+    try:
+        return (reader.pages[page_num - 1].extract_text() or "").strip()
+    except Exception:
+        return ""
 
 
 def list_books(books_dir: Path) -> list[dict[str, Any]]:
@@ -59,10 +77,18 @@ def read_book_pages(books_dir: Path, book_id: str, start: int, end: int) -> dict
         raise ValueError(f"Invalid page range {start}..{end} for {total_pages} pages.")
 
     capped_end = min(end, start + 14, total_pages)
-    pages = [
-        {"page": page_num, "text": (reader.pages[page_num - 1].extract_text() or "").strip()}
-        for page_num in range(start, capped_end + 1)
-    ]
+    extracted = _extract_pages_pdftotext(path, start, capped_end)
+    if extracted is not None and len(extracted) == (capped_end - start + 1):
+        pages = [
+            {"page": page_num, "text": text}
+            for page_num, text in zip(range(start, capped_end + 1), extracted)
+        ]
+    else:
+        pages = [
+            {"page": page_num, "text": _extract_page_pypdf(reader, page_num)}
+            for page_num in range(start, capped_end + 1)
+        ]
+
     return {
         "bookId": book_id.lower(),
         "totalPages": total_pages,
@@ -80,10 +106,12 @@ def search_book(books_dir: Path, book_id: str, query: str, limit: int = 10) -> d
 
     path = _resolve_book_path(books_dir, book_id)
     reader = PdfReader(str(path))
-    matches: list[dict[str, Any]] = []
+    total_pages = len(reader.pages)
+    extracted = _extract_pages_pdftotext(path, 1, total_pages)
 
-    for idx, page in enumerate(reader.pages, start=1):
-        text = page.extract_text() or ""
+    matches: list[dict[str, Any]] = []
+    for idx in range(1, total_pages + 1):
+        text = extracted[idx - 1] if extracted is not None and idx - 1 < len(extracted) else _extract_page_pypdf(reader, idx)
         pos = text.lower().find(needle)
         if pos != -1:
             snippet_start = max(0, pos - 80)
