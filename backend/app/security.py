@@ -1,14 +1,23 @@
 from datetime import datetime, timedelta, timezone
+import socket
 from fastapi import Depends, HTTPException, Request, status
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 import jwt
+import requests
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+import urllib3.util.connection as urllib3_conn
 
 from app.config import get_settings
 from app.database import get_db
 from app.models.user import User
+
+
+# Force IPv4 when host IPv6 DNS hangs so Google public-cert fetches don't stall
+urllib3_conn.allowed_gai_family = lambda: socket.AF_INET
+_google_session = requests.Session()
+_google_request = google_requests.Request(session=_google_session)
 
 
 def verify_firebase_google_token(token: str) -> dict:
@@ -17,7 +26,7 @@ def verify_firebase_google_token(token: str) -> dict:
     try:
         claims = google_id_token.verify_firebase_token(
             token,
-            google_requests.Request(),
+            _google_request,
             audience=settings.firebase_project_id,
         )
     except Exception as exc:

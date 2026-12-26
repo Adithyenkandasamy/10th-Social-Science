@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
 import logging
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from fastapi.responses import JSONResponse
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -14,6 +15,7 @@ from app.seed import seed_syllabus
 
 
 logger = logging.getLogger(__name__)
+REQUIRED_TABLES = {"users", "subjects", "lessons", "lesson_progress"}
 
 
 @asynccontextmanager
@@ -21,7 +23,14 @@ async def lifespan(_: FastAPI):
     try:
         with SessionLocal() as db:
             db.execute(text("SELECT 1"))
-            seed_syllabus(db)
+            existing_tables = set(inspect(db.bind).get_table_names())
+            if REQUIRED_TABLES.issubset(existing_tables):
+                seed_syllabus(db)
+            else:
+                logger.warning(
+                    "Database schema is missing Step 1 tables (%s). Run Alembic migrations.",
+                    sorted(REQUIRED_TABLES - existing_tables),
+                )
     except SQLAlchemyError as exc:
         logger.warning("Database not ready on startup (run migrations once PostgreSQL is up): %s", exc)
     yield
@@ -34,6 +43,24 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    @app.exception_handler(ProgrammingError)
+    async def handle_programming_error(_: Request, exc: ProgrammingError):
+        logger.exception("Database schema mismatch: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "detail": "Database tables are not migrated yet. Reset or point DATABASE_URL to a clean database and run: uv run alembic upgrade head"
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_: Request, exc: Exception):
+        logger.exception("Unhandled server error: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"detail": "Internal server error"},
+        )
 
     app.add_middleware(
         CORSMiddleware,
@@ -54,11 +81,17 @@ def create_app() -> FastAPI:
     def health(db: Session = Depends(get_db)) -> dict[str, str]:
         try:
             db.execute(text("SELECT 1"))
+            existing_tables = set(inspect(db.bind).get_table_names())
         except SQLAlchemyError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Database connection failed",
             ) from exc
+        if not REQUIRED_TABLES.issubset(existing_tables):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database tables missing; run: uv run alembic upgrade head",
+            )
         return {"status": "ok", "database": "connected"}
 
     return app

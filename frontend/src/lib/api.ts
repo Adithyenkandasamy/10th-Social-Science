@@ -38,7 +38,12 @@ export interface SubjectDetail extends SubjectSummary {
 }
 
 function resolveApiBase(): string {
-  const configured = process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000";
+  // In the browser, use Next.js same-origin rewrite (/backend -> FastAPI) so httpOnly cookies
+  // and requests never break across localhost vs 127.0.0.1 or CORS preflights.
+  if (typeof window !== "undefined") {
+    return "/backend";
+  }
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim() || "http://127.0.0.1:8000";
   return configured.replace(/\/+$/, "");
 }
 

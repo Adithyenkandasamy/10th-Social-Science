@@ -1,0 +1,44 @@
+{
+  "verified": false,
+  "subject": "history",
+  "number": 1,
+  "title": "Outbreak of World War I and Its Aftermath",
+  "sections": [
+    {"title": "Why did countries compete?", "text": "Capitalist countries needed raw materials and markets. They raced to capture colonies, and this led to clashes between the great powers of Europe."},
+    {"title": "Rise of Japan", "text": "Japan became a powerful imperial country in Asia. It fought China (1894) and later defeated Russia (1904-05)."},
+    {"title": "Two camps in Europe", "text": "Europe split into two sides. Triple Alliance: Germany, Austria-Hungary and Italy. Triple Entente: Britain, France and Russia."},
+    {"title": "Causes of the war", "text": "Aggressive nationalism, Germany's aggressive policy, France's anger over losing Alsace and Lorraine, and power politics in the Balkans."},
+    {"title": "How it ended", "text": "Germany's submarine attacks brought the USA into the war in 1917. The Allies won. The Paris Peace Conference made the Treaty of Versailles with Germany."},
+    {"title": "After the war", "text": "The Russian Revolution of 1917 changed Russia. The League of Nations was set up to prevent wars and keep peace."}
+  ],
+  "words": [
+    {"word": "Monopoly", "meaning": "Complete control by one person or group"},
+    {"word": "Devastating", "meaning": "Causing great destruction"},
+    {"word": "Jingoism", "meaning": "Blind patriotism with an aggressive foreign policy"},
+    {"word": "Chauvinism", "meaning": "Extreme patriotism"},
+    {"word": "Repulse", "meaning": "To drive back an attack"},
+    {"word": "Torpedo", "meaning": "To attack or sink a ship with an underwater weapon"}
+  ],
+  "timeline": [
+    {"year": "1894", "event": "Sino-Japanese War begins"},
+    {"year": "1902", "event": "Japan makes an alliance with England"},
+    {"year": "1904", "event": "Russo-Japanese War begins"},
+    {"year": "1914", "event": "First World War begins"},
+    {"year": "1917", "event": "USA enters the war; Russian Revolution"},
+    {"year": "1919", "event": "Treaty of Versailles"},
+    {"year": "1920", "event": "League of Nations starts working"},
+    {"year": "1925", "event": "Locarno Treaty signed"}
+  ],
+  "mcq": [
+    {"q": "Which three major empires were shattered by the end of the First World War?", "options": ["Germany, Austria-Hungary and the Ottomans", "Germany, Austria-Hungary and Russia", "Spain, Portugal and Italy", "Germany, Austria-Hungary and Italy"], "answer": "Germany, Austria-Hungary and the Ottomans"},
+    {"q": "Which country became the strongest in East Asia towards the end of the 19th century?", "options": ["China", "Japan", "Korea", "Mongolia"], "answer": "Japan"},
+    {"q": "Who said imperialism is the highest stage of capitalism?", "options": ["Lenin", "Marx", "Sun Yat-sen", "Mao Tse-tung"], "answer": "Lenin"},
+    {"q": "What is the Battle of the Marne remembered for?", "options": ["Air warfare", "Trench warfare", "Submarine warfare", "Ship warfare"], "answer": "Trench warfare"},
+    {"q": "Which country did the first Secretary General of the League of Nations belong to?", "options": ["Britain", "France", "Netherlands", "USA"], "answer": "Britain"},
+    {"q": "Which country was expelled from the League of Nations for attacking Finland?", "options": ["Germany", "Russia", "Italy", "France"], "answer": "Russia"}
+  ],
+  "written": [
+    {"q": "Name the countries in the Triple Entente.", "marks": 2, "answer": "Britain, France and Russia."},
+    {"q": "Explain the causes of the First World War.", "marks": 5, "answer": "1. Competition for colonies and markets. 2. Rival alliances in Europe. 3. Aggressive nationalism. 4. Germany's aggressive attitude. 5. France's hostility over Alsace and Lorraine. 6. Power politics in the Balkans. 7. Immediate cause: the assassination of Archduke Franz Ferdinand in 1914."}
+  ]
+}
