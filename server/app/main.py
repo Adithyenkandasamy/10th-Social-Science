@@ -19,9 +19,14 @@ from app.google_oauth import (
     build_google_authorize_url,
     create_oauth_state,
     exchange_code_for_google_identity,
+    verify_firebase_id_token,
     verify_oauth_state,
 )
 from app.pdf_reader import BookNotFoundError, list_books, read_book_pages, search_book
+
+
+class FirebaseLoginPayload(BaseModel):
+    idToken: str = Field(..., min_length=20)
 
 
 class OnboardingPayload(BaseModel):
@@ -260,6 +265,30 @@ def create_app(
     @app.get("/auth/google/status")
     async def google_auth_status() -> dict[str, bool]:
         return {"configured": cfg.google_oauth_configured}
+
+    @app.post("/auth/firebase")
+    async def firebase_login(payload: FirebaseLoginPayload) -> dict[str, Any]:
+        await require_db()
+        try:
+            identity = verify_firebase_id_token(payload.idToken, cfg.firebase_project_id)
+        except (jwt.PyJWTError, ValueError) as exc:
+            raise HTTPException(status_code=401, detail="Invalid or expired Firebase sign-in token.") from exc
+
+        user = await db.get_or_create_google_user(identity["sub"], identity["name"])
+        if user is None or not user.get("is_active", True):
+            raise HTTPException(status_code=403, detail="Account is inactive or unavailable.")
+
+        token = create_access_token(
+            user_id=user["id"],
+            username=user["username"],
+            role="student",
+            secret=cfg.jwt_secret,
+            expire_hours=cfg.jwt_expire_hours,
+        )
+        return {
+            "token": token,
+            "user": _serialize_user(user),
+        }
 
     @app.get("/auth/google/login")
     async def google_login():

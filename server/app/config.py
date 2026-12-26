@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://127.0.0.1:8001/auth/google/callback"
+    firebase_project_id: str = ""
     frontend_url: str = "http://localhost:3000"
 
     @property

@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
 import type { ChapterContent, SubjectInfo } from "@/lib/content";
-import { clearAuth, getAuth, type AuthSession } from "@/lib/auth";
+import { clearAuth, getAuth, loginWithFirebaseToken, type AuthSession } from "@/lib/auth";
+import { getFirebaseAuth } from "@/lib/firebase";
 import {
   computeAccuracy,
   computeLocalBadges,
@@ -37,6 +39,27 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
       }
       void hydrateProgressFromServer().then((synced) => setProgress(synced));
     }
+
+    const fbAuth = getFirebaseAuth();
+    if (!fbAuth) return;
+    const unsub = onAuthStateChanged(fbAuth, async (fbUser) => {
+      if (fbUser && !getAuth()) {
+        try {
+          const idToken = await fbUser.getIdToken();
+          const syncedSession = await loginWithFirebaseToken(idToken);
+          setAuth(syncedSession);
+          if (syncedSession.user.onboardingCompleted === false) {
+            window.location.href = "/onboarding";
+            return;
+          }
+          const merged = await hydrateProgressFromServer();
+          setProgress(merged);
+        } catch {
+          // Ignore silent refresh failures when offline.
+        }
+      }
+    });
+    return () => unsub();
   }, []);
 
   function handleLogout() {

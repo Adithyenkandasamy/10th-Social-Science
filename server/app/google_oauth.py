@@ -9,6 +9,41 @@ import jwt
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
+_firebase_jwk_client = jwt.PyJWKClient(FIREBASE_JWKS_URL, cache_keys=True)
+
+
+def verify_firebase_id_token(id_token: str, project_id: str = "") -> dict[str, str]:
+    """Verify a Firebase ID token against Google's Secure Token public JWKS."""
+    signing_key = _firebase_jwk_client.get_signing_key_from_jwt(id_token)
+    clean_pid = project_id.strip()
+    if clean_pid:
+        claims = jwt.decode(
+            id_token,
+            signing_key.key,
+            algorithms=["RS256"],
+            audience=clean_pid,
+            issuer=f"https://securetoken.google.com/{clean_pid}",
+        )
+    else:
+        claims = jwt.decode(
+            id_token,
+            signing_key.key,
+            algorithms=["RS256"],
+            options={"verify_aud": False},
+        )
+        iss = str(claims.get("iss", ""))
+        if not iss.startswith("https://securetoken.google.com/"):
+            raise ValueError("Invalid Firebase token issuer")
+
+    sub = str(claims.get("sub", "")).strip()
+    if not sub:
+        raise ValueError("Firebase token missing sub")
+    return {
+        "sub": sub,
+        "name": str(claims.get("name", "")).strip() or "Student",
+        "email": str(claims.get("email", "")).strip(),
+    }
 
 
 def create_oauth_state(secret: str) -> str:

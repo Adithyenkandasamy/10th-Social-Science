@@ -481,3 +481,27 @@ def test_google_oauth_and_student_onboarding(tmp_path: Path) -> None:
         cb2 = client.get(f"/auth/google/callback?code=abc&state={state}", follow_redirects=False)
         assert cb2.status_code == 302
         assert len([u for u in fake_db.users if u.get("google_sub") == "google-sub-12345"]) == 1
+
+
+def test_firebase_google_login(tmp_path: Path, monkeypatch) -> None:
+    import app.main as main_mod
+
+    monkeypatch.setattr(
+        main_mod,
+        "verify_firebase_id_token",
+        lambda id_token, project_id="": {"sub": "fb-uid-999", "name": "Divya", "email": "divya@example.com"},
+    )
+    settings = Settings(content_dir=str(tmp_path), database_url="", jwt_secret="test-secret-key-for-jwt-1234567890")
+    fake_db = FakeDatabase()
+    with TestClient(create_app(settings=settings, database=fake_db)) as client:
+        res = client.post("/auth/firebase", json={"idToken": "x" * 32})
+        assert res.status_code == 200
+        body = res.json()
+        assert body["user"]["role"] == "student"
+        assert body["user"]["displayName"] == "Divya"
+        assert body["user"]["onboardingCompleted"] is False
+
+        # Re-login reuses the same student account
+        res2 = client.post("/auth/firebase", json={"idToken": "x" * 32})
+        assert res2.status_code == 200
+        assert res2.json()["user"]["id"] == body["user"]["id"]

@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { signInWithPopup } from "firebase/auth";
 import {
   checkGoogleAuthStatus,
   getGoogleLoginUrl,
   loginUser,
+  loginWithFirebaseToken,
   registerStudent,
 } from "@/lib/auth";
+import { getFirebaseAuth, googleProvider, isFirebaseConfigured } from "@/lib/firebase";
 import { hydrateProgressFromServer } from "@/lib/progress";
 import { PageHeader } from "@/components/PageHeader";
 
@@ -29,11 +32,38 @@ export default function LoginPage() {
     void checkGoogleAuthStatus().then((ok) => setGoogleConfigured(ok));
   }, []);
 
-  function handleContinueWithGoogle() {
+  async function handleContinueWithGoogle() {
     setGoogleNotice("");
+    setError("");
+    const fbAuth = getFirebaseAuth();
+    if (isFirebaseConfigured() && fbAuth) {
+      setLoading(true);
+      try {
+        const cred = await signInWithPopup(fbAuth, googleProvider);
+        const idToken = await cred.user.getIdToken();
+        const session = await loginWithFirebaseToken(idToken);
+        await hydrateProgressFromServer();
+        if (!session.user.onboardingCompleted) {
+          router.push("/onboarding");
+        } else {
+          router.push("/social-science");
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Google sign-in failed.";
+        if (message.includes("popup-closed-by-user")) {
+          setGoogleNotice("Google sign-in was cancelled. You can try again anytime.");
+        } else {
+          setGoogleNotice(message);
+        }
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (googleConfigured === false) {
       setGoogleNotice(
-        "Google sign-in is not configured on this local server yet. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env, or use username sign-in below for local testing."
+        "Google sign-in is not configured yet. Check client/.env.local or use username sign-in below."
       );
       setShowUsernameForm(true);
       return;

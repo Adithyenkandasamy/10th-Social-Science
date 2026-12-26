@@ -1,5 +1,8 @@
 "use client";
 
+import { signOut as firebaseSignOut } from "firebase/auth";
+import { getFirebaseAuth } from "@/lib/firebase";
+
 export interface AuthUser {
   id: number;
   username: string;
@@ -59,7 +62,25 @@ export function saveAuth(session: AuthSession): void {
 export function clearAuth(): void {
   if (typeof window !== "undefined") {
     window.localStorage.removeItem(AUTH_KEY);
+    const fbAuth = getFirebaseAuth();
+    if (fbAuth) {
+      void firebaseSignOut(fbAuth).catch(() => undefined);
+    }
   }
+}
+
+export async function loginWithFirebaseToken(idToken: string): Promise<AuthSession> {
+  const res = await fetch(`${API_BASE}/auth/firebase`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Could not sign in with Google.");
+  }
+  saveAuth(data as AuthSession);
+  return data as AuthSession;
 }
 
 export async function checkGoogleAuthStatus(): Promise<boolean> {
