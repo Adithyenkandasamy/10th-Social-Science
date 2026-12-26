@@ -6,8 +6,14 @@ services:
     container_name: tn10-backend
     env_file:
       - ./server/.env
+    environment:
+      CONTENT_DIR: /content
+      BOOKS_DIR: /books
     ports:
       - "${BACKEND_PORT:-8001}:8000"
+    volumes:
+      - ./public/content:/content:ro
+      - ./Books:/books:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 10s

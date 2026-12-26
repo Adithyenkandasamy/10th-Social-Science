@@ -13,8 +13,24 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    content_dir: str = str((SERVER_DIR.parent / "public" / "content").resolve())
+    books_dir: str = str((SERVER_DIR.parent / "Books").resolve())
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     database_url: str = ""
+
+    @property
+    def resolved_content_dir(self) -> Path:
+        path = Path(self.content_dir)
+        if not path.is_absolute():
+            return (SERVER_DIR / path).resolve()
+        return path
+
+    @property
+    def resolved_books_dir(self) -> Path:
+        path = Path(self.books_dir)
+        if not path.is_absolute():
+            return (SERVER_DIR / path).resolve()
+        return path
 
     @property
     def cors_origin_list(self) -> list[str]:
