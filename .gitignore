@@ -13,5 +13,8 @@ server/.venv/
 
 # Next.js / Node
 node_modules/
+client/node_modules/
 .next/
+client/.next/
 out/
+client/out/

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ChapterContent, SubjectInfo } from "@/lib/content";
+import { clearAuth, getAuth, type AuthSession } from "@/lib/auth";
 import {
   computeAccuracy,
   getChapterProgress,
+  hydrateProgressFromServer,
   loadProgress,
-  setNickname,
   type StudentProgressState,
 } from "@/lib/progress";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -18,24 +19,21 @@ interface HomeClientProps {
 }
 
 export function HomeClient({ subjects, featuredChapter }: HomeClientProps) {
+  const [auth, setAuth] = useState<AuthSession | null>(null);
   const [progress, setProgress] = useState<StudentProgressState | null>(null);
-  const [nameInput, setNameInput] = useState("");
-  const [editingName, setEditingName] = useState(false);
 
   useEffect(() => {
-    const loaded = loadProgress();
-    setProgress(loaded);
-    setNameInput(loaded.nickname);
-    if (!loaded.nickname) {
-      setEditingName(true);
+    const session = getAuth();
+    setAuth(session);
+    setProgress(loadProgress());
+    if (session?.user.role === "student") {
+      void hydrateProgressFromServer().then((synced) => setProgress(synced));
     }
   }, []);
 
-  function handleSaveName(e: React.FormEvent) {
-    e.preventDefault();
-    const updated = setNickname(nameInput);
-    setProgress(updated);
-    setEditingName(false);
+  function handleLogout() {
+    clearAuth();
+    setAuth(null);
   }
 
   const chapterProg =
@@ -44,61 +42,73 @@ export function HomeClient({ subjects, featuredChapter }: HomeClientProps) {
     ? featuredChapter.notes.length +
       featuredChapter.events.length +
       featuredChapter.questions.filter((q) => q.type === "mcq").length +
-      (featuredChapter.matches.length > 0 ? 1 : 0)
+      featuredChapter.questions.filter((q) => q.type === "written").length +
+      (featuredChapter.matches.length > 0 ? 1 : 0) +
+      2
     : 0;
   const doneItems = chapterProg
     ? chapterProg.notesRead.length +
       chapterProg.flashcardsDone.length +
       chapterProg.mcqCorrect.length +
-      (chapterProg.matchesCompleted ? 1 : 0)
+      chapterProg.writtenDone.length +
+      (chapterProg.matchesCompleted ? 1 : 0) +
+      (chapterProg.timelineCompleted ? 1 : 0) +
+      (chapterProg.mapCompleted ? 1 : 0)
     : 0;
   const accuracy = chapterProg ? computeAccuracy(chapterProg) : null;
 
   return (
     <main className="space-y-8">
       <header className="border-b border-[#e5e7eb] pb-6">
-        <p className="text-sm font-semibold uppercase tracking-wide text-[#1d4ed8]">
-          Tamil Nadu Class 10 · English Medium
-        </p>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-bold tracking-tight text-[#111827]">
-            {progress?.nickname ? `Welcome back, ${progress.nickname}` : "Social Science Study Desk"}
-          </h1>
-          {progress?.nickname && !editingName && (
-            <button
-              type="button"
-              onClick={() => setEditingName(true)}
-              className="min-h-[40px] rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#4b5563] hover:text-[#111827]"
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold uppercase tracking-wide text-[#1d4ed8]">
+            Tamil Nadu Class 10 · English Medium
+          </p>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/admin"
+              className="min-h-[38px] inline-flex items-center rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#4b5563] hover:text-[#111827]"
             >
-              Change name
-            </button>
-          )}
+              Admin
+            </Link>
+            {auth ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="min-h-[38px] rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#4b5563] hover:text-[#111827]"
+              >
+                Sign out
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                className="min-h-[38px] inline-flex items-center rounded-lg bg-[#1d4ed8] px-3.5 text-sm font-semibold text-white hover:bg-[#1e40af]"
+              >
+                Student Sign In
+              </Link>
+            )}
+          </div>
         </div>
+
+        <h1 className="mt-3 text-3xl font-bold tracking-tight text-[#111827]">
+          {auth ? `Welcome back, ${auth.user.displayName}` : "Social Science Study Desk"}
+        </h1>
         <p className="mt-1.5 text-base text-[#4b5563]">
           Simple notes, flashcards, and step-by-step practice straight from your textbook.
         </p>
 
-        {editingName && (
-          <form onSubmit={handleSaveName} className="mt-4 flex flex-wrap items-center gap-2.5">
-            <label htmlFor="nickname-input" className="sr-only">
-              Your nickname
-            </label>
-            <input
-              id="nickname-input"
-              type="text"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              placeholder="Enter a nickname (no login needed)"
-              maxLength={32}
-              className="min-h-[48px] flex-1 rounded-lg border border-[#d1d5db] bg-white px-3.5 text-base text-[#111827] placeholder:text-[#9ca3af] focus:border-[#1d4ed8] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="min-h-[48px] rounded-lg bg-[#1d4ed8] px-5 text-base font-semibold text-white hover:bg-[#1e40af]"
+        {!auth && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-4">
+            <p className="text-sm font-medium text-[#1e40af]">
+              Sign in as a student to save your daily streak and progress across devices.
+            </p>
+            <Link
+              href="/login"
+              className="inline-flex min-h-[40px] items-center rounded-lg bg-[#1d4ed8] px-4 text-sm font-semibold text-white hover:bg-[#1e40af]"
             >
-              Save
-            </button>
-          </form>
+              Sign in / Register
+            </Link>
+          </div>
         )}
       </header>
 
@@ -137,7 +147,7 @@ export function HomeClient({ subjects, featuredChapter }: HomeClientProps) {
                 <h3 className="mt-2 text-xl font-bold text-[#111827]">{featuredChapter.title}</h3>
                 <p className="mt-1 text-base text-[#4b5563]">
                   {featuredChapter.notes.length} short notes · {featuredChapter.events.length} flashcards ·{" "}
-                  {featuredChapter.questions.filter((q) => q.type === "mcq").length} quiz questions
+                  {featuredChapter.questions.length} questions
                 </p>
               </div>
               <Link

@@ -1,5 +1,14 @@
 "use client";
 
+import { API_BASE, getAuth } from "@/lib/auth";
+
+export interface ItemStats {
+  attempts: number;
+  correct: number;
+  lastSeen: string;
+  dueDate: string;
+}
+
 export interface ChapterProgress {
   notesRead: string[];
   flashcardsDone: string[];
@@ -7,7 +16,11 @@ export interface ChapterProgress {
   mcqAttempts: number;
   mcqHits: number;
   matchesCompleted: boolean;
+  timelineCompleted: boolean;
+  mapCompleted: boolean;
+  writtenDone: string[];
   weakItems: string[];
+  itemStats: Record<string, ItemStats>;
 }
 
 export interface StudentProgressState {
@@ -19,16 +32,19 @@ export interface StudentProgressState {
 }
 
 const STORAGE_KEY = "tn10_social_progress_v1";
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+
+function addDaysIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return addDaysIso(0);
 }
 
 function yesterdayIso(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
+  return addDaysIso(-1);
 }
 
 function createDeviceId(): string {
@@ -46,7 +62,26 @@ export function emptyChapterProgress(): ChapterProgress {
     mcqAttempts: 0,
     mcqHits: 0,
     matchesCompleted: false,
+    timelineCompleted: false,
+    mapCompleted: false,
+    writtenDone: [],
     weakItems: [],
+    itemStats: {},
+  };
+}
+
+function normalizeChapterProgress(raw?: Partial<ChapterProgress>): ChapterProgress {
+  const base = emptyChapterProgress();
+  if (!raw) return base;
+  return {
+    ...base,
+    ...raw,
+    notesRead: raw.notesRead || [],
+    flashcardsDone: raw.flashcardsDone || [],
+    mcqCorrect: raw.mcqCorrect || [],
+    writtenDone: raw.writtenDone || [],
+    weakItems: raw.weakItems || [],
+    itemStats: raw.itemStats || {},
   };
 }
 
@@ -75,12 +110,16 @@ export function loadProgress(): StudentProgressState {
       return initial;
     }
     const parsed = JSON.parse(raw) as Partial<StudentProgressState>;
+    const normalizedChapters: Record<string, ChapterProgress> = {};
+    for (const [key, value] of Object.entries(parsed.chapters || {})) {
+      normalizedChapters[key] = normalizeChapterProgress(value);
+    }
     return {
       deviceId: parsed.deviceId || createDeviceId(),
       nickname: parsed.nickname || "",
       streak: typeof parsed.streak === "number" ? parsed.streak : 0,
       lastStudyDate: parsed.lastStudyDate || "",
-      chapters: parsed.chapters || {},
+      chapters: normalizedChapters,
     };
   } catch {
     return {
@@ -106,10 +145,52 @@ function touchStreak(state: StudentProgressState): StudentProgressState {
   };
 }
 
+function updateItemStats(
+  statsMap: Record<string, ItemStats>,
+  itemId: string,
+  isCorrect: boolean
+): Record<string, ItemStats> {
+  const prev = statsMap[itemId] || { attempts: 0, correct: 0, lastSeen: "", dueDate: "" };
+  const attempts = prev.attempts + 1;
+  const correct = prev.correct + (isCorrect ? 1 : 0);
+  const dueOffset = !isCorrect ? 1 : correct >= 2 ? 7 : 3;
+  return {
+    ...statsMap,
+    [itemId]: {
+      attempts,
+      correct,
+      lastSeen: todayIso(),
+      dueDate: addDaysIso(dueOffset),
+    },
+  };
+}
+
 async function syncToBackend(state: StudentProgressState): Promise<void> {
-  if (typeof window === "undefined" || !state.deviceId) {
+  if (typeof window === "undefined") {
     return;
   }
+  const auth = getAuth();
+  if (auth?.token && auth.user.role === "student") {
+    try {
+      await fetch(`${API_BASE}/me/progress`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${auth.token}`,
+        },
+        body: JSON.stringify({
+          streak: state.streak,
+          lastStudyDate: state.lastStudyDate,
+          progress: state.chapters,
+        }),
+      });
+      return;
+    } catch {
+      // Offline; localStorage remains the fallback.
+    }
+  }
+
+  if (!state.deviceId) return;
   try {
     await fetch(`${API_BASE}/progress/${encodeURIComponent(state.deviceId)}`, {
       method: "PUT",
@@ -128,9 +209,49 @@ async function syncToBackend(state: StudentProgressState): Promise<void> {
   }
 }
 
+export async function hydrateProgressFromServer(): Promise<StudentProgressState> {
+  const local = loadProgress();
+  const auth = getAuth();
+  if (!auth?.token || auth.user.role !== "student") {
+    return local;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/me/progress`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    if (!res.ok) return local;
+    const data = (await res.json()) as {
+      streak?: number;
+      lastStudyDate?: string;
+      progress?: Record<string, Partial<ChapterProgress>>;
+    };
+    const normalizedChapters: Record<string, ChapterProgress> = {};
+    for (const [key, value] of Object.entries(data.progress || {})) {
+      normalizedChapters[key] = normalizeChapterProgress(value);
+    }
+    const merged: StudentProgressState = {
+      ...local,
+      nickname: auth.user.displayName,
+      streak: typeof data.streak === "number" ? data.streak : local.streak,
+      lastStudyDate: data.lastStudyDate || local.lastStudyDate,
+      chapters: Object.keys(normalizedChapters).length > 0 ? normalizedChapters : local.chapters,
+    };
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    }
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
 export function saveProgress(nextState: StudentProgressState): StudentProgressState {
   if (typeof window !== "undefined") {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+    } catch {
+      // Ignore storage quota / blocked storage errors.
+    }
     void syncToBackend(nextState);
   }
   return nextState;
@@ -142,7 +263,7 @@ export function setNickname(nickname: string): StudentProgressState {
 }
 
 export function getChapterProgress(state: StudentProgressState, chapterId: string): ChapterProgress {
-  return state.chapters[chapterId] || emptyChapterProgress();
+  return normalizeChapterProgress(state.chapters[chapterId]);
 }
 
 export function markNoteRead(chapterId: string, noteId: string): StudentProgressState {
@@ -181,6 +302,7 @@ export function markFlashcardDone(chapterId: string, eventId: string, known: boo
         ...current,
         flashcardsDone,
         weakItems,
+        itemStats: updateItemStats(current.itemStats, eventId, known),
       },
     },
   });
@@ -206,6 +328,7 @@ export function recordMcqAnswer(chapterId: string, questionId: string, isCorrect
         mcqAttempts: current.mcqAttempts + 1,
         mcqHits: current.mcqHits + (isCorrect ? 1 : 0),
         weakItems,
+        itemStats: updateItemStats(current.itemStats, questionId, isCorrect),
       },
     },
   });
@@ -218,12 +341,53 @@ export function markMatchesCompleted(chapterId: string): StudentProgressState {
     ...base,
     chapters: {
       ...base.chapters,
-      [chapterId]: {
-        ...current,
-        matchesCompleted: true,
-      },
+      [chapterId]: { ...current, matchesCompleted: true },
     },
   });
+}
+
+export function markTimelineCompleted(chapterId: string): StudentProgressState {
+  const base = touchStreak(loadProgress());
+  const current = getChapterProgress(base, chapterId);
+  return saveProgress({
+    ...base,
+    chapters: {
+      ...base.chapters,
+      [chapterId]: { ...current, timelineCompleted: true },
+    },
+  });
+}
+
+export function markMapCompleted(chapterId: string): StudentProgressState {
+  const base = touchStreak(loadProgress());
+  const current = getChapterProgress(base, chapterId);
+  return saveProgress({
+    ...base,
+    chapters: {
+      ...base.chapters,
+      [chapterId]: { ...current, mapCompleted: true },
+    },
+  });
+}
+
+export function markWrittenDone(chapterId: string, questionId: string): StudentProgressState {
+  const base = touchStreak(loadProgress());
+  const current = getChapterProgress(base, chapterId);
+  const writtenDone = Array.from(new Set([...current.writtenDone, questionId]));
+  return saveProgress({
+    ...base,
+    chapters: {
+      ...base.chapters,
+      [chapterId]: { ...current, writtenDone },
+    },
+  });
+}
+
+export function getDueItemIds(progress: ChapterProgress): string[] {
+  const today = todayIso();
+  return Object.entries(progress.itemStats)
+    .filter(([, stats]) => stats.dueDate && stats.dueDate <= today)
+    .map(([id]) => id);
 }
 
 export function computeAccuracy(progress: ChapterProgress): number | null {

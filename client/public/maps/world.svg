@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" fill="none">
+  <rect width="1000" height="520" fill="#eef4fa" />
+  <!-- Simplified original blank map of Europe, North Africa, and West Asia for Class 10 History -->
+  <!-- Great Britain & Ireland -->
+  <path d="M165 135 L188 118 L202 145 L210 185 L185 198 L162 182 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <path d="M132 152 L152 146 L154 176 L134 180 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Iberian Peninsula (Spain/Portugal) -->
+  <path d="M130 282 L225 276 L236 335 L155 352 L124 328 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- France -->
+  <path d="M210 205 L292 195 L312 248 L285 282 L225 276 L198 242 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Germany & Central Europe -->
+  <path d="M292 155 L385 150 L405 215 L360 238 L312 248 L292 195 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Scandinavia -->
+  <path d="M310 42 L410 35 L435 110 L355 132 L305 105 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Italy -->
+  <path d="M332 252 L378 248 L412 318 L392 342 L365 305 L335 280 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Austria-Hungary / Balkans -->
+  <path d="M385 205 L485 198 L515 268 L455 318 L415 285 L378 248 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Eastern Europe / Russia -->
+  <path d="M405 90 L760 75 L790 235 L535 245 L485 198 L385 150 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Turkey (Anatolia) -->
+  <path d="M528 272 L675 265 L690 318 L535 322 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- North Africa (Morocco -> Egypt) -->
+  <path d="M125 368 L245 362 L390 375 L560 368 L620 445 L115 450 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+  <!-- Middle East -->
+  <path d="M645 325 L790 322 L830 435 L645 430 Z" fill="#f8f7f4" stroke="#9ca3af" stroke-width="2" />
+</svg>
