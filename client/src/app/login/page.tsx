@@ -242,11 +242,8 @@ export default function LoginPage() {
           )}
         </div>
 
-        <div className="border-t border-[#e5e7eb] pt-4 text-sm text-[#4b5563]">
-          Admin access?{" "}
-          <Link href="/admin" className="font-semibold text-[#1d4ed8] hover:underline">
-            Go to Admin Dashboard →
-          </Link>
+        <div className="border-t border-[#e5e7eb] pt-4 text-xs text-[#6b7280]">
+          Class 10 · English Medium · Social Science
         </div>
       </section>
     </main>

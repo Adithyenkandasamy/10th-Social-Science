@@ -1,7 +1,10 @@
 "use client";
 
 import { signOut as firebaseSignOut } from "firebase/auth";
+import { API_BASE, apiFetch } from "@/lib/api";
 import { getFirebaseAuth } from "@/lib/firebase";
+
+export { API_BASE };
 
 export interface AuthUser {
   id: number;
@@ -38,7 +41,6 @@ export interface AdminStudentRow {
 }
 
 const AUTH_KEY = "tn10_auth_v1";
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
 
 export function getAuth(): AuthSession | null {
   if (typeof window === "undefined") return null;
@@ -70,7 +72,7 @@ export function clearAuth(): void {
 }
 
 export async function loginWithFirebaseToken(idToken: string): Promise<AuthSession> {
-  const res = await fetch(`${API_BASE}/auth/firebase`, {
+  const res = await apiFetch("/auth/firebase", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken }),
@@ -85,7 +87,7 @@ export async function loginWithFirebaseToken(idToken: string): Promise<AuthSessi
 
 export async function checkGoogleAuthStatus(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/auth/google/status`);
+    const res = await apiFetch("/auth/google/status");
     if (!res.ok) return false;
     const data = (await res.json()) as { configured?: boolean };
     return Boolean(data.configured);
@@ -99,7 +101,7 @@ export function getGoogleLoginUrl(): string {
 }
 
 export async function fetchMe(token: string): Promise<AuthUser> {
-  const res = await fetch(`${API_BASE}/auth/me`, {
+  const res = await apiFetch("/auth/me", {
     headers: { Authorization: `Bearer ${token}` },
   });
   const data = await res.json();
@@ -114,7 +116,7 @@ export async function completeOnboarding(
   displayName: string,
   schoolName: string
 ): Promise<AuthUser> {
-  const res = await fetch(`${API_BASE}/me/onboarding`, {
+  const res = await apiFetch("/me/onboarding", {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -136,7 +138,7 @@ export async function registerStudent(
   displayName: string,
   password: string
 ): Promise<AuthSession> {
-  const res = await fetch(`${API_BASE}/auth/register`, {
+  const res = await apiFetch("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, displayName, password }),
@@ -150,7 +152,7 @@ export async function registerStudent(
 }
 
 export async function loginUser(username: string, password: string): Promise<AuthSession> {
-  const res = await fetch(`${API_BASE}/auth/login`, {
+  const res = await apiFetch("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
@@ -164,7 +166,7 @@ export async function loginUser(username: string, password: string): Promise<Aut
 }
 
 export async function fetchAdminStudents(token: string): Promise<AdminStudentRow[]> {
-  const res = await fetch(`${API_BASE}/admin/students`, {
+  const res = await apiFetch("/admin/students", {
     headers: { Authorization: `Bearer ${token}` },
   });
   const data = await res.json();

@@ -195,18 +195,27 @@ export function PlayClient({ chapter }: PlayClientProps) {
     { id: "map", label: `Map (${chapter.places.length})` },
   ];
 
+  const activeHintText =
+    mode === "mcq" && showHint && currentQ
+      ? currentQ.hint
+      : mode === "tf" && tfHint && allTf[tfIdx]
+      ? allTf[tfIdx].hint
+      : mode === "fill" && fillHint && allFills[fillIdx]
+      ? allFills[fillIdx].hint
+      : null;
+
   return (
     <main className="space-y-6">
       <PageHeader
         backHref={`/chapter/${chapter.id}`}
         backLabel="Chapter"
         breadcrumbs={[
-          { label: "Home", href: "/" },
+          { label: "Home", href: "/social-science" },
           { label: "Unit 1", href: `/chapter/${chapter.id}` },
-          { label: "Play" },
+          { label: "Practise" },
         ]}
-        title="Play & Practice"
-        subtitle="MCQs, Match the Following, Timeline Ordering, and Map Locating."
+        title="2. Practise & Play"
+        subtitle="MCQs, True/False, Fill in the blanks, Match, Timeline Ordering, and Map Locating."
       />
 
       <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#e5e7eb] bg-white p-1.5">
@@ -215,7 +224,7 @@ export function PlayClient({ chapter }: PlayClientProps) {
             key={tab.id}
             type="button"
             onClick={() => setMode(tab.id)}
-            className={`min-h-[44px] flex-1 rounded-lg px-3 text-sm font-semibold transition-colors ${
+            className={`min-h-[48px] flex-1 rounded-lg px-3 text-sm font-semibold transition-colors ${
               mode === tab.id ? "bg-[#1d4ed8] text-white" : "text-[#4b5563] hover:text-[#111827]"
             }`}
           >
@@ -223,6 +232,9 @@ export function PlayClient({ chapter }: PlayClientProps) {
           </button>
         ))}
       </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
 
       {mode === "mcq" && currentQ && (
         <section className="space-y-4">
@@ -801,6 +813,41 @@ export function PlayClient({ chapter }: PlayClientProps) {
           chapterHref={`/chapter/${chapter.id}`}
         />
       )}
+        </div>
+
+        {/* Laptop Side Panel for Progress & Hints */}
+        <aside aria-label="Practice summary and hints" className="hidden lg:block lg:col-span-4">
+          <div className="space-y-4 lg:sticky lg:top-6">
+            <div className="rounded-xl border border-[#e5e7eb] bg-white p-5 space-y-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-[#4b5563]">
+                Practice Progress
+              </h2>
+              <ProgressBar value={correctIds.length} max={allMcqs.length} label="1-mark MCQs" />
+              <div className="grid grid-cols-2 gap-2 pt-2 text-xs">
+                <div className="rounded-lg bg-[#f8f7f4] p-2.5">
+                  <p className="text-[#4b5563]">Pairs matched</p>
+                  <p className="mt-0.5 font-bold tabular-nums text-[#111827]">
+                    {matchedLefts.length}/{chapter.matches.length}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-[#f8f7f4] p-2.5">
+                  <p className="text-[#4b5563]">Map places</p>
+                  <p className="mt-0.5 font-bold tabular-nums text-[#111827]">
+                    {foundPlaces.length}/{chapter.places.length}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {activeHintText && (
+              <div className="animate-pop-in rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4 text-sm text-[#92400e]">
+                <p className="text-xs font-semibold uppercase tracking-wide">Helpful Hint</p>
+                <p className="mt-1">{activeHintText}</p>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
     </main>
   );
 }

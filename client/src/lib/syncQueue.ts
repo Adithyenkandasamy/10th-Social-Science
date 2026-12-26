@@ -1,5 +1,6 @@
 "use client";
 
+import { checkBackendHealth } from "@/lib/api";
 import { API_BASE, getAuth } from "@/lib/auth";
 
 export interface QueuedAttempt {
@@ -42,6 +43,9 @@ export async function flushAttemptQueue(): Promise<number> {
 
   const queue = getQueuedAttempts();
   if (queue.length === 0) return 0;
+
+  const healthy = await checkBackendHealth();
+  if (!healthy) return 0;
 
   const remaining: QueuedAttempt[] = [];
   let sent = 0;

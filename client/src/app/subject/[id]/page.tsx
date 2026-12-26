@@ -15,9 +15,9 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
   return (
     <main>
       <PageHeader
-        backHref="/"
+        backHref="/social-science"
         backLabel="Home"
-        breadcrumbs={[{ label: "Home", href: "/" }, { label: subject.name }]}
+        breadcrumbs={[{ label: "Home", href: "/social-science" }, { label: subject.name }]}
         title={subject.name}
         subtitle={subject.description}
       />

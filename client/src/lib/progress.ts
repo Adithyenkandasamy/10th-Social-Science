@@ -1,5 +1,6 @@
 "use client";
 
+import { checkBackendHealth } from "@/lib/api";
 import { API_BASE, getAuth } from "@/lib/auth";
 import { enqueueAttempt, flushAttemptQueue } from "@/lib/syncQueue";
 
@@ -174,7 +175,11 @@ function updateItemStats(
 }
 
 async function syncToBackend(state: StudentProgressState): Promise<void> {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || !navigator.onLine) {
+    return;
+  }
+  const healthy = await checkBackendHealth();
+  if (!healthy) {
     return;
   }
   const auth = getAuth();

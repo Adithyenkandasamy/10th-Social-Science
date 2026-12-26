@@ -40,6 +40,28 @@ body {
   }
 }
 
+@keyframes cardFlip {
+  0% {
+    opacity: 0.65;
+    transform: rotateX(12deg) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes sheetUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-pop-in {
   animation: popIn 0.2s ease-out;
 }
@@ -48,9 +70,19 @@ body {
   animation: gentleNudge 0.25s ease-in-out;
 }
 
+.animate-card-flip {
+  animation: cardFlip 0.22s ease-out;
+}
+
+.animate-sheet-up {
+  animation: sheetUp 0.2s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pop-in,
-  .animate-gentle-nudge {
+  .animate-gentle-nudge,
+  .animate-card-flip,
+  .animate-sheet-up {
     animation: none;
   }
 }

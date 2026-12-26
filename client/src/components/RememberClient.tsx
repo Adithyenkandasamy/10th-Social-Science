@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChapterContent } from "@/lib/content";
 import { getChapterProgress, loadProgress, markFlashcardDone } from "@/lib/progress";
 import { PageHeader } from "@/components/PageHeader";
@@ -16,6 +16,7 @@ export function RememberClient({ chapter }: RememberClientProps) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [masteredIds, setMasteredIds] = useState<string[]>([]);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     const state = loadProgress();
@@ -33,18 +34,28 @@ export function RememberClient({ chapter }: RememberClientProps) {
     setIndex((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
   }
 
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "ArrowRight") {
+      setFlipped(false);
+      setIndex((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
+    } else if (e.key === "ArrowLeft") {
+      setFlipped(false);
+      setIndex((prev) => (prev - 1 >= 0 ? prev - 1 : cards.length - 1));
+    }
+  }
+
   return (
-    <main className="space-y-6">
+    <main className="space-y-6" onKeyDown={handleKeyDown}>
       <PageHeader
         backHref={`/chapter/${chapter.id}`}
         backLabel="Chapter"
         breadcrumbs={[
-          { label: "Home", href: "/" },
+          { label: "Home", href: "/social-science" },
           { label: "Unit 1", href: `/chapter/${chapter.id}` },
           { label: "Remember" },
         ]}
-        title="Remember: Flashcards"
-        subtitle="Test your memory of key dates and events. Tap the card to flip."
+        title="3. Remember: Flashcards"
+        subtitle="Tap or press Space to flip. Swipe left or right to move between cards."
       />
 
       <section className="rounded-xl border border-[#e5e7eb] bg-white p-5">
@@ -52,7 +63,7 @@ export function RememberClient({ chapter }: RememberClientProps) {
       </section>
 
       {current && (
-        <section className="space-y-4">
+        <section className="mx-auto max-w-2xl space-y-4">
           <div className="flex items-center justify-between text-sm text-[#4b5563]">
             <span className="font-semibold tabular-nums">
               Card {index + 1} of {cards.length}
@@ -65,16 +76,34 @@ export function RememberClient({ chapter }: RememberClientProps) {
           </div>
 
           <button
+            key={`${current.id}-${flipped ? "back" : "front"}`}
             type="button"
             onClick={() => setFlipped((prev) => !prev)}
-            className="flex min-h-[240px] w-full flex-col items-center justify-center rounded-2xl border border-[#d1d5db] bg-white p-6 text-center transition-colors hover:border-[#1d4ed8]"
+            onTouchStart={(e) => {
+              touchStartX.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartX.current === null) return;
+              const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+              const diff = endX - touchStartX.current;
+              touchStartX.current = null;
+              if (Math.abs(diff) > 50) {
+                setFlipped(false);
+                if (diff < 0) {
+                  setIndex((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
+                } else {
+                  setIndex((prev) => (prev - 1 >= 0 ? prev - 1 : cards.length - 1));
+                }
+              }
+            }}
+            className="animate-card-flip flex min-h-[260px] w-full flex-col items-center justify-center rounded-2xl border border-[#d1d5db] bg-white p-6 text-center transition-colors hover:border-[#1d4ed8]"
           >
             {!flipped ? (
               <>
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#1d4ed8]">
                   Date / Year
                 </span>
-                <p className="mt-3 text-3xl font-bold tabular-nums text-[#111827]">
+                <p className="mt-3 text-3xl font-bold tabular-nums text-[#111827] sm:text-4xl">
                   {current.date}
                 </p>
                 <p className="mt-5 text-sm font-medium text-[#4b5563]">
@@ -101,14 +130,14 @@ export function RememberClient({ chapter }: RememberClientProps) {
             <button
               type="button"
               onClick={() => handleMark(false)}
-              className="min-h-[48px] rounded-lg border border-[#d1d5db] bg-white px-4 text-base font-semibold text-[#374151] hover:bg-[#f3f4f6]"
+              className="min-h-[50px] rounded-xl border border-[#d1d5db] bg-white px-4 text-base font-semibold text-[#374151] hover:bg-[#f3f4f6]"
             >
-              Review again later
+              Review again
             </button>
             <button
               type="button"
               onClick={() => handleMark(true)}
-              className="min-h-[48px] rounded-lg bg-[#1d4ed8] px-4 text-base font-semibold text-white hover:bg-[#1e40af]"
+              className="min-h-[50px] rounded-xl bg-[#1d4ed8] px-4 text-base font-semibold text-white hover:bg-[#1e40af]"
             >
               Got it ✓
             </button>
