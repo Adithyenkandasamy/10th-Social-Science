@@ -71,6 +71,20 @@ export function clearAuth(): void {
   }
 }
 
+export async function loginWithPin(loginCode: string, pin: string): Promise<AuthSession> {
+  const res = await apiFetch("/auth/student-login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ loginCode: loginCode.trim(), pin: pin.trim() }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Invalid login code or PIN.");
+  }
+  saveAuth(data as AuthSession);
+  return data as AuthSession;
+}
+
 export async function loginWithFirebaseToken(idToken: string): Promise<AuthSession> {
   const res = await apiFetch("/auth/firebase", {
     method: "POST",

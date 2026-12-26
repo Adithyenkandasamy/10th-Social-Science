@@ -101,14 +101,21 @@ export const SUBJECTS: SubjectInfo[] = [
   },
 ];
 
-export async function getChapterContent(chapterId: string): Promise<ChapterContent | null> {
+export async function getChapterContent(
+  chapterId: string,
+  options: { includeUnpublished?: boolean } = {}
+): Promise<ChapterContent | null> {
   if (!/^[a-z0-9-]+$/.test(chapterId)) {
     return null;
   }
   const filePath = path.join(process.cwd(), "public", "content", `${chapterId}.json`);
   try {
     const raw = await fs.readFile(filePath, "utf-8");
-    return JSON.parse(raw) as ChapterContent;
+    const parsed = JSON.parse(raw) as ChapterContent;
+    if (!options.includeUnpublished && parsed.status !== "published") {
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }

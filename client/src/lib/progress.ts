@@ -34,23 +34,46 @@ export interface StudentProgressState {
   streak: number;
   longestStreak: number;
   lastStudyDate: string;
+  freezeWeekUsed: string;
   chapters: Record<string, ChapterProgress>;
 }
 
 const STORAGE_KEY = "tn10_social_progress_v1";
 
+function istDateString(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
 function addDaysIso(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return istDateString(days);
 }
 
 function todayIso(): string {
-  return addDaysIso(0);
+  return istDateString(0);
 }
 
 function yesterdayIso(): string {
-  return addDaysIso(-1);
+  return istDateString(-1);
+}
+
+function twoDaysAgoIso(): string {
+  return istDateString(-2);
+}
+
+function currentIstWeekKey(): string {
+  const [y, m, d] = todayIso().split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((dt.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
 }
 
 function createDeviceId(): string {
@@ -105,6 +128,7 @@ export function loadProgress(): StudentProgressState {
       streak: 0,
       longestStreak: 0,
       lastStudyDate: "",
+      freezeWeekUsed: "",
       chapters: {},
     };
   }
@@ -118,6 +142,7 @@ export function loadProgress(): StudentProgressState {
         streak: 0,
         longestStreak: 0,
         lastStudyDate: "",
+        freezeWeekUsed: "",
         chapters: {},
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
@@ -135,6 +160,7 @@ export function loadProgress(): StudentProgressState {
       streak,
       longestStreak: typeof parsed.longestStreak === "number" ? Math.max(parsed.longestStreak, streak) : streak,
       lastStudyDate: parsed.lastStudyDate || "",
+      freezeWeekUsed: parsed.freezeWeekUsed || "",
       chapters: normalizedChapters,
     };
   } catch {
@@ -144,6 +170,7 @@ export function loadProgress(): StudentProgressState {
       streak: 0,
       longestStreak: 0,
       lastStudyDate: "",
+      freezeWeekUsed: "",
       chapters: {},
     };
   }
@@ -154,12 +181,28 @@ function touchStreak(state: StudentProgressState): StudentProgressState {
   if (state.lastStudyDate === today) {
     return state;
   }
-  const nextStreak = state.lastStudyDate === yesterdayIso() ? state.streak + 1 : 1;
+  const weekKey = currentIstWeekKey();
+  let nextStreak = 1;
+  let freezeWeekUsed = state.freezeWeekUsed;
+
+  if (state.lastStudyDate === yesterdayIso()) {
+    nextStreak = state.streak + 1;
+  } else if (
+    state.lastStudyDate === twoDaysAgoIso() &&
+    state.streak > 0 &&
+    state.freezeWeekUsed !== weekKey
+  ) {
+    // Preserve streak with 1 weekly freeze (India time).
+    nextStreak = state.streak + 1;
+    freezeWeekUsed = weekKey;
+  }
+
   return {
     ...state,
     streak: nextStreak,
     longestStreak: Math.max(state.longestStreak || 0, nextStreak),
     lastStudyDate: today,
+    freezeWeekUsed,
   };
 }
 

@@ -17,10 +17,10 @@ class Settings(BaseSettings):
     books_dir: str = str((SERVER_DIR.parent / "Books").resolve())
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     database_url: str = ""
-    jwt_secret: str = "dev-secret-change-in-server-env"
+    jwt_secret: str = ""
     jwt_expire_hours: int = 168
     admin_username: str = "admin"
-    admin_password: str = "admin123"
+    admin_password: str = ""
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://127.0.0.1:8001/auth/google/callback"

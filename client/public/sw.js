@@ -48,8 +48,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for chapter JSON and maps.
-  if (url.pathname.startsWith("/content/") || url.pathname.startsWith("/maps/")) {
+  // Network-first for chapter JSON so unpublished chapters are never served stale to students.
+  if (url.pathname.startsWith("/content/")) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Cache-first for static maps.
+  if (url.pathname.startsWith("/maps/")) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>

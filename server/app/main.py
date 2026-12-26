@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import csv
+from datetime import datetime, timezone
+import io
+import secrets
+import string
 from typing import Any, Literal
 from urllib.parse import urlencode
 
@@ -27,6 +32,31 @@ from app.pdf_reader import BookNotFoundError, list_books, read_book_pages, searc
 
 class FirebaseLoginPayload(BaseModel):
     idToken: str = Field(..., min_length=20)
+
+
+class StudentPinLoginPayload(BaseModel):
+    loginCode: str = Field(..., min_length=3, max_length=24)
+    pin: str = Field(..., min_length=4, max_length=12)
+
+
+class AdminCreateStudentPayload(BaseModel):
+    displayName: str = Field(..., min_length=1, max_length=64)
+    schoolName: str = Field(default="Not added yet", max_length=120)
+    parentConsent: bool = False
+    loginCode: str | None = Field(default=None, max_length=24)
+    pin: str | None = Field(default=None, min_length=4, max_length=12)
+
+
+class AdminCsvStudentsPayload(BaseModel):
+    csvText: str = Field(..., min_length=1, max_length=50_000)
+
+
+class AdminResetPinPayload(BaseModel):
+    pin: str | None = Field(default=None, min_length=4, max_length=12)
+
+
+class AdminConsentPayload(BaseModel):
+    parentConsent: bool
 
 
 class OnboardingPayload(BaseModel):
@@ -120,6 +150,15 @@ def _compute_earned_badges(streak: int, longest_streak: int, progress: dict[str,
     return earned
 
 
+def _generate_login_code() -> str:
+    alphabet = string.ascii_uppercase + string.digits
+    return "TN" + "".join(secrets.choice(alphabet) for _ in range(5))
+
+
+def _generate_pin() -> str:
+    return "".join(secrets.choice(string.digits) for _ in range(4))
+
+
 def _serialize_user(user: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": user["id"],
@@ -130,6 +169,8 @@ def _serialize_user(user: dict[str, Any]) -> dict[str, Any]:
         "standard": user.get("standard", "10"),
         "medium": user.get("medium", "en"),
         "onboardingCompleted": bool(user.get("onboarding_completed", False)),
+        "loginCode": user.get("login_code"),
+        "parentConsent": bool(user.get("parent_consent", False)),
     }
 
 
@@ -140,6 +181,10 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or Settings()
+    if not cfg.jwt_secret.strip():
+        raise RuntimeError("Missing required JWT_SECRET in server/.env")
+    if not cfg.admin_password.strip():
+        raise RuntimeError("Missing required ADMIN_PASSWORD in server/.env")
     db = database or Database(cfg.database_url)
 
     @asynccontextmanager
@@ -269,6 +314,11 @@ def create_app(
     @app.post("/auth/firebase")
     async def firebase_login(payload: FirebaseLoginPayload) -> dict[str, Any]:
         await require_db()
+        if not cfg.firebase_project_id.strip():
+            raise HTTPException(
+                status_code=503,
+                detail="FIREBASE_PROJECT_ID must be set in server/.env while Firebase login is in use.",
+            )
         try:
             identity = verify_firebase_id_token(payload.idToken, cfg.firebase_project_id)
         except (jwt.PyJWTError, ValueError) as exc:
@@ -278,6 +328,54 @@ def create_app(
         if user is None or not user.get("is_active", True):
             raise HTTPException(status_code=403, detail="Account is inactive or unavailable.")
 
+        token = create_access_token(
+            user_id=user["id"],
+            username=user["username"],
+            role="student",
+            secret=cfg.jwt_secret,
+            expire_hours=cfg.jwt_expire_hours,
+        )
+        return {
+            "token": token,
+            "user": _serialize_user(user),
+        }
+
+    @app.post("/auth/student-login")
+    async def student_pin_login(payload: StudentPinLoginPayload) -> dict[str, Any]:
+        await require_db()
+        user = await db.get_user_by_login_code(payload.loginCode)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Invalid login code or PIN.")
+        if not user.get("is_active", True):
+            raise HTTPException(status_code=403, detail="Account is disabled.")
+
+        locked_until = user.get("locked_until")
+        if locked_until is not None:
+            now = datetime.now(timezone.utc)
+            if isinstance(locked_until, str):
+                locked_dt = datetime.fromisoformat(locked_until)
+            else:
+                locked_dt = locked_until
+            if locked_dt > now:
+                raise HTTPException(
+                    status_code=423,
+                    detail="Account locked after 5 wrong PIN tries. Ask admin to reset your PIN or wait 15 minutes.",
+                )
+
+        if not user.get("pin_hash") or not verify_password(payload.pin, user["pin_hash"]):
+            fail_info = await db.record_pin_failure(user["id"])
+            attempts = fail_info.get("failed_pin_attempts", 1) if fail_info else 1
+            if attempts >= 5:
+                raise HTTPException(
+                    status_code=423,
+                    detail="Too many wrong PIN tries. Account locked for 15 minutes.",
+                )
+            raise HTTPException(
+                status_code=401,
+                detail=f"Wrong PIN. {5 - attempts} tries left.",
+            )
+
+        await db.clear_pin_failures(user["id"])
         token = create_access_token(
             user_id=user["id"],
             username=user["username"],
@@ -523,6 +621,104 @@ def create_app(
         )
         return updated
 
+    @app.get("/admin/chapters")
+    async def admin_list_chapters(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
+        return list_chapters(cfg.resolved_content_dir, include_unpublished=True)
+
+    @app.get("/admin/chapters/{chapter_id}")
+    async def admin_preview_chapter(
+        chapter_id: str,
+        _: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        try:
+            return load_chapter(cfg.resolved_content_dir, chapter_id, include_unpublished=True)
+        except ChapterNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/admin/students")
+    async def admin_create_student(
+        payload: AdminCreateStudentPayload,
+        admin: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        await require_db()
+        code = (payload.loginCode or _generate_login_code()).strip().upper()
+        pin = (payload.pin or _generate_pin()).strip()
+        existing = await db.get_user_by_login_code(code)
+        if existing is not None:
+            raise HTTPException(status_code=409, detail="Login code already exists.")
+
+        created = await db.create_student_with_pin(
+            login_code=code,
+            display_name=payload.displayName,
+            school_name=payload.schoolName,
+            pin_hash=hash_password(pin),
+            parent_consent=payload.parentConsent,
+        )
+        if created is None:
+            raise HTTPException(status_code=500, detail="Could not create student.")
+        await db.log_audit(admin["id"], "create_student", "user", str(created["id"]), {"loginCode": code})
+        return {"student": _serialize_user(created), "loginCode": code, "pin": pin}
+
+    @app.post("/admin/students/csv")
+    async def admin_create_students_csv(
+        payload: AdminCsvStudentsPayload,
+        admin: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        await require_db()
+        reader = csv.reader(io.StringIO(payload.csvText.strip()))
+        created_rows: list[dict[str, Any]] = []
+        for row in reader:
+            if not row or not row[0].strip():
+                continue
+            name = row[0].strip()
+            if name.lower() in {"name", "displayname", "display_name", "student"}:
+                continue
+            school = row[1].strip() if len(row) > 1 and row[1].strip() else "Not added yet"
+            consent_raw = row[2].strip().lower() if len(row) > 2 else "false"
+            consent = consent_raw in {"true", "yes", "1", "y"}
+            code = _generate_login_code()
+            pin = _generate_pin()
+            stu = await db.create_student_with_pin(
+                login_code=code,
+                display_name=name,
+                school_name=school,
+                pin_hash=hash_password(pin),
+                parent_consent=consent,
+            )
+            if stu is not None:
+                created_rows.append({"id": stu["id"], "displayName": name, "loginCode": code, "pin": pin})
+        await db.log_audit(admin["id"], "bulk_create_students", "user", "csv", {"count": len(created_rows)})
+        return {"created": created_rows}
+
+    @app.post("/admin/students/{user_id}/reset-pin")
+    async def admin_reset_pin(
+        user_id: int,
+        payload: AdminResetPinPayload,
+        admin: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        await require_db()
+        new_pin = (payload.pin or _generate_pin()).strip()
+        updated = await db.reset_student_pin(user_id, hash_password(new_pin))
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Student not found.")
+        await db.log_audit(admin["id"], "reset_student_pin", "user", str(user_id))
+        return {"student": updated, "pin": new_pin}
+
+    @app.patch("/admin/students/{user_id}/consent")
+    async def admin_update_consent(
+        user_id: int,
+        payload: AdminConsentPayload,
+        admin: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        await require_db()
+        updated = await db.update_parent_consent(user_id, payload.parentConsent)
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Student not found.")
+        await db.log_audit(
+            admin["id"], "update_parent_consent", "user", str(user_id), {"parentConsent": payload.parentConsent}
+        )
+        return updated
+
     @app.get("/admin/audit-logs")
     async def admin_audit_logs(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
         return await db.admin_list_audit_logs()
@@ -550,12 +746,12 @@ def create_app(
 
     @app.get("/chapters")
     async def get_chapters() -> list[dict[str, Any]]:
-        return list_chapters(cfg.resolved_content_dir)
+        return list_chapters(cfg.resolved_content_dir, include_unpublished=False)
 
     @app.get("/chapters/{chapter_id}")
     async def get_chapter(chapter_id: str) -> dict[str, Any]:
         try:
-            return load_chapter(cfg.resolved_content_dir, chapter_id)
+            return load_chapter(cfg.resolved_content_dir, chapter_id, include_unpublished=False)
         except ChapterNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 

@@ -6,25 +6,26 @@ import { useState } from "react";
 import { PwaBar } from "@/components/PwaBar";
 
 const MAIN_NAV = [
-  { label: "Study Desk", href: "/social-science" },
-  { label: "Topics", href: "/topics" },
-  { label: "Account", href: "/login" },
+  { label: "Home", href: "/social-science", icon: "⌂" },
+  { label: "Topics", href: "/subject/history", icon: "▦" },
+  { label: "Me", href: "/me", icon: "☺" },
 ];
 
 const CHAPTER_NAV = [
   { label: "Overview", href: "/chapter/history-01" },
-  { label: "1. Understand", href: "/chapter/history-01/learn" },
-  { label: "2. Practise", href: "/chapter/history-01/play" },
-  { label: "3. Remember", href: "/chapter/history-01/remember" },
+  { label: "1. Learn", href: "/chapter/history-01/learn" },
+  { label: "2. Remember", href: "/chapter/history-01/remember" },
+  { label: "3. Play", href: "/chapter/history-01/play" },
   { label: "4. Write", href: "/chapter/history-01/write" },
-  { label: "5. Revise", href: "/chapter/history-01/revise" },
+  { label: "5-Min Daily", href: "/chapter/history-01/daily" },
+  { label: "Revise", href: "/chapter/history-01/revise" },
 ];
 
 const MOBILE_TABS = [
-  { label: "Home", href: "/social-science" },
-  { label: "Topics", href: "/topics" },
-  { label: "Revise", href: "/chapter/history-01/revise" },
-  { label: "Account", href: "/login" },
+  { label: "Home", href: "/social-science", icon: "⌂" },
+  { label: "Learn", href: "/chapter/history-01/learn", icon: "▤" },
+  { label: "Practice", href: "/chapter/history-01/play", icon: "▶" },
+  { label: "Me", href: "/me", icon: "☺" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -45,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f8f9fb] lg:flex">
+    <div className="min-h-screen overflow-x-hidden bg-[#F7F9FC] text-[#17233C] lg:flex">
       {/* Clean Laptop Sidebar (1024px+) */}
       <aside
         aria-label="Primary navigation"
@@ -71,10 +72,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={`flex min-h-[38px] items-center rounded-lg px-2.5 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-[#eef2ff] font-semibold text-[#1d4ed8]"
-                      : "text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]"
+                      ? "bg-[#eef2ff] font-semibold text-[#2447B5]"
+                      : "text-[#374151] hover:bg-[#f3f4f6] hover:text-[#17233C]"
                   }`}
                 >
+                  <span className="mr-2 text-base leading-none text-[#2447B5]" aria-hidden="true">
+                    {item.icon}
+                  </span>
                   {item.label}
                 </Link>
               );
@@ -94,8 +98,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href={item.href}
                     className={`flex min-h-[36px] items-center rounded-lg px-2.5 text-sm transition-colors ${
                       active
-                        ? "bg-[#eef2ff] font-semibold text-[#1d4ed8]"
-                        : "text-[#4b5563] hover:bg-[#f3f4f6] hover:text-[#111827]"
+                        ? "bg-[#eef2ff] font-semibold text-[#2447B5]"
+                        : "text-[#4b5563] hover:bg-[#f3f4f6] hover:text-[#17233C]"
                     }`}
                   >
                     {item.label}
@@ -140,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className="flex min-h-[40px] items-center rounded-lg border border-[#e5e7eb] px-3 text-sm font-medium text-[#111827]"
+                  className="flex min-h-[44px] items-center rounded-lg border border-[#e5e7eb] px-3 text-sm font-medium text-[#17233C]"
                 >
                   {item.label}
                 </Link>
@@ -166,11 +170,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={tab.label}
               href={tab.href}
-              className={`flex min-h-[52px] items-center justify-center text-xs font-semibold ${
-                isActive ? "bg-[#eef2ff] text-[#1d4ed8]" : "text-[#4b5563]"
+              className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+                isActive ? "bg-[#eef2ff] text-[#2447B5]" : "text-[#4b5563]"
               }`}
             >
-              {tab.label}
+                <span className="text-base leading-none" aria-hidden="true">
+                  {tab.icon}
+                </span>
+                <span>{tab.label}</span>
             </Link>
           );
         })}

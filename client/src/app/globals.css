@@ -1,19 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --bg-paper: #f8f7f4;
+  --bg-paper: #F7F9FC;
   --bg-card: #ffffff;
-  --ink-primary: #111827;
+  --ink-primary: #17233C;
   --ink-secondary: #4b5563;
   --border-subtle: #e5e7eb;
-  --accent-cobalt: #1d4ed8;
+  --accent-cobalt: #2447B5;
 }
 
 body {
   background-color: var(--bg-paper);
   color: var(--ink-primary);
+  font-family: "Lexend", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: "Baloo Thambi 2", "Lexend", system-ui, sans-serif;
 }
 
 @keyframes popIn {

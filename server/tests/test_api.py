@@ -65,7 +65,68 @@ class FakeDatabase:
             "standard": u.get("standard", "10"),
             "medium": u.get("medium", "en"),
             "onboarding_completed": u.get("onboarding_completed", False),
+            "login_code": u.get("login_code"),
+            "parent_consent": u.get("parent_consent", False),
         }
+
+    async def get_user_by_login_code(self, login_code: str):
+        clean = login_code.strip().upper()
+        return next((u for u in self.users if (u.get("login_code") or "").upper() == clean), None)
+
+    async def create_student_with_pin(
+        self, login_code: str, display_name: str, school_name: str, pin_hash: str, parent_consent: bool
+    ):
+        user = {
+            "id": len(self.users) + 1,
+            "username": f"stu_{login_code.lower()}",
+            "display_name": display_name.strip(),
+            "password_hash": "",
+            "role": "student",
+            "is_active": True,
+            "school_name": school_name.strip() or "Not added yet",
+            "standard": "10",
+            "medium": "en",
+            "onboarding_completed": True,
+            "login_code": login_code.upper(),
+            "pin_hash": pin_hash,
+            "failed_pin_attempts": 0,
+            "locked_until": None,
+            "parent_consent": parent_consent,
+        }
+        self.users.append(user)
+        return user
+
+    async def record_pin_failure(self, user_id: int):
+        u = next((u for u in self.users if u["id"] == user_id), None)
+        if not u:
+            return None
+        u["failed_pin_attempts"] = u.get("failed_pin_attempts", 0) + 1
+        if u["failed_pin_attempts"] >= 5:
+            from datetime import datetime, timedelta, timezone
+            u["locked_until"] = datetime.now(timezone.utc) + timedelta(minutes=15)
+        return {"failed_pin_attempts": u["failed_pin_attempts"], "locked_until": u["locked_until"]}
+
+    async def clear_pin_failures(self, user_id: int) -> None:
+        u = next((u for u in self.users if u["id"] == user_id), None)
+        if u:
+            u["failed_pin_attempts"] = 0
+            u["locked_until"] = None
+
+    async def reset_student_pin(self, user_id: int, pin_hash: str):
+        u = next((u for u in self.users if u["id"] == user_id), None)
+        if not u:
+            return None
+        u["pin_hash"] = pin_hash
+        u["failed_pin_attempts"] = 0
+        u["locked_until"] = None
+        return u
+
+    async def update_parent_consent(self, user_id: int, consent: bool):
+        u = next((u for u in self.users if u["id"] == user_id), None)
+        if not u:
+            return None
+        u["parent_consent"] = consent
+        return u
 
     async def get_or_create_google_user(self, google_sub: str, default_name: str):
         existing = next((u for u in self.users if u.get("google_sub") == google_sub), None)
@@ -287,16 +348,25 @@ def test_books_endpoints(tmp_path: Path) -> None:
     with pdf_path.open("wb") as f:
         writer.write(f)
 
-    client = TestClient(create_app(settings=Settings(books_dir=str(tmp_path), database_url="")))
+    client = TestClient(
+        create_app(
+            settings=Settings(
+                books_dir=str(tmp_path),
+                database_url="",
+                jwt_secret="test-secret-1234567890",
+                admin_password="test-admin-password",
+            )
+        )
+    )
     assert client.get("/books").json() == [{"id": "em", "filename": "10th_Social Science_EM_Text.pdf", "pages": 1}]
 
 
-def test_chapters_endpoints(tmp_path: Path) -> None:
+def test_chapters_endpoints_hide_unpublished(tmp_path: Path) -> None:
     sample = {
         "id": "history-01",
         "subject": "history",
         "title": "Outbreak of World War I and Its Aftermath",
-        "status": "draft",
+        "status": "in_review",
         "reviewed": False,
         "notes": [{"id": "n1", "text": "Sample note", "page": 1}],
         "words": [],
@@ -305,15 +375,39 @@ def test_chapters_endpoints(tmp_path: Path) -> None:
         "matches": [],
     }
     (tmp_path / "history-01.json").write_text(json.dumps(sample), encoding="utf-8")
-    client = TestClient(create_app(settings=Settings(content_dir=str(tmp_path), database_url="")))
-    assert client.get("/chapters").json()[0]["id"] == "history-01"
-    assert client.get("/chapters/history-01").status_code == 200
+    client = TestClient(
+        create_app(
+            settings=Settings(
+                content_dir=str(tmp_path),
+                database_url="",
+                jwt_secret="test-secret-1234567890",
+                admin_password="test-admin-password",
+            )
+        )
+    )
+    assert client.get("/chapters").json() == []
+    assert client.get("/chapters/history-01").status_code == 404
 
 
 def test_health_without_database() -> None:
-    client = TestClient(create_app(settings=Settings(database_url="")))
+    client = TestClient(
+        create_app(
+            settings=Settings(
+                database_url="",
+                jwt_secret="test-secret-1234567890",
+                admin_password="test-admin-password",
+            )
+        )
+    )
     assert client.get("/").status_code == 200
     assert client.get("/health").json() == {"status": "ok", "database": "disabled"}
+
+
+def test_missing_secrets_fails_startup() -> None:
+    import pytest
+
+    with pytest.raises(RuntimeError):
+        create_app(settings=Settings(database_url="", jwt_secret="", admin_password=""))
 
 
 def test_pilot_student_teacher_admin_flow(tmp_path: Path) -> None:
@@ -444,6 +538,7 @@ def test_google_oauth_and_student_onboarding(tmp_path: Path) -> None:
         content_dir=str(tmp_path),
         database_url="",
         jwt_secret="test-secret-key-for-jwt-1234567890",
+        admin_password="test-admin-password",
         google_client_id="mock-client-id",
         google_client_secret="mock-client-secret",
         google_redirect_uri="http://127.0.0.1:8001/auth/google/callback",
@@ -491,7 +586,13 @@ def test_firebase_google_login(tmp_path: Path, monkeypatch) -> None:
         "verify_firebase_id_token",
         lambda id_token, project_id="": {"sub": "fb-uid-999", "name": "Divya", "email": "divya@example.com"},
     )
-    settings = Settings(content_dir=str(tmp_path), database_url="", jwt_secret="test-secret-key-for-jwt-1234567890")
+    settings = Settings(
+        content_dir=str(tmp_path),
+        database_url="",
+        jwt_secret="test-secret-key-for-jwt-1234567890",
+        admin_password="test-admin-password",
+        firebase_project_id="test-firebase-project",
+    )
     fake_db = FakeDatabase()
     with TestClient(create_app(settings=settings, database=fake_db)) as client:
         res = client.post("/auth/firebase", json={"idToken": "x" * 32})
@@ -505,3 +606,54 @@ def test_firebase_google_login(tmp_path: Path, monkeypatch) -> None:
         res2 = client.post("/auth/firebase", json={"idToken": "x" * 32})
         assert res2.status_code == 200
         assert res2.json()["user"]["id"] == body["user"]["id"]
+
+
+def test_student_pin_login_lockout_and_admin_csv(tmp_path: Path) -> None:
+    settings = Settings(
+        content_dir=str(tmp_path),
+        database_url="",
+        jwt_secret="test-secret-key-for-jwt-1234567890",
+        admin_username="admin",
+        admin_password="secret-admin-password",
+    )
+    fake_db = FakeDatabase()
+    with TestClient(create_app(settings=settings, database=fake_db)) as client:
+        a_login = client.post("/auth/login", json={"username": "admin", "password": "secret-admin-password"})
+        a_token = a_login.json()["token"]
+
+        created = client.post(
+            "/admin/students",
+            headers={"Authorization": f"Bearer {a_token}"},
+            json={"displayName": "Karthik", "schoolName": "GHS Madurai", "parentConsent": True, "loginCode": "TN1001", "pin": "1234"},
+        )
+        assert created.status_code == 200
+        assert created.json()["loginCode"] == "TN1001"
+        stu_id = created.json()["student"]["id"]
+
+        # Bulk CSV import
+        csv_res = client.post(
+            "/admin/students/csv",
+            headers={"Authorization": f"Bearer {a_token}"},
+            json={"csvText": "name,school,consent\nMeena,GHS Trichy,yes\nRavi,GHS Salem,no"},
+        )
+        assert csv_res.status_code == 200
+        assert len(csv_res.json()["created"]) == 2
+
+        # 5 wrong PIN attempts lock account
+        for _ in range(4):
+            r = client.post("/auth/student-login", json={"loginCode": "TN1001", "pin": "9999"})
+            assert r.status_code == 401
+        r5 = client.post("/auth/student-login", json={"loginCode": "TN1001", "pin": "9999"})
+        assert r5.status_code == 423
+
+        # Admin resets PIN & unlocks
+        reset = client.post(
+            f"/admin/students/{stu_id}/reset-pin",
+            headers={"Authorization": f"Bearer {a_token}"},
+            json={"pin": "5678"},
+        )
+        assert reset.status_code == 200
+
+        ok_login = client.post("/auth/student-login", json={"loginCode": "TN1001", "pin": "5678"})
+        assert ok_login.status_code == 200
+        assert ok_login.json()["user"]["displayName"] == "Karthik"

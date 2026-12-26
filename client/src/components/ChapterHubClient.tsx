@@ -51,15 +51,23 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
   const activities = [
     {
       key: "understand",
-      title: "1. Understand",
+      title: "1. Learn",
       description: `Read ${chapter.notes.length} short notes and tap ${chapter.words.length} highlighted words for meanings.`,
       href: `/chapter/${chapter.id}/learn`,
       status: `${chapterProg.notesRead.length}/${chapter.notes.length} notes read`,
       completed: chapterProg.notesRead.length >= chapter.notes.length,
     },
     {
+      key: "remember",
+      title: "2. Remember",
+      description: `Review ${chapter.events.length} date flashcards with simple memory tricks.`,
+      href: `/chapter/${chapter.id}/remember`,
+      status: `${chapterProg.flashcardsDone.length}/${chapter.events.length} mastered`,
+      completed: chapterProg.flashcardsDone.length >= chapter.events.length,
+    },
+    {
       key: "practise",
-      title: "2. Practise",
+      title: "3. Play",
       description: `Solve ${objectiveCount} MCQs, True/False, Fill in the blanks, Match, Timeline, and Map.`,
       href: `/chapter/${chapter.id}/play`,
       status:
@@ -73,14 +81,6 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
         chapterProg.mapCompleted,
     },
     {
-      key: "remember",
-      title: "3. Remember",
-      description: `Review ${chapter.events.length} date flashcards with simple memory tricks.`,
-      href: `/chapter/${chapter.id}/remember`,
-      status: `${chapterProg.flashcardsDone.length}/${chapter.events.length} mastered`,
-      completed: chapterProg.flashcardsDone.length >= chapter.events.length,
-    },
-    {
       key: "write",
       title: "4. Write",
       description: `Practise ${writtenCount} two-mark & five-mark answers with model answers and key-point self-check.`,
@@ -89,12 +89,20 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
       completed: chapterProg.writtenDone.length >= writtenCount,
     },
     {
-      key: "revise",
-      title: "5. Revise",
-      description: "Strengthen missed questions, due flashcards, and take a quick 5-question check.",
-      href: `/chapter/${chapter.id}/revise`,
-      status: dueCount > 0 ? `${dueCount} due` : "Quick check",
+      key: "daily",
+      title: "5-Min Daily Practice",
+      description: "Quick 5-question mix focused on weak topics and missed answers.",
+      href: `/chapter/${chapter.id}/daily`,
+      status: dueCount > 0 ? `${dueCount} due` : "5-min boost",
       completed: recommendation.completed,
+    },
+    {
+      key: "revise",
+      title: "Revise Mistakes",
+      description: "Retry missed questions, due flashcards, and strengthen weak topics.",
+      href: `/chapter/${chapter.id}/revise`,
+      status: dueCount > 0 ? `${dueCount} due` : "All clear",
+      completed: dueCount === 0 && chapterProg.weakItems.length === 0,
     },
   ];
 
@@ -109,7 +117,7 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
           { label: "Unit 1" },
         ]}
         title={chapter.title}
-        subtitle="Guided flow: Understand → Practise → Remember → Write → Revise."
+        subtitle="Guided path: Learn > Remember > Play > Write"
       />
 
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#bfdbfe] bg-[#eff6ff]/60 p-5">

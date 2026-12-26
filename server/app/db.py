@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS users (
     standard TEXT NOT NULL DEFAULT '10',
     medium TEXT NOT NULL DEFAULT 'en',
     onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    login_code TEXT UNIQUE,
+    pin_hash TEXT NOT NULL DEFAULT '',
+    failed_pin_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TIMESTAMPTZ,
+    parent_consent BOOLEAN NOT NULL DEFAULT FALSE,
+    parent_consent_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -40,6 +46,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS school_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS standard TEXT NOT NULL DEFAULT '10';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS medium TEXT NOT NULL DEFAULT 'en';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS login_code TEXT UNIQUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pin_hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_pin_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS parent_consent BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS parent_consent_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS classes (
@@ -214,6 +226,131 @@ class Database:
                     FROM users WHERE id = %s
                     """,
                     (user_id,),
+                )
+                return await cur.fetchone()
+
+    async def get_user_by_login_code(self, login_code: str) -> dict[str, Any] | None:
+        if self._pool is None:
+            return None
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    SELECT id, username, display_name, role, is_active,
+                           google_sub, school_name, standard, medium, onboarding_completed,
+                           login_code, pin_hash, failed_pin_attempts, locked_until, parent_consent
+                    FROM users WHERE UPPER(login_code) = %s
+                    """,
+                    (login_code.strip().upper(),),
+                )
+                return await cur.fetchone()
+
+    async def create_student_with_pin(
+        self,
+        login_code: str,
+        display_name: str,
+        school_name: str,
+        pin_hash: str,
+        parent_consent: bool,
+    ) -> dict[str, Any] | None:
+        if self._pool is None:
+            return None
+        clean_code = login_code.strip().upper()
+        username = f"stu_{clean_code.lower()}"
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    INSERT INTO users (
+                        username, display_name, password_hash, role, is_active,
+                        school_name, standard, medium, onboarding_completed,
+                        login_code, pin_hash, parent_consent, parent_consent_at
+                    )
+                    VALUES (
+                        %s, %s, '', 'student', TRUE,
+                        %s, '10', 'en', TRUE,
+                        %s, %s, %s, CASE WHEN %s THEN NOW() ELSE NULL END
+                    )
+                    RETURNING id, username, display_name, role, is_active,
+                              school_name, standard, medium, onboarding_completed,
+                              login_code, parent_consent
+                    """,
+                    (
+                        username,
+                        display_name.strip(),
+                        school_name.strip() or "Not added yet",
+                        clean_code,
+                        pin_hash,
+                        parent_consent,
+                        parent_consent,
+                    ),
+                )
+                return await cur.fetchone()
+
+    async def record_pin_failure(self, user_id: int) -> dict[str, Any] | None:
+        if self._pool is None:
+            return None
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    UPDATE users
+                    SET failed_pin_attempts = failed_pin_attempts + 1,
+                        locked_until = CASE
+                            WHEN failed_pin_attempts + 1 >= 5 THEN NOW() + INTERVAL '15 minutes'
+                            ELSE locked_until
+                        END,
+                        updated_at = NOW()
+                    WHERE id = %s
+                    RETURNING failed_pin_attempts, locked_until
+                    """,
+                    (user_id,),
+                )
+                return await cur.fetchone()
+
+    async def clear_pin_failures(self, user_id: int) -> None:
+        if self._pool is None:
+            return
+        async with self._pool.connection() as conn:
+            await conn.execute(
+                "UPDATE users SET failed_pin_attempts = 0, locked_until = NULL, updated_at = NOW() WHERE id = %s",
+                (user_id,),
+            )
+
+    async def reset_student_pin(self, user_id: int, pin_hash: str) -> dict[str, Any] | None:
+        if self._pool is None:
+            return None
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    UPDATE users
+                    SET pin_hash = %s,
+                        failed_pin_attempts = 0,
+                        locked_until = NULL,
+                        updated_at = NOW()
+                    WHERE id = %s
+                    RETURNING id, username, display_name, login_code, parent_consent, is_active
+                    """,
+                    (pin_hash, user_id),
+                )
+                return await cur.fetchone()
+
+    async def update_parent_consent(self, user_id: int, consent: bool) -> dict[str, Any] | None:
+        if self._pool is None:
+            return None
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    UPDATE users
+                    SET parent_consent = %s,
+                        parent_consent_at = CASE WHEN %s THEN NOW() ELSE NULL END,
+                        updated_at = NOW()
+                    WHERE id = %s
+                    RETURNING id, username, display_name, login_code, parent_consent, is_active
+                    """,
+                    (consent, consent, user_id),
                 )
                 return await cur.fetchone()
 
@@ -661,7 +798,11 @@ class Database:
         async with self._pool.connection() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(
-                    "SELECT id, username, display_name, role, is_active, created_at FROM users ORDER BY id ASC"
+                    """
+                    SELECT id, username, display_name, role, is_active,
+                           login_code, parent_consent, failed_pin_attempts, locked_until, created_at
+                    FROM users ORDER BY id ASC
+                    """
                 )
                 rows = await cur.fetchall()
                 return [
@@ -671,6 +812,10 @@ class Database:
                         "displayName": r["display_name"],
                         "role": r["role"],
                         "isActive": r["is_active"],
+                        "loginCode": r["login_code"],
+                        "parentConsent": bool(r["parent_consent"]),
+                        "failedPinAttempts": r["failed_pin_attempts"],
+                        "lockedUntil": r["locked_until"].isoformat() if r["locked_until"] else None,
                         "createdAt": r["created_at"].isoformat(),
                     }
                     for r in rows
