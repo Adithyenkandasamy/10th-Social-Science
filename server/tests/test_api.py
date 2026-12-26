@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+import httpx
 from pypdf import PdfWriter
 
 from app.config import Settings
+from app.google_oauth import create_oauth_state
 from app.main import create_app
 
 
@@ -58,7 +60,43 @@ class FakeDatabase:
             "display_name": u["display_name"],
             "role": u["role"],
             "is_active": u["is_active"],
+            "google_sub": u.get("google_sub"),
+            "school_name": u.get("school_name", ""),
+            "standard": u.get("standard", "10"),
+            "medium": u.get("medium", "en"),
+            "onboarding_completed": u.get("onboarding_completed", False),
         }
+
+    async def get_or_create_google_user(self, google_sub: str, default_name: str):
+        existing = next((u for u in self.users if u.get("google_sub") == google_sub), None)
+        if existing is not None:
+            return existing
+        user = {
+            "id": len(self.users) + 1,
+            "username": f"g_{google_sub[:20]}",
+            "display_name": default_name,
+            "password_hash": "",
+            "role": "student",
+            "is_active": True,
+            "google_sub": google_sub,
+            "school_name": "",
+            "standard": "10",
+            "medium": "en",
+            "onboarding_completed": False,
+        }
+        self.users.append(user)
+        return user
+
+    async def complete_student_onboarding(self, user_id: int, display_name: str, school_name: str):
+        u = next((u for u in self.users if u["id"] == user_id), None)
+        if not u:
+            return None
+        u["display_name"] = display_name.strip()
+        u["school_name"] = school_name.strip() or "Not added yet"
+        u["standard"] = "10"
+        u["medium"] = "en"
+        u["onboarding_completed"] = True
+        return u
 
     async def create_user(self, username: str, display_name: str, password_hash: str, role: str = "student"):
         user = {
@@ -391,3 +429,55 @@ def test_pilot_student_teacher_admin_flow(tmp_path: Path) -> None:
         logs = client.get("/admin/audit-logs", headers={"Authorization": f"Bearer {a_token}"})
         assert logs.status_code == 200
         assert len(logs.json()) >= 1
+
+
+def test_google_oauth_and_student_onboarding(tmp_path: Path) -> None:
+    async def mock_google_handler(request: httpx.Request) -> httpx.Response:
+        if "oauth2.googleapis.com/token" in str(request.url):
+            return httpx.Response(200, json={"access_token": "mock-google-access-token"})
+        if "openidconnect.googleapis.com/v1/userinfo" in str(request.url):
+            return httpx.Response(200, json={"sub": "google-sub-12345", "name": "Kavya", "email": "kavya@example.com"})
+        return httpx.Response(404)
+
+    mock_http = httpx.AsyncClient(transport=httpx.MockTransport(mock_google_handler))
+    settings = Settings(
+        content_dir=str(tmp_path),
+        database_url="",
+        jwt_secret="test-secret-key-for-jwt-1234567890",
+        google_client_id="mock-client-id",
+        google_client_secret="mock-client-secret",
+        google_redirect_uri="http://127.0.0.1:8001/auth/google/callback",
+        frontend_url="http://localhost:3000",
+    )
+    fake_db = FakeDatabase()
+    with TestClient(create_app(settings=settings, database=fake_db, google_http_client=mock_http)) as client:
+        assert client.get("/auth/google/status").json() == {"configured": True}
+
+        state = create_oauth_state(settings.jwt_secret)
+        cb = client.get(f"/auth/google/callback?code=abc&state={state}", follow_redirects=False)
+        assert cb.status_code == 302
+        location = cb.headers["location"]
+        assert location.startswith("http://localhost:3000/auth/callback#token=")
+        token = location.split("#token=", 1)[1]
+
+        me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert me.status_code == 200
+        assert me.json()["role"] == "student"
+        assert me.json()["onboardingCompleted"] is False
+
+        onb = client.put(
+            "/me/onboarding",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"displayName": "Kavya R", "schoolName": "Not added yet"},
+        )
+        assert onb.status_code == 200
+        assert onb.json()["displayName"] == "Kavya R"
+        assert onb.json()["schoolName"] == "Not added yet"
+        assert onb.json()["standard"] == "10"
+        assert onb.json()["medium"] == "en"
+        assert onb.json()["onboardingCompleted"] is True
+
+        # Second Google login with same sub reuses existing account
+        cb2 = client.get(f"/auth/google/callback?code=abc&state={state}", follow_redirects=False)
+        assert cb2.status_code == 302
+        assert len([u for u in fake_db.users if u.get("google_sub") == "google-sub-12345"]) == 1

@@ -26,9 +26,21 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'student',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    google_sub TEXT UNIQUE,
+    school_name TEXT NOT NULL DEFAULT '',
+    standard TEXT NOT NULL DEFAULT '10',
+    medium TEXT NOT NULL DEFAULT 'en',
+    onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT UNIQUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS school_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS standard TEXT NOT NULL DEFAULT '10';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS medium TEXT NOT NULL DEFAULT 'en';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS classes (
     id SERIAL PRIMARY KEY,
@@ -181,7 +193,11 @@ class Database:
         async with self._pool.connection() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(
-                    "SELECT id, username, display_name, password_hash, role, is_active FROM users WHERE username = %s",
+                    """
+                    SELECT id, username, display_name, password_hash, role, is_active,
+                           google_sub, school_name, standard, medium, onboarding_completed
+                    FROM users WHERE username = %s
+                    """,
                     (username.lower().strip(),),
                 )
                 return await cur.fetchone()
@@ -192,8 +208,66 @@ class Database:
         async with self._pool.connection() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(
-                    "SELECT id, username, display_name, role, is_active FROM users WHERE id = %s",
+                    """
+                    SELECT id, username, display_name, role, is_active,
+                           google_sub, school_name, standard, medium, onboarding_completed
+                    FROM users WHERE id = %s
+                    """,
                     (user_id,),
+                )
+                return await cur.fetchone()
+
+    async def get_or_create_google_user(self, google_sub: str, default_name: str) -> dict[str, Any] | None:
+        if self._pool is None:
+            return None
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    SELECT id, username, display_name, role, is_active,
+                           google_sub, school_name, standard, medium, onboarding_completed
+                    FROM users WHERE google_sub = %s
+                    """,
+                    (google_sub,),
+                )
+                existing = await cur.fetchone()
+                if existing is not None:
+                    return existing
+
+                username = f"g_{google_sub[:20]}"
+                await cur.execute(
+                    """
+                    INSERT INTO users (username, display_name, password_hash, role, google_sub, standard, medium, onboarding_completed)
+                    VALUES (%s, %s, '', 'student', %s, '10', 'en', FALSE)
+                    ON CONFLICT (google_sub) DO UPDATE SET updated_at = NOW()
+                    RETURNING id, username, display_name, role, is_active,
+                              google_sub, school_name, standard, medium, onboarding_completed
+                    """,
+                    (username, default_name.strip() or "Student", google_sub),
+                )
+                return await cur.fetchone()
+
+    async def complete_student_onboarding(
+        self, user_id: int, display_name: str, school_name: str
+    ) -> dict[str, Any] | None:
+        if self._pool is None:
+            return None
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    UPDATE users
+                    SET display_name = %s,
+                        school_name = %s,
+                        standard = '10',
+                        medium = 'en',
+                        onboarding_completed = TRUE,
+                        updated_at = NOW()
+                    WHERE id = %s
+                    RETURNING id, username, display_name, role, is_active,
+                              google_sub, school_name, standard, medium, onboarding_completed
+                    """,
+                    (display_name.strip(), school_name.strip() or "Not added yet", user_id),
                 )
                 return await cur.fetchone()
 

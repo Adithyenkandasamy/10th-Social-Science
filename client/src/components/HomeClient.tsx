@@ -31,6 +31,10 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
     setAuth(session);
     setProgress(loadProgress());
     if (session?.user.role === "student") {
+      if (session.user.onboardingCompleted === false) {
+        window.location.href = "/onboarding";
+        return;
+      }
       void hydrateProgressFromServer().then((synced) => setProgress(synced));
     }
   }, []);
@@ -94,13 +98,21 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
               Admin
             </Link>
             {auth ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="min-h-[38px] rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#4b5563] hover:text-[#111827]"
-              >
-                Sign out
-              </button>
+              <>
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-[38px] items-center rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#4b5563] hover:text-[#111827]"
+                >
+                  Switch account
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="min-h-[38px] rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm font-medium text-[#4b5563] hover:text-[#111827]"
+                >
+                  Sign out
+                </button>
+              </>
             ) : (
               <Link
                 href="/login"

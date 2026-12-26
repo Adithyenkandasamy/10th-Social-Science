@@ -21,6 +21,18 @@ class Settings(BaseSettings):
     jwt_expire_hours: int = 168
     admin_username: str = "admin"
     admin_password: str = "admin123"
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://127.0.0.1:8001/auth/google/callback"
+    frontend_url: str = "http://localhost:3000"
+
+    @property
+    def google_oauth_configured(self) -> bool:
+        return bool(
+            self.google_client_id.strip()
+            and self.google_client_secret.strip()
+            and self.google_redirect_uri.strip()
+        )
 
     @property
     def resolved_content_dir(self) -> Path:

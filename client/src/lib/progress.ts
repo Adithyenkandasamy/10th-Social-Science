@@ -218,6 +218,40 @@ async function syncToBackend(state: StudentProgressState): Promise<void> {
   }
 }
 
+function mergeChapterProgress(local: ChapterProgress, remote?: Partial<ChapterProgress>): ChapterProgress {
+  const srv = normalizeChapterProgress(remote);
+  const notesRead = Array.from(new Set([...local.notesRead, ...srv.notesRead]));
+  const flashcardsDone = Array.from(new Set([...local.flashcardsDone, ...srv.flashcardsDone]));
+  const mcqCorrect = Array.from(new Set([...local.mcqCorrect, ...srv.mcqCorrect]));
+  const writtenDone = Array.from(new Set([...local.writtenDone, ...srv.writtenDone]));
+  const solvedSet = new Set([...mcqCorrect, ...flashcardsDone]);
+  const weakItems = Array.from(new Set([...local.weakItems, ...srv.weakItems])).filter(
+    (id) => !solvedSet.has(id)
+  );
+
+  const itemStats: Record<string, ItemStats> = { ...srv.itemStats };
+  for (const [id, st] of Object.entries(local.itemStats)) {
+    const existing = itemStats[id];
+    if (!existing || st.lastSeen >= existing.lastSeen) {
+      itemStats[id] = st;
+    }
+  }
+
+  return {
+    notesRead,
+    flashcardsDone,
+    mcqCorrect,
+    mcqAttempts: Math.max(local.mcqAttempts, srv.mcqAttempts),
+    mcqHits: Math.max(local.mcqHits, srv.mcqHits),
+    matchesCompleted: local.matchesCompleted || srv.matchesCompleted,
+    timelineCompleted: local.timelineCompleted || srv.timelineCompleted,
+    mapCompleted: local.mapCompleted || srv.mapCompleted,
+    writtenDone,
+    weakItems,
+    itemStats,
+  };
+}
+
 export async function hydrateProgressFromServer(): Promise<StudentProgressState> {
   const local = loadProgress();
   const auth = getAuth();
@@ -235,26 +269,36 @@ export async function hydrateProgressFromServer(): Promise<StudentProgressState>
       lastStudyDate?: string;
       progress?: Record<string, Partial<ChapterProgress>>;
     };
-    const normalizedChapters: Record<string, ChapterProgress> = {};
-    for (const [key, value] of Object.entries(data.progress || {})) {
-      normalizedChapters[key] = normalizeChapterProgress(value);
+
+    const serverChapters = data.progress || {};
+    const allChapterIds = new Set([...Object.keys(local.chapters), ...Object.keys(serverChapters)]);
+    const mergedChapters: Record<string, ChapterProgress> = {};
+    for (const chId of allChapterIds) {
+      mergedChapters[chId] = mergeChapterProgress(
+        normalizeChapterProgress(local.chapters[chId]),
+        serverChapters[chId]
+      );
     }
-    const mergedStreak = typeof data.streak === "number" ? data.streak : local.streak;
+
+    const srvStreak = typeof data.streak === "number" ? data.streak : 0;
+    const mergedStreak = Math.max(local.streak, srvStreak);
+    const mergedLongest = Math.max(
+      typeof data.longestStreak === "number" ? data.longestStreak : 0,
+      local.longestStreak,
+      mergedStreak
+    );
+    const srvDate = data.lastStudyDate || "";
+    const latestDate = local.lastStudyDate >= srvDate ? local.lastStudyDate : srvDate;
+
     const merged: StudentProgressState = {
       ...local,
       nickname: auth.user.displayName,
       streak: mergedStreak,
-      longestStreak: Math.max(
-        typeof data.longestStreak === "number" ? data.longestStreak : 0,
-        local.longestStreak,
-        mergedStreak
-      ),
-      lastStudyDate: data.lastStudyDate || local.lastStudyDate,
-      chapters: Object.keys(normalizedChapters).length > 0 ? normalizedChapters : local.chapters,
+      longestStreak: mergedLongest,
+      lastStudyDate: latestDate,
+      chapters: mergedChapters,
     };
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-    }
+    saveProgress(merged);
     return merged;
   } catch {
     return local;

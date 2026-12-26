@@ -5,6 +5,10 @@ export interface AuthUser {
   username: string;
   displayName: string;
   role: "student" | "teacher" | "admin";
+  schoolName?: string;
+  standard?: string;
+  medium?: string;
+  onboardingCompleted?: boolean;
 }
 
 export interface AuthSession {
@@ -56,6 +60,54 @@ export function clearAuth(): void {
   if (typeof window !== "undefined") {
     window.localStorage.removeItem(AUTH_KEY);
   }
+}
+
+export async function checkGoogleAuthStatus(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/google/status`);
+    if (!res.ok) return false;
+    const data = (await res.json()) as { configured?: boolean };
+    return Boolean(data.configured);
+  } catch {
+    return false;
+  }
+}
+
+export function getGoogleLoginUrl(): string {
+  return `${API_BASE}/auth/google/login`;
+}
+
+export async function fetchMe(token: string): Promise<AuthUser> {
+  const res = await fetch(`${API_BASE}/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Could not verify your session.");
+  }
+  return data as AuthUser;
+}
+
+export async function completeOnboarding(
+  token: string,
+  displayName: string,
+  schoolName: string
+): Promise<AuthUser> {
+  const res = await fetch(`${API_BASE}/me/onboarding`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ displayName, schoolName }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Could not save your profile.");
+  }
+  const user = data as AuthUser;
+  saveAuth({ token, user });
+  return user;
 }
 
 export async function registerStudent(

@@ -2,17 +2,31 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from typing import Any, Literal
+from urllib.parse import urlencode
 
+import httpx
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.auth import create_access_token, decode_access_token, hash_password, verify_password
 from app.chapters import ChapterNotFoundError, list_chapters, load_chapter, update_chapter_status
 from app.config import Settings
 from app.db import Database
+from app.google_oauth import (
+    build_google_authorize_url,
+    create_oauth_state,
+    exchange_code_for_google_identity,
+    verify_oauth_state,
+)
 from app.pdf_reader import BookNotFoundError, list_books, read_book_pages, search_book
+
+
+class OnboardingPayload(BaseModel):
+    displayName: str = Field(..., min_length=1, max_length=64)
+    schoolName: str = Field(default="Not added yet", min_length=1, max_length=120)
 
 
 class RegisterPayload(BaseModel):
@@ -101,9 +115,23 @@ def _compute_earned_badges(streak: int, longest_streak: int, progress: dict[str,
     return earned
 
 
+def _serialize_user(user: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": user["id"],
+        "username": user["username"],
+        "displayName": user["display_name"],
+        "role": user["role"],
+        "schoolName": user.get("school_name", ""),
+        "standard": user.get("standard", "10"),
+        "medium": user.get("medium", "en"),
+        "onboardingCompleted": bool(user.get("onboarding_completed", False)),
+    }
+
+
 def create_app(
     settings: Settings | None = None,
     database: Database | None = None,
+    google_http_client: httpx.AsyncClient | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or Settings()
@@ -152,12 +180,7 @@ def create_app(
         user = await db.get_user_by_id(user_id)
         if user is None or not user.get("is_active", True):
             raise HTTPException(status_code=401, detail="Account is inactive or not found.")
-        return {
-            "id": user["id"],
-            "username": user["username"],
-            "displayName": user["display_name"],
-            "role": user["role"],
-        }
+        return _serialize_user(user)
 
     async def require_teacher(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
         if user["role"] not in {"teacher", "admin"}:
@@ -210,12 +233,7 @@ def create_app(
         )
         return {
             "token": token,
-            "user": {
-                "id": created["id"],
-                "username": created["username"],
-                "displayName": created["display_name"],
-                "role": created["role"],
-            },
+            "user": _serialize_user(created),
         }
 
     @app.post("/auth/login")
@@ -236,17 +254,81 @@ def create_app(
         )
         return {
             "token": token,
-            "user": {
-                "id": user["id"],
-                "username": user["username"],
-                "displayName": user["display_name"],
-                "role": user["role"],
-            },
+            "user": _serialize_user(user),
         }
+
+    @app.get("/auth/google/status")
+    async def google_auth_status() -> dict[str, bool]:
+        return {"configured": cfg.google_oauth_configured}
+
+    @app.get("/auth/google/login")
+    async def google_login():
+        await require_db()
+        if not cfg.google_oauth_configured:
+            raise HTTPException(
+                status_code=503,
+                detail="Google login is not configured yet on this server. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env.",
+            )
+        state = create_oauth_state(cfg.jwt_secret)
+        url = build_google_authorize_url(cfg.google_client_id, cfg.google_redirect_uri, state)
+        return RedirectResponse(url=url, status_code=302)
+
+    @app.get("/auth/google/callback")
+    async def google_callback(
+        code: str | None = None,
+        state: str | None = None,
+        error: str | None = None,
+    ):
+        frontend_cb = f"{cfg.frontend_url.rstrip('/')}/auth/callback"
+        if error:
+            return RedirectResponse(url=f"{frontend_cb}?{urlencode({'error': 'Google sign-in was cancelled.'})}", status_code=302)
+        if not code or not state or not verify_oauth_state(state, cfg.jwt_secret):
+            return RedirectResponse(url=f"{frontend_cb}?{urlencode({'error': 'Invalid or expired Google sign-in session.'})}", status_code=302)
+        if not cfg.google_oauth_configured:
+            return RedirectResponse(url=f"{frontend_cb}?{urlencode({'error': 'Google sign-in is not configured on the server.'})}", status_code=302)
+
+        await require_db()
+        try:
+            identity = await exchange_code_for_google_identity(
+                code=code,
+                client_id=cfg.google_client_id,
+                client_secret=cfg.google_client_secret,
+                redirect_uri=cfg.google_redirect_uri,
+                http_client=google_http_client,
+            )
+        except (httpx.HTTPError, ValueError):
+            return RedirectResponse(url=f"{frontend_cb}?{urlencode({'error': 'Could not verify your Google account. Please try again.'})}", status_code=302)
+
+        user = await db.get_or_create_google_user(identity["sub"], identity["name"])
+        if user is None or not user.get("is_active", True):
+            return RedirectResponse(url=f"{frontend_cb}?{urlencode({'error': 'Account is inactive or unavailable.'})}", status_code=302)
+
+        token = create_access_token(
+            user_id=user["id"],
+            username=user["username"],
+            role="student",
+            secret=cfg.jwt_secret,
+            expire_hours=cfg.jwt_expire_hours,
+        )
+        return RedirectResponse(url=f"{frontend_cb}#token={token}", status_code=302)
 
     @app.get("/auth/me")
     async def auth_me(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
         return user
+
+    @app.put("/me/onboarding")
+    async def complete_onboarding(
+        payload: OnboardingPayload,
+        user: dict[str, Any] = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        updated = await db.complete_student_onboarding(
+            user_id=user["id"],
+            display_name=payload.displayName,
+            school_name=payload.schoolName,
+        )
+        if updated is None:
+            raise HTTPException(status_code=500, detail="Could not save onboarding profile.")
+        return _serialize_user(updated)
 
     @app.get("/me/progress")
     async def get_my_progress(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
