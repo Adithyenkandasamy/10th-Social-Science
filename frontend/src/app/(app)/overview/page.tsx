@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProgressRing } from "@/components/ui/progress-ring";
-import { fetchSubjects, type SubjectSummary } from "@/lib/api";
+import {
+  fetchSubjects,
+  fetchTodayTracking,
+  type DailySummary,
+  type SubjectSummary,
+} from "@/lib/api";
 import { getSubjectTheme } from "@/lib/subjects";
 import { cn } from "@/lib/utils";
 
@@ -34,12 +39,13 @@ function getKolkataDateParts() {
   const totalDays = new Date(year, month, 0).getDate();
   const firstWeekday = new Date(year, month - 1, 1).getDay();
 
-  return { day, monthLabel, totalDays, firstWeekday };
+  return { year, month, day, monthLabel, totalDays, firstWeekday };
 }
 
 export default function OverviewPage() {
   const { user } = useAuth();
   const [subjects, setSubjects] = React.useState<SubjectSummary[]>([]);
+  const [todayTracking, setTodayTracking] = React.useState<DailySummary | null>(null);
   const [loadingSubjects, setLoadingSubjects] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [calendar, setCalendar] = React.useState<ReturnType<typeof getKolkataDateParts> | null>(
@@ -49,9 +55,14 @@ export default function OverviewPage() {
   React.useEffect(() => {
     setCalendar(getKolkataDateParts());
     let active = true;
-    fetchSubjects()
-      .then((data) => {
-        if (active) setSubjects(data);
+    Promise.all([
+      fetchSubjects(),
+      fetchTodayTracking().catch(() => null),
+    ])
+      .then(([subjData, trackingData]) => {
+        if (!active) return;
+        setSubjects(subjData);
+        setTodayTracking(trackingData);
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : "Could not load subjects");
@@ -70,6 +81,9 @@ export default function OverviewPage() {
     subjects.length > 0
       ? Math.round(subjects.reduce((acc, s) => acc + s.completion_pct, 0) / subjects.length)
       : 0;
+
+  const activeDateSet = new Set(todayTracking?.active_dates || []);
+  const canOpenHistory1 = user?.role === "admin" || publishedLessons > 0;
 
   return (
     <div className="space-y-8">
@@ -112,8 +126,8 @@ export default function OverviewPage() {
               </CardHeader>
               <CardContent>
                 <Button asChild variant="outline" className="w-full justify-between">
-                  <Link href="/subjects/history">
-                    Open History lessons
+                  <Link href={canOpenHistory1 ? "/subjects/history/lessons/1" : "/subjects/history"}>
+                    {canOpenHistory1 ? "Open Lesson 1" : "Open History lessons"}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -194,7 +208,7 @@ export default function OverviewPage() {
                                 </Badge>
                               </div>
                               <p className="text-sm text-muted-foreground">
-                                {subject.published_count} published · {subject.lesson_count} pending
+                                {subject.published_count} published · {subject.lesson_count} total
                               </p>
                             </div>
                             <ProgressRing
@@ -254,23 +268,33 @@ export default function OverviewPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-border bg-background/60 p-3">
                   <p className="text-xs text-muted-foreground">Minutes</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums">0</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {todayTracking?.minutes_spent ?? 0}
+                  </p>
                 </div>
                 <div className="rounded-xl border border-border bg-background/60 p-3">
                   <p className="text-xs text-muted-foreground">Score</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums">—</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {todayTracking?.score_pct != null ? `${todayTracking.score_pct}%` : "—"}
+                  </p>
                 </div>
                 <div className="rounded-xl border border-border bg-background/60 p-3">
                   <p className="text-xs text-muted-foreground">Sections</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums">0 / 1</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {todayTracking?.sections_completed ?? 0} / 1
+                  </p>
                 </div>
                 <div className="rounded-xl border border-border bg-background/60 p-3">
                   <p className="text-xs text-muted-foreground">Questions</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums">0 / 10</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {todayTracking?.questions_answered ?? 0} / 10
+                  </p>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Automatic active-time tracking will turn on in Step 3.
+                {todayTracking?.streak_qualified
+                  ? "Today's streak goal is complete!"
+                  : "Finish 1 section or 10 questions to earn today's streak."}
               </p>
             </CardContent>
           </Card>
@@ -282,7 +306,10 @@ export default function OverviewPage() {
                   <Flame className="h-4 w-4" />
                   <span className="text-xs font-semibold uppercase tracking-wider">Streak</span>
                 </div>
-                <span className="text-sm font-bold tabular-nums">0 days</span>
+                <span className="text-sm font-bold tabular-nums">
+                  {todayTracking?.streak_days ?? 0}{" "}
+                  {(todayTracking?.streak_days ?? 0) === 1 ? "day" : "days"}
+                </span>
               </div>
               <CardTitle>{calendar?.monthLabel || "This month"}</CardTitle>
               <CardDescription>Asia/Kolkata day boundary</CardDescription>
@@ -300,15 +327,19 @@ export default function OverviewPage() {
                   ))}
                   {Array.from({ length: calendar.totalDays }).map((_, idx) => {
                     const dayNum = idx + 1;
+                    const iso = `${calendar.year}-${String(calendar.month).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+                    const isActive = activeDateSet.has(iso);
                     const isToday = dayNum === calendar.day;
                     return (
                       <span
                         key={dayNum}
                         className={cn(
                           "flex h-8 items-center justify-center rounded-lg border text-xs tabular-nums",
-                          isToday
-                            ? "border-foreground bg-foreground font-bold text-background"
-                            : "border-border bg-background/50 text-muted-foreground",
+                          isActive
+                            ? "border-amber-500 bg-amber-500/20 font-bold text-amber-900 dark:text-amber-200"
+                            : isToday
+                              ? "border-primary bg-primary font-bold text-primary-foreground"
+                              : "border-border bg-background/50 text-muted-foreground",
                         )}
                       >
                         {dayNum}

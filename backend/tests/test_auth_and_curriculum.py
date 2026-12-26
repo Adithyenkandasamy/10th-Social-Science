@@ -48,15 +48,14 @@ def client():
         yield test_client
 
 
-def test_google_login_onboarding_and_logout(client: TestClient):
-    fake_claims = {
-        "sub": "firebase-uid-123",
-        "email": "student@example.edu",
-        "name": "Ananya R",
-    }
-    with patch("app.routers.auth.verify_firebase_google_token", return_value=fake_claims):
-        res = client.post("/auth/google", json={"id_token": "fake-firebase-id-token-value"})
+def _login(client: TestClient, sub: str, email: str, name: str):
+    claims = {"sub": sub, "email": email, "name": name}
+    with patch("app.routers.auth.verify_firebase_google_token", return_value=claims):
+        return client.post("/auth/google", json={"id_token": "fake-firebase-id-token-value"})
 
+
+def test_google_login_onboarding_and_logout(client: TestClient):
+    res = _login(client, "firebase-uid-123", "student@example.edu", "Ananya R")
     assert res.status_code == 200
     data = res.json()["user"]
     assert data["email"] == "student@example.edu"
@@ -86,14 +85,7 @@ def test_google_login_onboarding_and_logout(client: TestClient):
 
 
 def test_admin_email_gets_admin_role(client: TestClient):
-    fake_claims = {
-        "sub": "firebase-admin-1",
-        "email": "admin@example.edu",
-        "name": "Teacher Admin",
-    }
-    with patch("app.routers.auth.verify_firebase_google_token", return_value=fake_claims):
-        res = client.post("/auth/google", json={"id_token": "fake-firebase-id-token-value"})
-
+    res = _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
     assert res.status_code == 200
     assert res.json()["user"]["role"] == "admin"
 
@@ -113,3 +105,107 @@ def test_subjects_and_lessons_seeded_from_plan(client: TestClient):
     assert history["lessons"][0]["title"] == "Outbreak of World War I and Its Aftermath"
     assert history["lessons"][0]["total_pct"] == 0
     assert history["lessons"][0]["is_published"] is False
+    assert history["lessons"][0]["has_content"] is True
+    assert history["lessons"][0]["can_open"] is False
+
+
+def test_unverified_lesson_access_restricted_to_admin(client: TestClient):
+    # Unauthenticated request rejected
+    assert client.get("/lessons/history/1").status_code == 401
+    assert client.get("/lessons/history/1/images/p10_20640.png").status_code == 401
+
+    # Normal student blocked from unverified lesson & image
+    _login(client, "firebase-student-1", "student@example.edu", "Student One")
+    assert client.get("/lessons/history/1").status_code == 403
+    assert client.get("/lessons/history/1/images/p10_20640.png").status_code == 403
+
+    # Admin email can access unverified lesson & image
+    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+    subject_res = client.get("/subjects/history")
+    assert subject_res.status_code == 200
+    assert subject_res.json()["lessons"][0]["can_open"] is True
+
+    lesson_res = client.get("/lessons/history/1")
+    assert lesson_res.status_code == 200
+    payload = lesson_res.json()
+    assert payload["verified"] is False
+    assert payload["is_admin_preview"] is True
+    assert len(payload["sections"]) == 33
+
+    img_res = client.get("/lessons/history/1/images/p10_20640.png")
+    assert img_res.status_code == 200
+    assert img_res.headers["content-type"].startswith("image/")
+
+    # Every image referenced in lesson.json loads for admin and is blocked for non-admin
+    referenced_images = {
+        *(s["image"] for s in payload["sections"] if s.get("image")),
+        *(p["image"] for p in payload["people"] if p.get("image")),
+    }
+    assert len(referenced_images) == 9
+    for img_name in referenced_images:
+        assert client.get(f"/lessons/history/1/images/{img_name}").status_code == 200
+
+    # Non-admin student cannot access any of those images or save progress on unverified lesson
+    _login(client, "firebase-student-1", "student@example.edu", "Student One")
+    for img_name in referenced_images:
+        assert client.get(f"/lessons/history/1/images/{img_name}").status_code == 403
+    assert client.post("/lessons/history/1/progress", json={"learn_pct": 100}).status_code == 403
+
+    # Re-login as admin for path-traversal test
+    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+
+    # Path traversal and invalid filenames rejected
+    assert client.get("/lessons/history/1/images/..%2Flesson.json").status_code in (400, 404)
+    assert client.get("/lessons/history/1/images/lesson.json").status_code == 400
+
+
+def test_lesson_progress_and_daily_activity_saved(client: TestClient):
+    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+
+    prog_res = client.post(
+        "/lessons/history/1/progress",
+        json={"learn_pct": 50, "remember_pct": 100, "practice_pct": 50, "write_pct": 0},
+    )
+    assert prog_res.status_code == 200
+    # 0.4*50 + 0.2*100 + 0.2*50 + 0.2*0 = 20 + 20 + 10 + 0 = 50
+    assert prog_res.json()["total_pct"] == 50
+
+    # Progress does not regress
+    prog_res2 = client.post("/lessons/history/1/progress", json={"learn_pct": 20})
+    assert prog_res2.status_code == 200
+    assert prog_res2.json()["learn_pct"] == 50
+
+    # Persists across refresh on lesson, subject, and overview subject list
+    assert client.get("/lessons/history/1").json()["progress"]["total_pct"] == 50
+    history_subj = client.get("/subjects/history").json()
+    assert history_subj["lessons"][0]["total_pct"] == 50
+    assert history_subj["completion_pct"] == 5  # 50 / 10 lessons = 5%
+
+    # Record section + question + minute activity
+    act1 = client.post(
+        "/tracking/activity",
+        json={"subject": "history", "lesson_number": 1, "kind": "section", "amount": 1},
+    )
+    assert act1.status_code == 200
+    assert act1.json()["sections_completed"] == 1
+    assert act1.json()["streak_qualified"] is True
+    assert act1.json()["streak_days"] == 1
+
+    act2 = client.post(
+        "/tracking/activity",
+        json={"subject": "history", "lesson_number": 1, "kind": "question", "amount": 5, "correct_count": 4},
+    )
+    assert act2.status_code == 200
+
+    act3 = client.post(
+        "/tracking/activity",
+        json={"subject": "history", "lesson_number": 1, "kind": "minutes", "amount": 3},
+    )
+    assert act3.status_code == 200
+
+    today = client.get("/tracking/today").json()
+    assert today["minutes_spent"] == 3
+    assert today["questions_answered"] == 5
+    assert today["questions_correct"] == 4
+    assert today["score_pct"] == 80
+    assert today["streak_days"] == 1

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -61,7 +61,7 @@ export default function SubjectPage() {
             </h1>
             <p className="text-[15px] text-muted-foreground">
               {subject
-                ? `${subject.lesson_count} textbook lessons · ${subject.published_count} published`
+                ? `${subject.lesson_count} textbook lessons · ${subject.published_count} verified`
                 : "Loading lessons…"}
             </p>
           </div>
@@ -92,15 +92,20 @@ export default function SubjectPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {subject?.lessons.map((lesson) => (
-            <Card key={lesson.id}>
-              <CardContent className="space-y-3 p-5">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <div className="space-y-1">
+          {subject?.lessons.map((lesson) => {
+            const cardInner = (
+              <Card
+                className={cn(
+                  "transition-colors",
+                  lesson.can_open ? "hover:border-primary/40 hover:bg-card/90" : "opacity-90",
+                )}
+              >
+                <CardContent className="space-y-3 p-5">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div className="flex items-center gap-2.5">
                       <span
                         className={cn(
-                          "inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold",
+                          "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold",
                           theme.badgeClass,
                         )}
                       >
@@ -110,27 +115,57 @@ export default function SubjectPage() {
                         {lesson.title}
                       </h2>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {lesson.can_open ? (
+                        <>
+                          {!lesson.is_published && (
+                            <Badge className="gap-1 border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
+                              <ShieldAlert className="h-3 w-3" />
+                              Admin preview
+                            </Badge>
+                          )}
+                          <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                            {lesson.total_pct}%
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
+                            Study
+                            <ArrowRight className="h-4 w-4" />
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Badge className="gap-1.5">
+                            <Lock className="h-3 w-3" />
+                            Awaiting verified content
+                          </Badge>
+                          <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                            {lesson.total_pct}%
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    {!lesson.is_published && (
-                      <Badge className="gap-1.5">
-                        <Lock className="h-3 w-3" />
-                        Awaiting verified content
-                      </Badge>
-                    )}
-                    <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-                      {lesson.total_pct}%
-                    </span>
-                  </div>
-                </div>
-                <ProgressBar
-                  value={lesson.total_pct}
-                  barClassName={theme.barClass}
-                  label={`${lesson.title} completion`}
-                />
-              </CardContent>
-            </Card>
-          ))}
+                  <ProgressBar
+                    value={lesson.total_pct}
+                    barClassName={theme.barClass}
+                    label={`${lesson.title} completion`}
+                  />
+                </CardContent>
+              </Card>
+            );
+
+            return lesson.can_open ? (
+              <Link
+                key={lesson.id}
+                href={`/subjects/${slug}/lessons/${lesson.lesson_number}`}
+                className="block"
+              >
+                {cardInner}
+              </Link>
+            ) : (
+              <div key={lesson.id}>{cardInner}</div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class LessonSummaryOut(BaseModel):
@@ -7,6 +7,8 @@ class LessonSummaryOut(BaseModel):
     slug: str
     title: str
     is_published: bool
+    has_content: bool = False
+    can_open: bool = False
     has_map: bool
     learn_pct: int = 0
     remember_pct: int = 0
@@ -28,3 +30,19 @@ class SubjectOut(BaseModel):
 
 class SubjectDetailOut(SubjectOut):
     lessons: list[LessonSummaryOut]
+
+
+class LessonProgressUpdate(BaseModel):
+    learn_pct: int | None = Field(default=None, ge=0, le=100)
+    remember_pct: int | None = Field(default=None, ge=0, le=100)
+    practice_pct: int | None = Field(default=None, ge=0, le=100)
+    write_pct: int | None = Field(default=None, ge=0, le=100)
+
+
+class LessonProgressOut(BaseModel):
+    lesson_id: int
+    learn_pct: int
+    remember_pct: int
+    practice_pct: int
+    write_pct: int
+    total_pct: int

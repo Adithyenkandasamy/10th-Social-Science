@@ -14,6 +14,8 @@ export interface LessonSummary {
   slug: string;
   title: string;
   is_published: boolean;
+  has_content: boolean;
+  can_open: boolean;
   has_map: boolean;
   learn_pct: number;
   remember_pct: number;
@@ -37,6 +39,109 @@ export interface SubjectDetail extends SubjectSummary {
   lessons: LessonSummary[];
 }
 
+export interface LessonSection {
+  title: string;
+  bullets: string[];
+  note?: string;
+  image?: string | null;
+  page: number;
+}
+
+export interface LessonWord {
+  word: string;
+  meaning: string;
+  page: number;
+}
+
+export interface LessonPerson {
+  name: string;
+  role: string;
+  image: string | null;
+  page: number;
+}
+
+export interface LessonTimelineItem {
+  year: string;
+  event: string;
+  page: number;
+}
+
+export interface LessonMcq {
+  q: string;
+  options: string[];
+  answer: string;
+  page: number;
+  check?: boolean;
+}
+
+export interface LessonFill {
+  q: string;
+  answer: string;
+  page: number;
+  check?: boolean;
+}
+
+export interface LessonStatement {
+  q: string;
+  items: string[];
+  options: string[];
+  answer: string;
+  page: number;
+  check?: boolean;
+}
+
+export interface LessonMatch {
+  left: string;
+  right: string;
+  page: number;
+}
+
+export interface LessonWritten {
+  q: string;
+  marks: number;
+  answer: string;
+  page: number;
+}
+
+export interface LessonProgressState {
+  learn_pct: number;
+  remember_pct: number;
+  practice_pct: number;
+  write_pct: number;
+  total_pct: number;
+}
+
+export interface LessonDetail {
+  verified: boolean;
+  is_admin_preview?: boolean;
+  subject: string;
+  number: number;
+  title: string;
+  page_range?: { pdf_start: number; pdf_end: number; book_start: number; book_end: number };
+  sections: LessonSection[];
+  words: LessonWord[];
+  people: LessonPerson[];
+  timeline: LessonTimelineItem[];
+  mcq: LessonMcq[];
+  fill: LessonFill[];
+  statements: LessonStatement[];
+  match: LessonMatch[];
+  written: LessonWritten[];
+  progress: LessonProgressState;
+}
+
+export interface DailySummary {
+  study_date: string;
+  minutes_spent: number;
+  sections_completed: number;
+  questions_answered: number;
+  questions_correct: number;
+  score_pct: number | null;
+  streak_qualified: boolean;
+  streak_days: number;
+  active_dates: string[];
+}
+
 function resolveApiBase(): string {
   // In the browser, use Next.js same-origin rewrite (/backend -> FastAPI) so httpOnly cookies
   // and requests never break across localhost vs 127.0.0.1 or CORS preflights.
@@ -45,6 +150,10 @@ function resolveApiBase(): string {
   }
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim() || "http://127.0.0.1:8000";
   return configured.replace(/\/+$/, "");
+}
+
+export function lessonImageUrl(subject: string, number: number, filename: string): string {
+  return `${resolveApiBase()}/lessons/${encodeURIComponent(subject)}/${number}/images/${encodeURIComponent(filename)}`;
 }
 
 export class ApiError extends Error {
@@ -123,4 +232,39 @@ export async function fetchSubjects(): Promise<SubjectSummary[]> {
 
 export async function fetchSubjectDetail(slug: string): Promise<SubjectDetail> {
   return apiFetch<SubjectDetail>(`/subjects/${encodeURIComponent(slug)}`);
+}
+
+export async function fetchLessonDetail(subject: string, number: number): Promise<LessonDetail> {
+  return apiFetch<LessonDetail>(`/lessons/${encodeURIComponent(subject)}/${number}`);
+}
+
+export async function saveLessonProgress(
+  subject: string,
+  number: number,
+  payload: Partial<Pick<LessonProgressState, "learn_pct" | "remember_pct" | "practice_pct" | "write_pct">>,
+): Promise<LessonProgressState & { lesson_id: number }> {
+  return apiFetch<LessonProgressState & { lesson_id: number }>(
+    `/lessons/${encodeURIComponent(subject)}/${number}/progress`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function recordTrackingActivity(payload: {
+  subject?: string;
+  lesson_number?: number;
+  kind: "minutes" | "section" | "question";
+  amount?: number;
+  correct_count?: number;
+}): Promise<DailySummary> {
+  return apiFetch<DailySummary>("/tracking/activity", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchTodayTracking(): Promise<DailySummary> {
+  return apiFetch<DailySummary>("/tracking/today");
 }
