@@ -6,6 +6,7 @@ server/.env
 # Python
 __pycache__/
 *.py[cod]
+*.egg-info/
 .pytest_cache/
 server/.venv/
 .venv/

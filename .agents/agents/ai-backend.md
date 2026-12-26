@@ -1,6 +1,6 @@
 ---
 name: ai-backend
-description: Builds the FastAPI service for AI features. Use in Phase 3.
+description: Builds and maintains the FastAPI service in server/ for AI features.
 ---
 # ai-backend
 

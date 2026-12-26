@@ -1,6 +1,6 @@
 ---
 name: explain-simply
-description: AI explanation feature grounded in chapter text. Use for Phase 3 AI work.
+description: AI explanation feature grounded in chapter text. Use for backend AI work in server/.
 ---
 # Explain simply
 - POST /explain {chapterId, itemId}; the server loads the text itself, no free-form chat
