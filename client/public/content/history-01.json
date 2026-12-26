@@ -2,7 +2,7 @@
   "id": "history-01",
   "subject": "history",
   "title": "Outbreak of World War I and Its Aftermath",
-  "status": "published",
+  "status": "in_review",
   "reviewed": false,
   "notes": [
     {
@@ -67,15 +67,42 @@
     }
   ],
   "words": [
-    { "word": "monopoly", "meaning": "Exclusive possession or control." },
-    { "word": "devastating", "meaning": "Highly destructive or damaging." },
-    { "word": "jingoism", "meaning": "Blind patriotism, especially in the pursuit of aggressive foreign policy." },
-    { "word": "chauvinism", "meaning": "Extreme patriotism." },
-    { "word": "kultur", "meaning": "Thinking highly of German civilization and culture." },
-    { "word": "repulse", "meaning": "Drive back." },
-    { "word": "torpedo", "meaning": "Attack or sink a ship with a torpedo." },
-    { "word": "bourgeois", "meaning": "Characteristic of the middle class, with materialistic values or conventional attitudes." },
-    { "word": "intelligentsia", "meaning": "Intellectuals or highly educated people as a group with cultural and political influence." }
+    {
+      "word": "monopoly",
+      "meaning": "Exclusive possession or control."
+    },
+    {
+      "word": "devastating",
+      "meaning": "Highly destructive or damaging."
+    },
+    {
+      "word": "jingoism",
+      "meaning": "Blind patriotism, especially in the pursuit of aggressive foreign policy."
+    },
+    {
+      "word": "chauvinism",
+      "meaning": "Extreme patriotism."
+    },
+    {
+      "word": "kultur",
+      "meaning": "Thinking highly of German civilization and culture."
+    },
+    {
+      "word": "repulse",
+      "meaning": "Drive back."
+    },
+    {
+      "word": "torpedo",
+      "meaning": "Attack or sink a ship with a torpedo."
+    },
+    {
+      "word": "bourgeois",
+      "meaning": "Characteristic of the middle class, with materialistic values or conventional attitudes."
+    },
+    {
+      "word": "intelligentsia",
+      "meaning": "Intellectuals or highly educated people as a group with cultural and political influence."
+    }
   ],
   "events": [
     {
@@ -144,12 +171,48 @@
     }
   ],
   "places": [
-    { "id": "p1", "name": "Great Britain", "map": "world", "x": 18, "y": 30 },
-    { "id": "p2", "name": "Germany", "map": "world", "x": 35, "y": 38 },
-    { "id": "p3", "name": "France", "map": "world", "x": 26, "y": 46 },
-    { "id": "p4", "name": "Italy", "map": "world", "x": 37, "y": 56 },
-    { "id": "p5", "name": "Morocco", "map": "world", "x": 18, "y": 78 },
-    { "id": "p6", "name": "Turkey", "map": "world", "x": 61, "y": 57 }
+    {
+      "id": "p1",
+      "name": "Great Britain",
+      "map": "world",
+      "x": 18,
+      "y": 30
+    },
+    {
+      "id": "p2",
+      "name": "Germany",
+      "map": "world",
+      "x": 35,
+      "y": 38
+    },
+    {
+      "id": "p3",
+      "name": "France",
+      "map": "world",
+      "x": 26,
+      "y": 46
+    },
+    {
+      "id": "p4",
+      "name": "Italy",
+      "map": "world",
+      "x": 37,
+      "y": 56
+    },
+    {
+      "id": "p5",
+      "name": "Morocco",
+      "map": "world",
+      "x": 18,
+      "y": 78
+    },
+    {
+      "id": "p6",
+      "name": "Turkey",
+      "map": "world",
+      "x": 61,
+      "y": 57
+    }
   ],
   "questions": [
     {
@@ -164,76 +227,121 @@
         "Germany, Austria-Hungary, Italy"
       ],
       "answer": "Germany, Austria Hungary, and the Ottomans",
-      "keyPoints": ["Germany", "Austria-Hungary", "Ottoman Empire"],
+      "keyPoints": [
+        "Germany",
+        "Austria-Hungary",
+        "Ottoman Empire"
+      ],
       "hint": "Check the first paragraph of the chapter on page 1.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Germany, Austria-Hungary, and the Ottoman Empire were the three major empires shattered by the end of World War I (textbook p. 1)."
     },
     {
       "id": "q2",
       "marks": 1,
       "type": "mcq",
       "q": "Which country emerged as the strongest in East Asia towards the close of nineteenth century?",
-      "options": ["China", "Japan", "Korea", "Mongolia"],
+      "options": [
+        "China",
+        "Japan",
+        "Korea",
+        "Mongolia"
+      ],
       "answer": "Japan",
-      "keyPoints": ["Japan"],
+      "keyPoints": [
+        "Japan"
+      ],
       "hint": "This island nation defeated China in 1894.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Japan defeated China in 1894-95 and emerged as the strongest country in East Asia towards the close of the nineteenth century (textbook p. 2)."
     },
     {
       "id": "q3",
       "marks": 1,
       "type": "mcq",
       "q": "Who said \"imperialism is the highest stage of capitalism\"?",
-      "options": ["Lenin", "Marx", "Sun Yat-sen", "Mao Tsetung"],
+      "options": [
+        "Lenin",
+        "Marx",
+        "Sun Yat-sen",
+        "Mao Tsetung"
+      ],
       "answer": "Lenin",
-      "keyPoints": ["Lenin"],
+      "keyPoints": [
+        "Lenin"
+      ],
       "hint": "He later led the Bolshevik Party in Russia.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Lenin stated that imperialism is the highest stage of capitalism (textbook p. 2)."
     },
     {
       "id": "q4",
       "marks": 1,
       "type": "mcq",
       "q": "What is the Battle of Marne remembered for?",
-      "options": ["air warfare", "trench warfare", "submarine warfare", "ship warfare"],
+      "options": [
+        "air warfare",
+        "trench warfare",
+        "submarine warfare",
+        "ship warfare"
+      ],
       "answer": "trench warfare",
-      "keyPoints": ["trench warfare"],
+      "keyPoints": [
+        "trench warfare"
+      ],
       "hint": "Soldiers dug long ditches to protect themselves.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "At the Battle of the Marne (September 1914), soldiers dug trenches to protect themselves from enemy fire, saving Paris (textbook p. 7)."
     },
     {
       "id": "q5",
       "marks": 1,
       "type": "mcq",
       "q": "To which country did the first Secretary General of League of Nations belong?",
-      "options": ["Britain", "France", "Dutch", "USA"],
+      "options": [
+        "Britain",
+        "France",
+        "Dutch",
+        "USA"
+      ],
       "answer": "Britain",
-      "keyPoints": ["Britain (Sir Eric Drummond)"],
+      "keyPoints": [
+        "Britain (Sir Eric Drummond)"
+      ],
       "hint": "Sir Eric Drummond came from this country.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "The first Secretary General of the League of Nations was Sir Eric Drummond from Britain (textbook p. 11)."
     },
     {
       "id": "q6",
       "marks": 1,
       "type": "mcq",
       "q": "Which country was expelled from the League of Nations for attacking Finland?",
-      "options": ["Germany", "Russia", "Italy", "France"],
+      "options": [
+        "Germany",
+        "Russia",
+        "Italy",
+        "France"
+      ],
       "answer": "Russia",
-      "keyPoints": ["Russia"],
+      "keyPoints": [
+        "Russia"
+      ],
       "hint": "This happened in December 1939.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Russia was expelled from the League of Nations in December 1939 for attacking Finland (textbook p. 12)."
     },
     {
       "id": "f1",
@@ -242,11 +350,14 @@
       "q": "Japan forced a war on China in the year ______.",
       "options": [],
       "answer": "1894",
-      "keyPoints": ["1894"],
+      "keyPoints": [
+        "1894"
+      ],
       "hint": "Check the Sino-Japanese War on page 2.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "In 1894, Japan forced a war on China, known as the Sino-Japanese War (textbook p. 2)."
     },
     {
       "id": "f2",
@@ -255,11 +366,14 @@
       "q": "The new state of Albania was created according to the Treaty of ______ signed in May 1913.",
       "options": [],
       "answer": "London",
-      "keyPoints": ["London"],
+      "keyPoints": [
+        "London"
+      ],
       "hint": "Capital of Britain.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "According to the Treaty of London signed in May 1913, the new state of Albania was created (textbook p. 5)."
     },
     {
       "id": "f3",
@@ -268,11 +382,14 @@
       "q": "Japan entered into an alliance with England in the year ______.",
       "options": [],
       "answer": "1902",
-      "keyPoints": ["1902"],
+      "keyPoints": [
+        "1902"
+      ],
       "hint": "Two years after 1900.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Japan entered into an alliance with England in 1902 and demanded that Russia withdraw troops from Manchuria (textbook p. 3)."
     },
     {
       "id": "f4",
@@ -281,11 +398,14 @@
       "q": "In the Balkans ______ had mixed population.",
       "options": [],
       "answer": "Macedonia",
-      "keyPoints": ["Macedonia"],
+      "keyPoints": [
+        "Macedonia"
+      ],
       "hint": "Balkan states divided this region after the 1913 treaty.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "In the Balkans, Macedonia had a mixed population, leading to rivalries among Greece, Serbia, and Bulgaria (textbook p. 5)."
     },
     {
       "id": "f5",
@@ -294,11 +414,14 @@
       "q": "In the battle of Tannenberg ______ suffered heavy losses.",
       "options": [],
       "answer": "Russia",
-      "keyPoints": ["Russia"],
+      "keyPoints": [
+        "Russia"
+      ],
       "hint": "Germany defeated this country's forces in East Prussia.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "In the Battle of Tannenberg, Russia suffered heavy losses and Germany defeated them decisively (textbook p. 7)."
     },
     {
       "id": "f6",
@@ -307,11 +430,14 @@
       "q": "______ as Prime Minister represented France in Paris Peace Conference.",
       "options": [],
       "answer": "Clemenceau",
-      "keyPoints": ["Clemenceau"],
+      "keyPoints": [
+        "Clemenceau"
+      ],
       "hint": "French Prime Minister at the 1919 conference.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Clemenceau, the Prime Minister of France, represented France at the Paris Peace Conference (textbook p. 9)."
     },
     {
       "id": "f7",
@@ -320,63 +446,91 @@
       "q": "Locarno Treaty was signed in the year ______.",
       "options": [],
       "answer": "1925",
-      "keyPoints": ["1925"],
+      "keyPoints": [
+        "1925"
+      ],
       "hint": "Mid-1920s peace treaty in Western Europe.",
       "priority": "pass",
       "page": 14,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "The Locarno Treaty was signed in 1925 to mutually guarantee peace in Western Europe (textbook p. 12)."
     },
     {
       "id": "tf1",
       "marks": 1,
       "type": "tf",
       "q": "The League of Nations was formed in 1920 with its headquarters at Geneva.",
-      "options": ["True", "False"],
+      "options": [
+        "True",
+        "False"
+      ],
       "answer": "True",
-      "keyPoints": ["League of Nations formed in 1920 at Geneva"],
+      "keyPoints": [
+        "League of Nations formed in 1920 at Geneva"
+      ],
       "hint": "Check note 12 on page 11-12.",
       "priority": "pass",
       "page": 11,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "The League of Nations was formed in 1920 and its secretariat was located at Geneva (textbook p. 11)."
     },
     {
       "id": "tf2",
       "marks": 1,
       "type": "tf",
       "q": "Germany and Austria-Hungary were members of the Triple Entente.",
-      "options": ["True", "False"],
+      "options": [
+        "True",
+        "False"
+      ],
       "answer": "False",
-      "keyPoints": ["Britain, France, and Russia formed the Triple Entente"],
+      "keyPoints": [
+        "Britain, France, and Russia formed the Triple Entente"
+      ],
       "hint": "Germany and Austria-Hungary were in the Triple Alliance.",
       "priority": "pass",
       "page": 4,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Britain, France, and Russia formed the Triple Entente, while Germany and Austria-Hungary belonged to the Triple Alliance (textbook p. 4)."
     },
     {
       "id": "tf3",
       "marks": 1,
       "type": "tf",
       "q": "The Treaty of Versailles was signed on 28 June 1919 in the Hall of Mirrors.",
-      "options": ["True", "False"],
+      "options": [
+        "True",
+        "False"
+      ],
       "answer": "True",
-      "keyPoints": ["28 June 1919", "Hall of Mirrors"],
+      "keyPoints": [
+        "28 June 1919",
+        "Hall of Mirrors"
+      ],
       "hint": "Check page 9.",
       "priority": "pass",
       "page": 9,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "On 28 June 1919, the Treaty of Versailles was signed in the Hall of Mirrors (textbook p. 9)."
     },
     {
       "id": "tf4",
       "marks": 1,
       "type": "tf",
       "q": "Russia continued fighting in World War I after signing the Treaty of Brest-Litovsk.",
-      "options": ["True", "False"],
+      "options": [
+        "True",
+        "False"
+      ],
       "answer": "False",
-      "keyPoints": ["Russia withdrew from World War I in March 1918"],
+      "keyPoints": [
+        "Russia withdrew from World War I in March 1918"
+      ],
       "hint": "Lenin signed the treaty to withdraw from the war.",
       "priority": "pass",
       "page": 11,
-      "reviewed": false
+      "reviewed": false,
+      "explanation": "Lenin signed the Treaty of Brest-Litovsk in March 1918 specifically to withdraw Russia from World War I (textbook p. 11)."
     },
     {
       "id": "w1",
@@ -402,7 +556,11 @@
       "q": "Name the countries in the Triple Entente.",
       "options": [],
       "answer": "Britain, France, and Russia.",
-      "keyPoints": ["Britain", "France", "Russia"],
+      "keyPoints": [
+        "Britain",
+        "France",
+        "Russia"
+      ],
       "hint": "Three Allied European powers before World War I.",
       "priority": "pass",
       "page": 14,
@@ -415,7 +573,11 @@
       "q": "What were the three militant forms of nationalism in Europe?",
       "options": [],
       "answer": "England's jingoism, France's chauvinism, and Germany's Kultur.",
-      "keyPoints": ["England's jingoism", "France's chauvinism", "Germany's Kultur"],
+      "keyPoints": [
+        "England's jingoism",
+        "France's chauvinism",
+        "Germany's Kultur"
+      ],
       "hint": "Check the Glossary words for extreme patriotism.",
       "priority": "pass",
       "page": 14,
@@ -549,10 +711,30 @@
     }
   ],
   "matches": [
-    { "left": "Treaty of Brest- Litovsk", "right": "Russia with Germany", "page": 14 },
-    { "left": "Jingoism", "right": "England", "page": 14 },
-    { "left": "Kemal Pasha", "right": "Turkey", "page": 14 },
-    { "left": "Emden", "right": "Madras", "page": 14 },
-    { "left": "Hall of Mirrors", "right": "Versailles", "page": 14 }
+    {
+      "left": "Treaty of Brest- Litovsk",
+      "right": "Russia with Germany",
+      "page": 14
+    },
+    {
+      "left": "Jingoism",
+      "right": "England",
+      "page": 14
+    },
+    {
+      "left": "Kemal Pasha",
+      "right": "Turkey",
+      "page": 14
+    },
+    {
+      "left": "Emden",
+      "right": "Madras",
+      "page": 14
+    },
+    {
+      "left": "Hall of Mirrors",
+      "right": "Versailles",
+      "page": 14
+    }
   ]
 }

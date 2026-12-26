@@ -6,6 +6,7 @@ import type { ChapterContent, ChapterWord } from "@/lib/content";
 import { getChapterProgress, loadProgress, markNoteRead } from "@/lib/progress";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressBar } from "@/components/ProgressBar";
+import { ActivityCompleteCard } from "@/components/ActivityCompleteCard";
 
 interface LearnClientProps {
   chapter: ChapterContent;
@@ -154,14 +155,30 @@ export function LearnClient({ chapter }: LearnClientProps) {
         </dl>
       </section>
 
-      <div className="flex justify-end">
-        <Link
-          href={`/chapter/${chapter.id}/remember`}
-          className="inline-flex min-h-[48px] items-center rounded-lg bg-[#1d4ed8] px-5 text-base font-semibold text-white hover:bg-[#1e40af]"
-        >
-          Next: Remember (Flashcards) →
-        </Link>
-      </div>
+      {notesRead.length >= chapter.notes.length ? (
+        <ActivityCompleteCard
+          completedTitle="Notes completed!"
+          learnedSummary={`You read all ${chapter.notes.length} key points for ${chapter.title}.`}
+          nextLabel="Continue to Practise"
+          nextHref={`/chapter/${chapter.id}/play`}
+          chapterHref={`/chapter/${chapter.id}`}
+        />
+      ) : (
+        <div className="flex flex-wrap justify-between gap-3">
+          <Link
+            href={`/chapter/${chapter.id}`}
+            className="inline-flex min-h-[48px] items-center rounded-lg border border-[#d1d5db] bg-white px-4 text-sm font-semibold text-[#374151]"
+          >
+            Back to chapter
+          </Link>
+          <Link
+            href={`/chapter/${chapter.id}/play`}
+            className="inline-flex min-h-[48px] items-center rounded-lg bg-[#1d4ed8] px-5 text-base font-semibold text-white hover:bg-[#1e40af]"
+          >
+            Next: Practise →
+          </Link>
+        </div>
+      )}
     </main>
   );
 }

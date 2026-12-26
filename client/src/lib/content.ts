@@ -47,6 +47,7 @@ export interface ChapterQuestion {
   answer: string;
   keyPoints: string[];
   hint: string;
+  explanation?: string;
   priority: "pass" | "more";
   page: number;
   reviewed: boolean;

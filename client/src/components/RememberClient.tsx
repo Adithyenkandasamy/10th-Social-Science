@@ -6,6 +6,7 @@ import type { ChapterContent } from "@/lib/content";
 import { getChapterProgress, loadProgress, markFlashcardDone } from "@/lib/progress";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressBar } from "@/components/ProgressBar";
+import { ActivityCompleteCard } from "@/components/ActivityCompleteCard";
 
 interface RememberClientProps {
   chapter: ChapterContent;
@@ -115,14 +116,30 @@ export function RememberClient({ chapter }: RememberClientProps) {
         </section>
       )}
 
-      <div className="flex justify-end">
-        <Link
-          href={`/chapter/${chapter.id}/play`}
-          className="inline-flex min-h-[48px] items-center rounded-lg border border-[#d1d5db] bg-white px-5 text-base font-semibold text-[#111827] hover:bg-[#f3f4f6]"
-        >
-          Next: Play (Quiz & Match) →
-        </Link>
-      </div>
+      {masteredIds.length >= cards.length ? (
+        <ActivityCompleteCard
+          completedTitle="Flashcards completed!"
+          learnedSummary={`You mastered all ${cards.length} key dates and events.`}
+          nextLabel="Continue to Write"
+          nextHref={`/chapter/${chapter.id}/write`}
+          chapterHref={`/chapter/${chapter.id}`}
+        />
+      ) : (
+        <div className="flex flex-wrap justify-between gap-3">
+          <Link
+            href={`/chapter/${chapter.id}`}
+            className="inline-flex min-h-[48px] items-center rounded-lg border border-[#d1d5db] bg-white px-4 text-sm font-semibold text-[#374151]"
+          >
+            Back to chapter
+          </Link>
+          <Link
+            href={`/chapter/${chapter.id}/write`}
+            className="inline-flex min-h-[48px] items-center rounded-lg border border-[#d1d5db] bg-white px-5 text-base font-semibold text-[#111827] hover:bg-[#f3f4f6]"
+          >
+            Next: Write →
+          </Link>
+        </div>
+      )}
     </main>
   );
 }

@@ -18,6 +18,10 @@ interface ReviseClientProps {
 
 export function ReviseClient({ chapter }: ReviseClientProps) {
   const [prog, setProg] = useState<ChapterProgress | null>(null);
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [showHintIds, setShowHintIds] = useState<Record<string, boolean>>({});
+  const [tryAnswers, setTryAnswers] = useState<Record<string, string>>({});
+
   const [quickIdx, setQuickIdx] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -57,42 +61,127 @@ export function ReviseClient({ chapter }: ReviseClientProps) {
           { label: "Unit 1", href: `/chapter/${chapter.id}` },
           { label: "Revise" },
         ]}
-        title="Revise & Strengthen"
-        subtitle="Review missed questions, due flashcards, and take a quick 5-question check."
+        title="5. Revise & Strengthen"
+        subtitle="Try each missed question first before revealing the answer and explanation."
       />
 
       <section className="rounded-xl border border-[#e5e7eb] bg-white p-5">
         <h2 className="text-lg font-bold text-[#111827]">
           Items to strengthen ({weakQuestions.length + dueFlashcards.length})
         </h2>
+
         {weakQuestions.length === 0 && dueFlashcards.length === 0 ? (
           <p className="mt-2 text-base text-[#4b5563]">
             Nothing is due right now. Try the 5-question quick revision below!
           </p>
         ) : (
-          <div className="mt-3 space-y-2.5">
-            {weakQuestions.map((q) => (
-              <div key={q.id} className="rounded-lg border border-[#fde68a] bg-[#fffbeb] p-3.5">
-                <p className="font-semibold text-[#111827]">{q.q}</p>
-                <p className="mt-1 text-sm text-[#92400e]">
-                  Answer: <span className="font-semibold">{q.answer}</span>
-                </p>
-              </div>
-            ))}
-            {dueFlashcards.map((ev) => (
-              <div key={ev.id} className="rounded-lg border border-[#bfdbfe] bg-[#eff6ff] p-3.5">
-                <p className="font-semibold tabular-nums text-[#1e3a8a]">{ev.date}</p>
-                <p className="mt-0.5 text-sm text-[#1e40af]">{ev.text}</p>
-              </div>
-            ))}
-            <div className="pt-2">
-              <Link
-                href={`/chapter/${chapter.id}/play`}
-                className="inline-flex min-h-[44px] items-center rounded-lg bg-[#1d4ed8] px-4 text-sm font-semibold text-white"
-              >
-                Practice missed items in Play →
-              </Link>
-            </div>
+          <div className="mt-4 space-y-3">
+            {weakQuestions.map((q) => {
+              const isRevealed = Boolean(revealedIds[q.id]);
+              const isHintShown = Boolean(showHintIds[q.id]);
+              const tried = tryAnswers[q.id];
+
+              return (
+                <div key={q.id} className="rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#92400e]">
+                    <span className="font-semibold uppercase">{q.marks} mark</span>
+                    <span className="tabular-nums">Textbook p. {q.page}</span>
+                  </div>
+                  <p className="mt-1 font-semibold text-[#111827]">{q.q}</p>
+
+                  {q.options.length > 0 && (
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {q.options.map((opt) => {
+                        const chosen = tried === opt;
+                        const right = opt === q.answer;
+                        let cls = "border-[#e5e7eb] bg-white text-[#111827]";
+                        if (chosen && right) cls = "border-[#15803d] bg-[#f0fdf4] text-[#14532d]";
+                        if (chosen && !right) cls = "border-[#b91c1c] bg-[#fef2f2] text-[#7f1d1d]";
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => {
+                              setTryAnswers((prev) => ({ ...prev, [q.id]: opt }));
+                              const ok = opt === q.answer;
+                              const updated = recordMcqAnswer(chapter.id, q.id, ok, "revise");
+                              setProg(getChapterProgress(updated, chapter.id));
+                              if (ok) {
+                                setRevealedIds((prev) => ({ ...prev, [q.id]: true }));
+                              }
+                            }}
+                            className={`min-h-[44px] rounded-lg border px-3 py-2 text-left text-sm font-medium ${cls}`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowHintIds((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                      }
+                      className="min-h-[38px] rounded-lg border border-[#fcd34d] bg-white px-3 text-xs font-semibold text-[#92400e]"
+                    >
+                      {isHintShown ? "Hide hint" : "Check this hint"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevealedIds((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                      }
+                      className="min-h-[38px] rounded-lg bg-[#b45309] px-3 text-xs font-semibold text-white"
+                    >
+                      {isRevealed ? "Hide answer" : "Reveal answer & explanation"}
+                    </button>
+                  </div>
+
+                  {isHintShown && (
+                    <p className="mt-2.5 text-sm text-[#92400e]">
+                      <span className="font-semibold">Hint: </span>
+                      {q.hint}
+                    </p>
+                  )}
+
+                  {isRevealed && (
+                    <div className="animate-pop-in mt-3 rounded-lg border border-[#bbf7d0] bg-white p-3 text-sm">
+                      <p className="font-semibold text-[#15803d]">Answer: {q.answer}</p>
+                      {q.explanation && <p className="mt-1 text-[#374151]">{q.explanation}</p>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {dueFlashcards.map((ev) => {
+              const isRevealed = Boolean(revealedIds[ev.id]);
+              return (
+                <div key={ev.id} className="rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold tabular-nums text-[#1e3a8a]">Flashcard: {ev.date}</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevealedIds((prev) => ({ ...prev, [ev.id]: !prev[ev.id] }))
+                      }
+                      className="min-h-[36px] rounded-lg bg-[#1d4ed8] px-3 text-xs font-semibold text-white"
+                    >
+                      {isRevealed ? "Hide" : "Reveal event"}
+                    </button>
+                  </div>
+                  {isRevealed && (
+                    <div className="animate-pop-in mt-2 text-sm text-[#1e40af]">
+                      <p className="font-medium">{ev.text}</p>
+                      {ev.trick && <p className="mt-1 text-xs">Memory trick: {ev.trick}</p>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
@@ -136,7 +225,30 @@ export function ReviseClient({ chapter }: ReviseClientProps) {
             })}
           </div>
 
-          <div className="mt-4 flex justify-end">
+          {selected && (
+            <div
+              className={`mt-4 rounded-lg border p-3.5 text-sm ${
+                selected === currentQuick.answer
+                  ? "animate-pop-in border-[#bbf7d0] bg-[#f0fdf4] text-[#14532d]"
+                  : "animate-gentle-nudge border-[#fde68a] bg-[#fffbeb] text-[#92400e]"
+              }`}
+            >
+              <p className="font-semibold">
+                {selected === currentQuick.answer
+                  ? "Good thinking! You are improving."
+                  : `Almost there. Correct answer: ${currentQuick.answer}`}
+              </p>
+              {currentQuick.explanation && <p className="mt-1">{currentQuick.explanation}</p>}
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap justify-between gap-2">
+            <Link
+              href={`/chapter/${chapter.id}`}
+              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#d1d5db] bg-white px-4 text-sm font-semibold text-[#374151]"
+            >
+              Back to chapter
+            </Link>
             <button
               type="button"
               onClick={() => {

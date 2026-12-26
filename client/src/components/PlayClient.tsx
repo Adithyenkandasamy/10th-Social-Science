@@ -12,6 +12,7 @@ import {
 } from "@/lib/progress";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressBar } from "@/components/ProgressBar";
+import { ActivityCompleteCard } from "@/components/ActivityCompleteCard";
 
 interface PlayClientProps {
   chapter: ChapterContent;
@@ -289,15 +290,18 @@ export function PlayClient({ chapter }: PlayClientProps) {
 
             {selectedOption && (
               <div
-                className={`mt-4 rounded-lg border p-3.5 text-base font-medium ${
+                className={`mt-4 rounded-lg border p-3.5 text-base ${
                   isCorrectSelection
-                    ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d]"
-                    : "border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]"
+                    ? "animate-pop-in border-[#bbf7d0] bg-[#f0fdf4] text-[#14532d]"
+                    : "animate-gentle-nudge border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]"
                 }`}
               >
-                {isCorrectSelection
-                  ? "Well done! That is the right answer."
-                  : "Not quite yet. Check the hint below and try another option!"}
+                <p className="font-semibold">
+                  {isCorrectSelection
+                    ? "Good thinking! You are improving."
+                    : `Almost there. Correct answer: ${currentQ.answer}`}
+                </p>
+                {currentQ.explanation && <p className="mt-1 text-sm">{currentQ.explanation}</p>}
               </div>
             )}
 
@@ -373,15 +377,20 @@ export function PlayClient({ chapter }: PlayClientProps) {
 
           {tfSelected && (
             <div
-              className={`mt-4 rounded-lg border p-3.5 text-base font-medium ${
+              className={`mt-4 rounded-lg border p-3.5 text-base ${
                 tfSelected === allTf[tfIdx].answer
-                  ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d]"
-                  : "border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]"
+                  ? "animate-pop-in border-[#bbf7d0] bg-[#f0fdf4] text-[#14532d]"
+                  : "animate-gentle-nudge border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]"
               }`}
             >
-              {tfSelected === allTf[tfIdx].answer
-                ? "Nice work! You are improving."
-                : "Try one more time! Check the hint below."}
+              <p className="font-semibold">
+                {tfSelected === allTf[tfIdx].answer
+                  ? "Good thinking! You are improving."
+                  : `Almost there. Correct answer: ${allTf[tfIdx].answer}`}
+              </p>
+              {allTf[tfIdx].explanation && (
+                <p className="mt-1 text-sm">{allTf[tfIdx].explanation}</p>
+              )}
             </div>
           )}
 
@@ -459,15 +468,20 @@ export function PlayClient({ chapter }: PlayClientProps) {
 
           {fillChecked !== null && (
             <div
-              className={`mt-4 rounded-lg border p-3.5 text-base font-medium ${
+              className={`mt-4 rounded-lg border p-3.5 text-base ${
                 fillChecked
-                  ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d]"
-                  : "border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]"
+                  ? "animate-pop-in border-[#bbf7d0] bg-[#f0fdf4] text-[#14532d]"
+                  : "animate-gentle-nudge border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]"
               }`}
             >
-              {fillChecked
-                ? `Correct! The answer is ${allFills[fillIdx].answer}.`
-                : "Not quite yet. Check the hint and try again!"}
+              <p className="font-semibold">
+                {fillChecked
+                  ? `Good thinking! The answer is ${allFills[fillIdx].answer}.`
+                  : `Almost there. Correct answer: ${allFills[fillIdx].answer}`}
+              </p>
+              {allFills[fillIdx].explanation && (
+                <p className="mt-1 text-sm">{allFills[fillIdx].explanation}</p>
+              )}
             </div>
           )}
 
@@ -776,6 +790,16 @@ export function PlayClient({ chapter }: PlayClientProps) {
             )}
           </div>
         </section>
+      )}
+
+      {correctIds.length >= allMcqs.length && (
+        <ActivityCompleteCard
+          completedTitle="Practice completed!"
+          learnedSummary="You answered all 1-mark MCQs. Keep building your memory with flashcards next."
+          nextLabel="Continue to Remember"
+          nextHref={`/chapter/${chapter.id}/remember`}
+          chapterHref={`/chapter/${chapter.id}`}
+        />
       )}
     </main>
   );

@@ -29,6 +29,7 @@ export function enqueueAttempt(attempt: QueuedAttempt): void {
     const current = getQueuedAttempts();
     current.push(attempt);
     window.localStorage.setItem(QUEUE_KEY, JSON.stringify(current));
+    window.dispatchEvent(new Event("tn10:queue-updated"));
   } catch {
     // Ignore storage errors.
   }
@@ -67,6 +68,7 @@ export async function flushAttemptQueue(): Promise<number> {
 
   try {
     window.localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
+    window.dispatchEvent(new Event("tn10:queue-updated"));
   } catch {
     // Ignore storage errors.
   }

@@ -55,6 +55,7 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
       description: `Read ${chapter.notes.length} short notes and tap ${chapter.words.length} highlighted words for meanings.`,
       href: `/chapter/${chapter.id}/learn`,
       status: `${chapterProg.notesRead.length}/${chapter.notes.length} notes read`,
+      completed: chapterProg.notesRead.length >= chapter.notes.length,
     },
     {
       key: "practise",
@@ -65,6 +66,11 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
         accuracy !== null
           ? `${accuracy}% accuracy${chapterProg.mapCompleted ? " · Map done" : ""}`
           : "Interactive games",
+      completed:
+        chapterProg.mcqCorrect.length >= objectiveCount &&
+        chapterProg.matchesCompleted &&
+        chapterProg.timelineCompleted &&
+        chapterProg.mapCompleted,
     },
     {
       key: "remember",
@@ -72,6 +78,7 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
       description: `Review ${chapter.events.length} date flashcards with simple memory tricks.`,
       href: `/chapter/${chapter.id}/remember`,
       status: `${chapterProg.flashcardsDone.length}/${chapter.events.length} mastered`,
+      completed: chapterProg.flashcardsDone.length >= chapter.events.length,
     },
     {
       key: "write",
@@ -79,6 +86,7 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
       description: `Practise ${writtenCount} two-mark & five-mark answers with model answers and key-point self-check.`,
       href: `/chapter/${chapter.id}/write`,
       status: `${chapterProg.writtenDone.length}/${writtenCount} practiced`,
+      completed: chapterProg.writtenDone.length >= writtenCount,
     },
     {
       key: "revise",
@@ -86,6 +94,7 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
       description: "Strengthen missed questions, due flashcards, and take a quick 5-question check.",
       href: `/chapter/${chapter.id}/revise`,
       status: dueCount > 0 ? `${dueCount} due` : "Quick check",
+      completed: recommendation.completed,
     },
   ];
 
@@ -123,9 +132,17 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
               <div className="max-w-lg">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-xl font-bold text-[#111827]">{act.title}</h2>
-                  {isRecommended && (
+                  {isRecommended ? (
                     <span className="rounded-md bg-[#1d4ed8] px-2.5 py-0.5 text-xs font-semibold text-white">
-                      Recommended next
+                      Current · Recommended next
+                    </span>
+                  ) : act.completed ? (
+                    <span className="rounded-md bg-[#f0fdf4] px-2.5 py-0.5 text-xs font-semibold text-[#15803d]">
+                      Completed ✓
+                    </span>
+                  ) : (
+                    <span className="rounded-md bg-[#f3f4f6] px-2.5 py-0.5 text-xs font-medium text-[#4b5563]">
+                      Upcoming
                     </span>
                   )}
                 </div>

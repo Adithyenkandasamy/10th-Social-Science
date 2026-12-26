@@ -5,6 +5,7 @@ import type { ChapterContent } from "@/lib/content";
 import { getChapterProgress, loadProgress, markWrittenDone } from "@/lib/progress";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressBar } from "@/components/ProgressBar";
+import { ActivityCompleteCard } from "@/components/ActivityCompleteCard";
 
 interface WriteClientProps {
   chapter: ChapterContent;
@@ -195,6 +196,15 @@ export function WriteClient({ chapter }: WriteClientProps) {
           );
         })}
       </section>
+      {doneIds.length >= writtenQuestions.length && (
+        <ActivityCompleteCard
+          completedTitle="Writing practice completed!"
+          learnedSummary={`You practiced all ${writtenQuestions.length} two-mark and five-mark questions.`}
+          nextLabel="Continue to Revise"
+          nextHref={`/chapter/${chapter.id}/revise`}
+          chapterHref={`/chapter/${chapter.id}`}
+        />
+      )}
     </main>
   );
 }

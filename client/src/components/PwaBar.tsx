@@ -36,13 +36,19 @@ export function PwaBar() {
       setInstallEvent(e as BeforeInstallPromptEvent);
     }
 
+    function handleQueueUpdated() {
+      setQueuedCount(getQueuedAttempts().length);
+    }
+
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+    window.addEventListener("tn10:queue-updated", handleQueueUpdated);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+      window.removeEventListener("tn10:queue-updated", handleQueueUpdated);
     };
   }, []);
 

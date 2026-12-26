@@ -67,6 +67,7 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
       (chapterProg.mapCompleted ? 1 : 0)
     : 0;
   const accuracy = computeAccuracy(chapterProg);
+  const progressPct = totalItems > 0 ? Math.min(100, Math.round((doneItems / totalItems) * 100)) : 0;
   const badges = progress ? computeLocalBadges(progress) : [];
   const earnedBadges = badges.filter((b) => b.earned);
 
@@ -145,7 +146,9 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
                 <p className="mt-1.5 text-base font-medium text-[#1d4ed8]">
                   Next step: {recommendation.label}
                 </p>
-                <p className="mt-0.5 text-sm text-[#4b5563]">{recommendation.reason}</p>
+                <p className="mt-0.5 text-sm text-[#4b5563]">
+                  {recommendation.reason} · {progressPct}% complete
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -205,7 +208,7 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
         </section>
       )}
 
-      <section aria-label="Study stats" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <section aria-label="Study stats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-[#e5e7eb] bg-white p-4">
           <p className="text-sm text-[#4b5563]">Daily streak</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-[#111827]">
@@ -220,7 +223,13 @@ export function HomeClient({ subjects, featuredChapter, isGateway = true }: Home
         <div className="rounded-xl border border-[#e5e7eb] bg-white p-4">
           <p className="text-sm text-[#4b5563]">Quiz accuracy</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-[#111827]">
-            {accuracy !== null ? `${accuracy}%` : "Ready to start"}
+            {accuracy !== null ? `${accuracy}%` : "Ready"}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#e5e7eb] bg-white p-4">
+          <p className="text-sm text-[#4b5563]">Mistakes to revise</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-[#b45309]">
+            {chapterProg.weakItems.length}
           </p>
         </div>
         <div className="rounded-xl border border-[#e5e7eb] bg-white p-4">
