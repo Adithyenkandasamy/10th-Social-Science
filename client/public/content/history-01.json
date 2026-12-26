@@ -2,6 +2,8 @@
   "id": "history-01",
   "subject": "history",
   "title": "Outbreak of World War I and Its Aftermath",
+  "status": "published",
+  "reviewed": false,
   "notes": [
     {
       "id": "n1",
@@ -322,6 +324,58 @@
       "hint": "Mid-1920s peace treaty in Western Europe.",
       "priority": "pass",
       "page": 14,
+      "reviewed": false
+    },
+    {
+      "id": "tf1",
+      "marks": 1,
+      "type": "tf",
+      "q": "The League of Nations was formed in 1920 with its headquarters at Geneva.",
+      "options": ["True", "False"],
+      "answer": "True",
+      "keyPoints": ["League of Nations formed in 1920 at Geneva"],
+      "hint": "Check note 12 on page 11-12.",
+      "priority": "pass",
+      "page": 11,
+      "reviewed": false
+    },
+    {
+      "id": "tf2",
+      "marks": 1,
+      "type": "tf",
+      "q": "Germany and Austria-Hungary were members of the Triple Entente.",
+      "options": ["True", "False"],
+      "answer": "False",
+      "keyPoints": ["Britain, France, and Russia formed the Triple Entente"],
+      "hint": "Germany and Austria-Hungary were in the Triple Alliance.",
+      "priority": "pass",
+      "page": 4,
+      "reviewed": false
+    },
+    {
+      "id": "tf3",
+      "marks": 1,
+      "type": "tf",
+      "q": "The Treaty of Versailles was signed on 28 June 1919 in the Hall of Mirrors.",
+      "options": ["True", "False"],
+      "answer": "True",
+      "keyPoints": ["28 June 1919", "Hall of Mirrors"],
+      "hint": "Check page 9.",
+      "priority": "pass",
+      "page": 9,
+      "reviewed": false
+    },
+    {
+      "id": "tf4",
+      "marks": 1,
+      "type": "tf",
+      "q": "Russia continued fighting in World War I after signing the Treaty of Brest-Litovsk.",
+      "options": ["True", "False"],
+      "answer": "False",
+      "keyPoints": ["Russia withdrew from World War I in March 1918"],
+      "hint": "Lenin signed the treaty to withdraw from the war.",
+      "priority": "pass",
+      "page": 11,
       "reviewed": false
     },
     {

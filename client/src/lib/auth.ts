@@ -4,7 +4,7 @@ export interface AuthUser {
   id: number;
   username: string;
   displayName: string;
-  role: "student" | "admin";
+  role: "student" | "teacher" | "admin";
 }
 
 export interface AuthSession {

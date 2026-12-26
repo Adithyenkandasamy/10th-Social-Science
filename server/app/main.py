@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.auth import create_access_token, decode_access_token, hash_password, verify_password
-from app.chapters import ChapterNotFoundError, list_chapters, load_chapter
+from app.chapters import ChapterNotFoundError, list_chapters, load_chapter, update_chapter_status
 from app.config import Settings
 from app.db import Database
 from app.pdf_reader import BookNotFoundError, list_books, read_book_pages, search_book
@@ -28,13 +28,77 @@ class LoginPayload(BaseModel):
 
 class UserProgressPayload(BaseModel):
     streak: int = Field(default=0, ge=0)
+    longestStreak: int = Field(default=0, ge=0)
     lastStudyDate: str = Field(default="", max_length=32)
     progress: dict[str, Any] = Field(default_factory=dict)
+
+
+class AttemptPayload(BaseModel):
+    subject: str = Field(default="social-science", max_length=64)
+    chapterId: str = Field(..., min_length=1, max_length=64)
+    activity: str = Field(..., min_length=1, max_length=32)
+    questionId: str = Field(..., min_length=1, max_length=64)
+    isCorrect: bool
+    score: int = Field(default=0, ge=0)
+
+
+class CreateClassPayload(BaseModel):
+    name: str = Field(..., min_length=1, max_length=32)
+    section: str = Field(default="", max_length=16)
+
+
+class JoinClassPayload(BaseModel):
+    joinCode: str = Field(..., min_length=4, max_length=16)
+
+
+class CreateAssignmentPayload(BaseModel):
+    classId: int
+    subject: str = Field(default="social-science", max_length=64)
+    chapterId: str = Field(..., min_length=1, max_length=64)
+    activity: str = Field(default="all", max_length=32)
+    dueDate: str = Field(default="", max_length=32)
+
+
+class AdminUserUpdatePayload(BaseModel):
+    isActive: bool | None = None
+    role: Literal["student", "teacher", "admin"] | None = None
+
+
+class ChapterStatusPayload(BaseModel):
+    status: Literal["draft", "in_review", "approved", "published", "archived"]
+    reviewed: bool | None = None
 
 
 class ProgressPayload(BaseModel):
     nickname: str = Field(default="", max_length=64)
     progress: dict[str, Any] = Field(default_factory=dict)
+
+
+def _compute_earned_badges(streak: int, longest_streak: int, progress: dict[str, Any]) -> list[str]:
+    earned: list[str] = []
+    chapters = list(progress.values()) if isinstance(progress, dict) else []
+    total_notes = sum(len(ch.get("notesRead", [])) for ch in chapters if isinstance(ch, dict))
+    total_cards = sum(len(ch.get("flashcardsDone", [])) for ch in chapters if isinstance(ch, dict))
+    total_mcq = sum(len(ch.get("mcqCorrect", [])) for ch in chapters if isinstance(ch, dict))
+    any_map = any(bool(ch.get("mapCompleted")) for ch in chapters if isinstance(ch, dict))
+    any_timeline = any(bool(ch.get("timelineCompleted")) for ch in chapters if isinstance(ch, dict))
+
+    if total_notes >= 1:
+        earned.append("first-step")
+    if total_cards >= 5:
+        earned.append("flashcard-finisher")
+    if total_mcq >= 5:
+        earned.append("quiz-starter")
+    if any_map:
+        earned.append("map-explorer")
+    if any_timeline:
+        earned.append("timeline-pro")
+    best_streak = max(streak, longest_streak)
+    if best_streak >= 3:
+        earned.append("consistent-learner")
+    if best_streak >= 7:
+        earned.append("7-day-learner")
+    return earned
 
 
 def create_app(
@@ -57,8 +121,8 @@ def create_app(
 
     app = FastAPI(
         title="10th Social Science API",
-        version="0.2.0",
-        description="Textbook content, student/admin auth, and streak tracking API.",
+        version="0.3.0",
+        description="School pilot API for Class 10 Social Science: auth, content, progress, badges, teacher, and admin.",
         lifespan=lifespan,
     )
 
@@ -66,7 +130,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=cfg.cors_origin_list,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["GET", "POST", "PUT", "PATCH"],
         allow_headers=["*"],
     )
 
@@ -86,14 +150,19 @@ def create_app(
             raise HTTPException(status_code=401, detail="Invalid or expired session.") from exc
 
         user = await db.get_user_by_id(user_id)
-        if user is None:
-            raise HTTPException(status_code=401, detail="User no longer exists.")
+        if user is None or not user.get("is_active", True):
+            raise HTTPException(status_code=401, detail="Account is inactive or not found.")
         return {
             "id": user["id"],
             "username": user["username"],
             "displayName": user["display_name"],
             "role": user["role"],
         }
+
+    async def require_teacher(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+        if user["role"] not in {"teacher", "admin"}:
+            raise HTTPException(status_code=403, detail="Teacher access required.")
+        return user
 
     async def require_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
         if user["role"] != "admin":
@@ -155,6 +224,8 @@ def create_app(
         user = await db.get_user_by_username(payload.username)
         if user is None or not verify_password(payload.password, user["password_hash"]):
             raise HTTPException(status_code=401, detail="Invalid username or password.")
+        if not user.get("is_active", True):
+            raise HTTPException(status_code=403, detail="Account is disabled.")
 
         token = create_access_token(
             user_id=user["id"],
@@ -180,7 +251,7 @@ def create_app(
     @app.get("/me/progress")
     async def get_my_progress(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
         record = await db.get_user_progress(user["id"])
-        return record or {"streak": 0, "lastStudyDate": "", "progress": {}, "updatedAt": None}
+        return record or {"streak": 0, "longestStreak": 0, "lastStudyDate": "", "progress": {}, "updatedAt": None}
 
     @app.put("/me/progress")
     async def put_my_progress(
@@ -190,17 +261,162 @@ def create_app(
         record = await db.upsert_user_progress(
             user_id=user["id"],
             streak=payload.streak,
+            longest_streak=max(payload.longestStreak, payload.streak),
             last_study_date=payload.lastStudyDate,
             progress=payload.progress,
         )
         if record is None:
             raise HTTPException(status_code=500, detail="Failed to save progress.")
+        earned = _compute_earned_badges(record["streak"], record["longestStreak"], record["progress"])
+        await db.sync_badges_for_user(user["id"], earned)
         return record
 
+    @app.post("/me/attempts")
+    async def post_my_attempt(
+        payload: AttemptPayload,
+        user: dict[str, Any] = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        record = await db.record_attempt(
+            student_id=user["id"],
+            subject=payload.subject,
+            chapter_id=payload.chapterId,
+            activity=payload.activity,
+            question_id=payload.questionId,
+            is_correct=payload.isCorrect,
+            score=payload.score,
+        )
+        if record is None:
+            raise HTTPException(status_code=500, detail="Failed to record attempt.")
+        return record
+
+    @app.get("/me/badges")
+    async def get_my_badges(user: dict[str, Any] = Depends(get_current_user)) -> list[dict[str, Any]]:
+        prog = await db.get_user_progress(user["id"]) or {"streak": 0, "longestStreak": 0, "progress": {}}
+        earned = _compute_earned_badges(
+            prog.get("streak", 0), prog.get("longestStreak", 0), prog.get("progress", {})
+        )
+        return await db.sync_badges_for_user(user["id"], earned)
+
+    @app.post("/me/classes/join")
+    async def join_class(
+        payload: JoinClassPayload,
+        user: dict[str, Any] = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        joined = await db.join_class_by_code(user["id"], payload.joinCode)
+        if joined is None:
+            raise HTTPException(status_code=404, detail="Class join code not found.")
+        return joined
+
+    @app.get("/me/assignments")
+    async def get_my_assignments(user: dict[str, Any] = Depends(get_current_user)) -> list[dict[str, Any]]:
+        return await db.get_student_assignments(user["id"])
+
+    # Teacher endpoints
+    @app.post("/teacher/classes")
+    async def teacher_create_class(
+        payload: CreateClassPayload,
+        user: dict[str, Any] = Depends(require_teacher),
+    ) -> dict[str, Any]:
+        created = await db.create_class(user["id"], payload.name, payload.section)
+        if created is None:
+            raise HTTPException(status_code=500, detail="Failed to create class.")
+        await db.log_audit(user["id"], "create_class", "class", str(created["id"]), {"name": created["name"]})
+        return created
+
+    @app.get("/teacher/classes")
+    async def teacher_list_classes(user: dict[str, Any] = Depends(require_teacher)) -> list[dict[str, Any]]:
+        return await db.list_teacher_classes(user["id"])
+
+    @app.post("/teacher/assignments")
+    async def teacher_create_assignment(
+        payload: CreateAssignmentPayload,
+        user: dict[str, Any] = Depends(require_teacher),
+    ) -> dict[str, Any]:
+        overview = await db.get_teacher_class_overview(user["id"], payload.classId)
+        if overview is None:
+            raise HTTPException(status_code=404, detail="Class not found.")
+        created = await db.create_assignment(
+            class_id=payload.classId,
+            teacher_id=user["id"],
+            subject=payload.subject,
+            chapter_id=payload.chapterId,
+            activity=payload.activity,
+            due_date=payload.dueDate,
+        )
+        if created is None:
+            raise HTTPException(status_code=500, detail="Failed to create assignment.")
+        return created
+
+    @app.get("/teacher/classes/{class_id}/overview")
+    async def teacher_class_overview(
+        class_id: int,
+        user: dict[str, Any] = Depends(require_teacher),
+    ) -> dict[str, Any]:
+        overview = await db.get_teacher_class_overview(user["id"], class_id)
+        if overview is None:
+            raise HTTPException(status_code=404, detail="Class not found.")
+        return overview
+
+    # Admin endpoints
     @app.get("/admin/students")
     async def admin_students(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
         return await db.list_student_streaks()
 
+    @app.get("/admin/users")
+    async def admin_users(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
+        return await db.admin_list_users()
+
+    @app.patch("/admin/users/{user_id}")
+    async def admin_update_user(
+        user_id: int,
+        payload: AdminUserUpdatePayload,
+        admin: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        updated = await db.admin_update_user(user_id, payload.isActive, payload.role)
+        if updated is None:
+            raise HTTPException(status_code=404, detail="User not found.")
+        await db.log_audit(
+            admin["id"],
+            "update_user",
+            "user",
+            str(user_id),
+            {"isActive": payload.isActive, "role": payload.role},
+        )
+        return updated
+
+    @app.get("/admin/classes")
+    async def admin_classes(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
+        return await db.admin_list_classes()
+
+    @app.patch("/admin/chapters/{chapter_id}/status")
+    async def admin_chapter_status(
+        chapter_id: str,
+        payload: ChapterStatusPayload,
+        admin: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        try:
+            updated = update_chapter_status(
+                cfg.resolved_content_dir, chapter_id, payload.status, payload.reviewed
+            )
+        except ChapterNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        await db.log_audit(
+            admin["id"],
+            "update_chapter_status",
+            "chapter",
+            chapter_id,
+            {"status": updated["status"], "reviewed": updated["reviewed"]},
+        )
+        return updated
+
+    @app.get("/admin/audit-logs")
+    async def admin_audit_logs(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
+        return await db.admin_list_audit_logs()
+
+    # Content & PDF endpoints
     @app.get("/books")
     async def get_books() -> list[dict[str, Any]]:
         return list_books(cfg.resolved_books_dir)

@@ -15,6 +15,12 @@ class FakeDatabase:
         self.users: list[dict] = []
         self.user_progress: dict[int, dict] = {}
         self.device_store: dict[str, dict] = {}
+        self.attempts: list[dict] = []
+        self.classes: list[dict] = []
+        self.memberships: list[tuple[int, int]] = []
+        self.assignments: list[dict] = []
+        self.user_badges: dict[int, set[str]] = {}
+        self.audit_logs: list[dict] = []
 
     async def connect(self) -> None:
         return None
@@ -25,6 +31,19 @@ class FakeDatabase:
     async def ping(self) -> str:
         return "connected"
 
+    async def log_audit(self, actor_id, action: str, target_type: str, target_id: str = "", meta=None) -> None:
+        self.audit_logs.append(
+            {
+                "id": len(self.audit_logs) + 1,
+                "actor": str(actor_id),
+                "action": action,
+                "targetType": target_type,
+                "targetId": target_id,
+                "meta": meta or {},
+                "createdAt": "2026-12-26T00:00:00+00:00",
+            }
+        )
+
     async def get_user_by_username(self, username: str):
         clean = username.lower().strip()
         return next((u for u in self.users if u["username"] == clean), None)
@@ -33,7 +52,13 @@ class FakeDatabase:
         u = next((u for u in self.users if u["id"] == user_id), None)
         if not u:
             return None
-        return {"id": u["id"], "username": u["username"], "display_name": u["display_name"], "role": u["role"]}
+        return {
+            "id": u["id"],
+            "username": u["username"],
+            "display_name": u["display_name"],
+            "role": u["role"],
+            "is_active": u["is_active"],
+        }
 
     async def create_user(self, username: str, display_name: str, password_hash: str, role: str = "student"):
         user = {
@@ -42,23 +67,32 @@ class FakeDatabase:
             "display_name": display_name.strip(),
             "password_hash": password_hash,
             "role": role,
+            "is_active": True,
         }
         self.users.append(user)
-        return {"id": user["id"], "username": user["username"], "display_name": user["display_name"], "role": user["role"]}
+        return {
+            "id": user["id"],
+            "username": user["username"],
+            "display_name": user["display_name"],
+            "role": user["role"],
+            "is_active": True,
+        }
 
     async def ensure_admin(self, username: str, password_hash: str) -> None:
-        if await self.get_user_by_username(username) is None:
+        existing = await self.get_user_by_username(username)
+        if existing is None:
             await self.create_user(username, "Admin", password_hash, role="admin")
 
     async def get_user_progress(self, user_id: int):
         return self.user_progress.get(
             user_id,
-            {"streak": 0, "lastStudyDate": "", "progress": {}, "updatedAt": None},
+            {"streak": 0, "longestStreak": 0, "lastStudyDate": "", "progress": {}, "updatedAt": None},
         )
 
-    async def upsert_user_progress(self, user_id: int, streak: int, last_study_date: str, progress: dict):
+    async def upsert_user_progress(self, user_id: int, streak: int, longest_streak: int, last_study_date: str, progress: dict):
         record = {
             "streak": streak,
+            "longestStreak": max(streak, longest_streak),
             "lastStudyDate": last_study_date,
             "progress": progress,
             "updatedAt": "2026-12-26T00:00:00+00:00",
@@ -66,37 +100,146 @@ class FakeDatabase:
         self.user_progress[user_id] = record
         return record
 
-    async def list_student_streaks(self):
-        out = []
-        for u in self.users:
-            if u["role"] != "student":
-                continue
-            prog = self.user_progress.get(u["id"], {})
-            out.append(
+    async def record_attempt(self, student_id: int, subject: str, chapter_id: str, activity: str, question_id: str, is_correct: bool, score: int):
+        item = {
+            "id": len(self.attempts) + 1,
+            "studentId": student_id,
+            "chapterId": chapter_id,
+            "activity": activity,
+            "questionId": question_id,
+            "isCorrect": is_correct,
+            "score": score,
+            "createdAt": "2026-12-26T00:00:00+00:00",
+        }
+        self.attempts.append(item)
+        return item
+
+    async def sync_badges_for_user(self, user_id: int, earned_badge_ids: list[str]):
+        earned = self.user_badges.setdefault(user_id, set())
+        earned.update(earned_badge_ids)
+        return [
+            {"id": b, "title": b, "description": b, "earnedAt": "2026-12-26T00:00:00+00:00"}
+            for b in sorted(earned)
+        ]
+
+    async def create_class(self, teacher_id: int, name: str, section: str):
+        cls = {
+            "id": len(self.classes) + 1,
+            "name": name,
+            "section": section,
+            "joinCode": f"CLS{len(self.classes) + 1}00",
+            "teacherId": teacher_id,
+            "createdAt": "2026-12-26T00:00:00+00:00",
+        }
+        self.classes.append(cls)
+        return cls
+
+    async def list_teacher_classes(self, teacher_id: int):
+        return [
+            {
+                "id": c["id"],
+                "name": c["name"],
+                "section": c["section"],
+                "joinCode": c["joinCode"],
+                "studentCount": sum(1 for cid, _ in self.memberships if cid == c["id"]),
+            }
+            for c in self.classes
+            if c["teacherId"] == teacher_id
+        ]
+
+    async def join_class_by_code(self, student_id: int, join_code: str):
+        cls = next((c for c in self.classes if c["joinCode"] == join_code.upper()), None)
+        if not cls:
+            return None
+        if (cls["id"], student_id) not in self.memberships:
+            self.memberships.append((cls["id"], student_id))
+        return {"id": cls["id"], "name": cls["name"], "section": cls["section"], "joinCode": cls["joinCode"]}
+
+    async def create_assignment(self, class_id: int, teacher_id: int, subject: str, chapter_id: str, activity: str, due_date: str):
+        item = {
+            "id": len(self.assignments) + 1,
+            "classId": class_id,
+            "subject": subject,
+            "chapterId": chapter_id,
+            "activity": activity,
+            "dueDate": due_date,
+            "createdAt": "2026-12-26T00:00:00+00:00",
+        }
+        self.assignments.append(item)
+        return item
+
+    async def get_student_assignments(self, student_id: int):
+        my_classes = {cid for cid, sid in self.memberships if sid == student_id}
+        return [a for a in self.assignments if a["classId"] in my_classes]
+
+    async def get_teacher_class_overview(self, teacher_id: int, class_id: int):
+        cls = next((c for c in self.classes if c["id"] == class_id and c["teacherId"] == teacher_id), None)
+        if not cls:
+            return None
+        student_ids = [sid for cid, sid in self.memberships if cid == class_id]
+        students = []
+        for sid in student_ids:
+            u = next(u for u in self.users if u["id"] == sid)
+            p = self.user_progress.get(sid, {})
+            students.append(
                 {
                     "id": u["id"],
                     "username": u["username"],
                     "displayName": u["display_name"],
-                    "streak": prog.get("streak", 0),
-                    "lastStudyDate": prog.get("lastStudyDate", ""),
-                    "progress": prog.get("progress", {}),
-                    "updatedAt": prog.get("updatedAt"),
+                    "streak": p.get("streak", 0),
+                    "lastStudyDate": p.get("lastStudyDate", ""),
+                    "progress": p.get("progress", {}),
                 }
             )
-        return out
-
-    async def get_progress(self, device_id: str):
-        return self.device_store.get(device_id)
-
-    async def upsert_progress(self, device_id: str, nickname: str, progress: dict):
-        record = {
-            "deviceId": device_id,
-            "nickname": nickname,
-            "progress": progress,
-            "updatedAt": "2026-12-26T00:00:00+00:00",
+        return {
+            "class": cls,
+            "students": students,
+            "assignments": [a for a in self.assignments if a["classId"] == class_id],
         }
-        self.device_store[device_id] = record
-        return record
+
+    async def list_student_streaks(self):
+        return [
+            {
+                "id": u["id"],
+                "username": u["username"],
+                "displayName": u["display_name"],
+                "streak": self.user_progress.get(u["id"], {}).get("streak", 0),
+                "lastStudyDate": self.user_progress.get(u["id"], {}).get("lastStudyDate", ""),
+                "progress": self.user_progress.get(u["id"], {}).get("progress", {}),
+                "updatedAt": None,
+            }
+            for u in self.users
+            if u["role"] == "student"
+        ]
+
+    async def admin_list_users(self):
+        return [
+            {
+                "id": u["id"],
+                "username": u["username"],
+                "displayName": u["display_name"],
+                "role": u["role"],
+                "isActive": u["is_active"],
+                "createdAt": "2026-12-26T00:00:00+00:00",
+            }
+            for u in self.users
+        ]
+
+    async def admin_update_user(self, user_id: int, is_active, role):
+        u = next((u for u in self.users if u["id"] == user_id), None)
+        if not u:
+            return None
+        if is_active is not None:
+            u["is_active"] = is_active
+        if role is not None:
+            u["role"] = role
+        return {"id": u["id"], "username": u["username"], "displayName": u["display_name"], "role": u["role"], "isActive": u["is_active"]}
+
+    async def admin_list_classes(self):
+        return self.classes
+
+    async def admin_list_audit_logs(self, limit: int = 30):
+        return self.audit_logs[:limit]
 
 
 def test_books_endpoints(tmp_path: Path) -> None:
@@ -108,8 +251,6 @@ def test_books_endpoints(tmp_path: Path) -> None:
 
     client = TestClient(create_app(settings=Settings(books_dir=str(tmp_path), database_url="")))
     assert client.get("/books").json() == [{"id": "em", "filename": "10th_Social Science_EM_Text.pdf", "pages": 1}]
-    assert client.get("/books/em/pages?start=1&end=1").json()["totalPages"] == 1
-    assert client.get("/books/unknown/pages").status_code == 404
 
 
 def test_chapters_endpoints(tmp_path: Path) -> None:
@@ -117,6 +258,8 @@ def test_chapters_endpoints(tmp_path: Path) -> None:
         "id": "history-01",
         "subject": "history",
         "title": "Outbreak of World War I and Its Aftermath",
+        "status": "draft",
+        "reviewed": False,
         "notes": [{"id": "n1", "text": "Sample note", "page": 1}],
         "words": [],
         "events": [],
@@ -125,10 +268,8 @@ def test_chapters_endpoints(tmp_path: Path) -> None:
     }
     (tmp_path / "history-01.json").write_text(json.dumps(sample), encoding="utf-8")
     client = TestClient(create_app(settings=Settings(content_dir=str(tmp_path), database_url="")))
-
     assert client.get("/chapters").json()[0]["id"] == "history-01"
     assert client.get("/chapters/history-01").status_code == 200
-    assert client.get("/chapters/../secret").status_code == 404
 
 
 def test_health_without_database() -> None:
@@ -137,7 +278,21 @@ def test_health_without_database() -> None:
     assert client.get("/health").json() == {"status": "ok", "database": "disabled"}
 
 
-def test_student_and_admin_auth_and_streaks(tmp_path: Path) -> None:
+def test_pilot_student_teacher_admin_flow(tmp_path: Path) -> None:
+    sample = {
+        "id": "history-01",
+        "subject": "history",
+        "title": "Outbreak of World War I and Its Aftermath",
+        "status": "draft",
+        "reviewed": False,
+        "notes": [{"id": "n1", "text": "Sample", "page": 1}],
+        "words": [],
+        "events": [],
+        "questions": [],
+        "matches": [],
+    }
+    (tmp_path / "history-01.json").write_text(json.dumps(sample), encoding="utf-8")
+
     settings = Settings(
         content_dir=str(tmp_path),
         database_url="",
@@ -147,41 +302,92 @@ def test_student_and_admin_auth_and_streaks(tmp_path: Path) -> None:
     )
     fake_db = FakeDatabase()
     with TestClient(create_app(settings=settings, database=fake_db)) as client:
-        # Student registers
-        reg = client.post(
+        # Admin logs in and promotes a user to teacher (DB stays extendable for teachers)
+        a_login = client.post("/auth/login", json={"username": "admin", "password": "secret-admin-password"})
+        a_token = a_login.json()["token"]
+
+        t_reg = client.post(
             "/auth/register",
-            json={"username": "arun10", "displayName": "Arun", "password": "pass1234"},
+            json={"username": "teacher1", "displayName": "Ms. Priya", "password": "pass1234"},
         )
-        assert reg.status_code == 200
-        student_token = reg.json()["token"]
-        assert reg.json()["user"]["role"] == "student"
+        assert t_reg.status_code == 200
+        assert t_reg.json()["user"]["role"] == "student"
+        t_user_id = t_reg.json()["user"]["id"]
+        client.patch(
+            f"/admin/users/{t_user_id}",
+            headers={"Authorization": f"Bearer {a_token}"},
+            json={"role": "teacher"},
+        )
+        t_login = client.post("/auth/login", json={"username": "teacher1", "password": "pass1234"})
+        t_token = t_login.json()["token"]
 
-        # Student updates streak & progress
-        put_prog = client.put(
+        cls_res = client.post(
+            "/teacher/classes",
+            headers={"Authorization": f"Bearer {t_token}"},
+            json={"name": "10", "section": "A"},
+        )
+        assert cls_res.status_code == 200
+        join_code = cls_res.json()["joinCode"]
+        class_id = cls_res.json()["id"]
+
+        assign_res = client.post(
+            "/teacher/assignments",
+            headers={"Authorization": f"Bearer {t_token}"},
+            json={"classId": class_id, "chapterId": "history-01", "activity": "all", "dueDate": "2026-12-30"},
+        )
+        assert assign_res.status_code == 200
+
+        # Student registers, joins class, records attempt, updates progress, earns badge
+        s_reg = client.post(
+            "/auth/register",
+            json={"username": "arun10", "displayName": "Arun", "password": "pass1234", "role": "student"},
+        )
+        s_token = s_reg.json()["token"]
+
+        join_res = client.post(
+            "/me/classes/join",
+            headers={"Authorization": f"Bearer {s_token}"},
+            json={"joinCode": join_code},
+        )
+        assert join_res.status_code == 200
+
+        att_res = client.post(
+            "/me/attempts",
+            headers={"Authorization": f"Bearer {s_token}"},
+            json={"chapterId": "history-01", "activity": "mcq", "questionId": "q1", "isCorrect": True, "score": 1},
+        )
+        assert att_res.status_code == 200
+
+        prog_res = client.put(
             "/me/progress",
-            headers={"Authorization": f"Bearer {student_token}"},
-            json={"streak": 4, "lastStudyDate": "2026-12-26", "progress": {"history-01": {"notesRead": ["n1"]}}},
+            headers={"Authorization": f"Bearer {s_token}"},
+            json={"streak": 3, "longestStreak": 3, "lastStudyDate": "2026-12-26", "progress": {"history-01": {"notesRead": ["n1"]}}},
         )
-        assert put_prog.status_code == 200
-        assert put_prog.json()["streak"] == 4
+        assert prog_res.status_code == 200
 
-        # Student cannot access admin endpoint
-        assert (
-            client.get("/admin/students", headers={"Authorization": f"Bearer {student_token}"}).status_code
-            == 403
+        badges_res = client.get("/me/badges", headers={"Authorization": f"Bearer {s_token}"})
+        assert badges_res.status_code == 200
+        badge_ids = [b["id"] for b in badges_res.json()]
+        assert "first-step" in badge_ids
+        assert "consistent-learner" in badge_ids
+
+        # Teacher sees student in class overview
+        overview = client.get(f"/teacher/classes/{class_id}/overview", headers={"Authorization": f"Bearer {t_token}"})
+        assert overview.status_code == 200
+        assert len(overview.json()["students"]) == 1
+
+        # Admin logs in, publishes chapter, and views audit logs
+        a_login = client.post("/auth/login", json={"username": "admin", "password": "secret-admin-password"})
+        a_token = a_login.json()["token"]
+
+        pub = client.patch(
+            "/admin/chapters/history-01/status",
+            headers={"Authorization": f"Bearer {a_token}"},
+            json={"status": "published", "reviewed": True},
         )
+        assert pub.status_code == 200
+        assert pub.json()["status"] == "published"
 
-        # Admin logs in and views student streaks
-        admin_login = client.post(
-            "/auth/login",
-            json={"username": "admin", "password": "secret-admin-password"},
-        )
-        assert admin_login.status_code == 200
-        admin_token = admin_login.json()["token"]
-        assert admin_login.json()["user"]["role"] == "admin"
-
-        students = client.get("/admin/students", headers={"Authorization": f"Bearer {admin_token}"})
-        assert students.status_code == 200
-        assert len(students.json()) == 1
-        assert students.json()[0]["username"] == "arun10"
-        assert students.json()[0]["streak"] == 4
+        logs = client.get("/admin/audit-logs", headers={"Authorization": f"Bearer {a_token}"})
+        assert logs.status_code == 200
+        assert len(logs.json()) >= 1

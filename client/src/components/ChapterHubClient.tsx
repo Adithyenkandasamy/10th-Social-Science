@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import type { ChapterContent } from "@/lib/content";
 import {
   computeAccuracy,
+  emptyChapterProgress,
   getChapterProgress,
   getDueItemIds,
   loadProgress,
   type ChapterProgress,
 } from "@/lib/progress";
+import { getRecommendedNextStep } from "@/lib/recommender";
 import { PageHeader } from "@/components/PageHeader";
 import { ProgressBar } from "@/components/ProgressBar";
 
@@ -18,68 +20,72 @@ interface ChapterHubClientProps {
 }
 
 export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
-  const [chapterProg, setChapterProg] = useState<ChapterProgress | null>(null);
+  const [chapterProg, setChapterProg] = useState<ChapterProgress>(emptyChapterProgress());
 
   useEffect(() => {
     const state = loadProgress();
     setChapterProg(getChapterProgress(state, chapter.id));
   }, [chapter.id]);
 
-  const mcqCount = chapter.questions.filter((q) => q.type === "mcq").length;
+  const objectiveCount = chapter.questions.filter((q) => q.type !== "written").length;
   const writtenCount = chapter.questions.filter((q) => q.type === "written").length;
   const totalItems =
     chapter.notes.length +
     chapter.events.length +
-    mcqCount +
+    objectiveCount +
     writtenCount +
     (chapter.matches.length > 0 ? 1 : 0) +
-    1 + // timeline
-    1; // map
-  const doneItems = chapterProg
-    ? chapterProg.notesRead.length +
-      chapterProg.flashcardsDone.length +
-      chapterProg.mcqCorrect.length +
-      chapterProg.writtenDone.length +
-      (chapterProg.matchesCompleted ? 1 : 0) +
-      (chapterProg.timelineCompleted ? 1 : 0) +
-      (chapterProg.mapCompleted ? 1 : 0)
-    : 0;
-  const accuracy = chapterProg ? computeAccuracy(chapterProg) : null;
-  const dueCount = chapterProg ? getDueItemIds(chapterProg).length : 0;
+    2;
+  const doneItems =
+    chapterProg.notesRead.length +
+    chapterProg.flashcardsDone.length +
+    chapterProg.mcqCorrect.length +
+    chapterProg.writtenDone.length +
+    (chapterProg.matchesCompleted ? 1 : 0) +
+    (chapterProg.timelineCompleted ? 1 : 0) +
+    (chapterProg.mapCompleted ? 1 : 0);
+  const accuracy = computeAccuracy(chapterProg);
+  const dueCount = getDueItemIds(chapterProg).length;
+  const recommendation = getRecommendedNextStep(chapter, chapterProg);
 
   const activities = [
     {
-      title: "Learn",
+      key: "understand",
+      title: "1. Understand",
       description: `Read ${chapter.notes.length} short notes and tap ${chapter.words.length} highlighted words for meanings.`,
       href: `/chapter/${chapter.id}/learn`,
-      status: chapterProg
-        ? `${chapterProg.notesRead.length}/${chapter.notes.length} notes read`
-        : `${chapter.notes.length} notes`,
+      status: `${chapterProg.notesRead.length}/${chapter.notes.length} notes read`,
     },
     {
-      title: "Remember",
-      description: `Practice ${chapter.events.length} date flashcards with simple memory tricks.`,
-      href: `/chapter/${chapter.id}/remember`,
-      status: chapterProg
-        ? `${chapterProg.flashcardsDone.length}/${chapter.events.length} mastered`
-        : `${chapter.events.length} cards`,
-    },
-    {
-      title: "Play",
-      description: `Solve ${mcqCount} MCQs, ${chapter.matches.length} matches, Timeline ordering, and Map locating.`,
+      key: "practise",
+      title: "2. Practise",
+      description: `Solve ${objectiveCount} MCQs, True/False, Fill in the blanks, Match, Timeline, and Map.`,
       href: `/chapter/${chapter.id}/play`,
       status:
         accuracy !== null
-          ? `${accuracy}% accuracy${chapterProg?.mapCompleted ? " · Map done" : ""}`
-          : "4 games",
+          ? `${accuracy}% accuracy${chapterProg.mapCompleted ? " · Map done" : ""}`
+          : "Interactive games",
     },
     {
-      title: "Write",
-      description: `Practice ${writtenCount} two-mark & five-mark answers with "Pass first" mode and key-point self-check.`,
+      key: "remember",
+      title: "3. Remember",
+      description: `Review ${chapter.events.length} date flashcards with simple memory tricks.`,
+      href: `/chapter/${chapter.id}/remember`,
+      status: `${chapterProg.flashcardsDone.length}/${chapter.events.length} mastered`,
+    },
+    {
+      key: "write",
+      title: "4. Write",
+      description: `Practise ${writtenCount} two-mark & five-mark answers with model answers and key-point self-check.`,
       href: `/chapter/${chapter.id}/write`,
-      status: chapterProg
-        ? `${chapterProg.writtenDone.length}/${writtenCount} practiced`
-        : `${writtenCount} questions`,
+      status: `${chapterProg.writtenDone.length}/${writtenCount} practiced`,
+    },
+    {
+      key: "revise",
+      title: "5. Revise",
+      description: "Strengthen missed questions, due flashcards, and take a quick 5-question check.",
+      href: `/chapter/${chapter.id}/revise`,
+      status: dueCount > 0 ? `${dueCount} due` : "Quick check",
     },
   ];
 
@@ -90,56 +96,87 @@ export function ChapterHubClient({ chapter }: ChapterHubClientProps) {
         backLabel="History"
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "History", href: `/subject/${chapter.subject}` },
+          { label: "Social Science", href: "/social-science" },
           { label: "Unit 1" },
         ]}
         title={chapter.title}
-        subtitle="Go step by step: Learn first, then Remember, Play, and Write."
+        subtitle="Guided flow: Understand → Practise → Remember → Write → Revise."
       />
 
       <section className="rounded-xl border border-[#e5e7eb] bg-white p-5">
         <ProgressBar value={doneItems} max={totalItems} label="Overall chapter progress" />
       </section>
 
-      {chapterProg && (chapterProg.weakItems.length > 0 || dueCount > 0) && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4">
-          <div>
-            <p className="font-semibold text-[#92400e]">
-              Revision ready ({chapterProg.weakItems.length} missed · {dueCount} due)
-            </p>
-            <p className="text-sm text-[#b45309]">
-              Review your missed questions in Play to build confidence.
-            </p>
+      <section aria-label="Chapter activities" className="space-y-3">
+        {activities.map((act) => {
+          const isRecommended = recommendation.stepKey === act.key;
+          return (
+            <Link
+              key={act.title}
+              href={act.href}
+              className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5 transition-colors ${
+                isRecommended
+                  ? "border-[#1d4ed8] bg-[#eff6ff]/40"
+                  : "border-[#e5e7eb] bg-white hover:border-[#1d4ed8]"
+              }`}
+            >
+              <div className="max-w-lg">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl font-bold text-[#111827]">{act.title}</h2>
+                  {isRecommended && (
+                    <span className="rounded-md bg-[#1d4ed8] px-2.5 py-0.5 text-xs font-semibold text-white">
+                      Recommended next
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-base text-[#4b5563]">{act.description}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium tabular-nums text-[#4b5563]">
+                  {act.status}
+                </span>
+                <span className="inline-flex min-h-[48px] items-center rounded-lg bg-[#1d4ed8] px-4 text-base font-semibold text-white">
+                  Open
+                </span>
+              </div>
+            </Link>
+          );
+        })}
+      </section>
+
+      {recommendation.completed && (
+        <section className="rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] p-5">
+          <h2 className="text-lg font-bold text-[#15803d]">
+            Chapter complete! Choose what you want to do next:
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            <Link
+              href={`/chapter/${chapter.id}/revise`}
+              className="inline-flex min-h-[44px] items-center rounded-lg bg-[#15803d] px-4 text-sm font-semibold text-white"
+            >
+              Revise My Mistakes
+            </Link>
+            <Link
+              href={`/chapter/${chapter.id}/revise`}
+              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#86efac] bg-white px-4 text-sm font-semibold text-[#15803d]"
+            >
+              Quick Revision
+            </Link>
+            <Link
+              href={`/chapter/${chapter.id}/play`}
+              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#86efac] bg-white px-4 text-sm font-semibold text-[#15803d]"
+            >
+              Practise More
+            </Link>
+            <Link
+              href={`/chapter/${chapter.id}/write`}
+              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#86efac] bg-white px-4 text-sm font-semibold text-[#15803d]"
+            >
+              Try a Challenge
+            </Link>
           </div>
-          <Link
-            href={`/chapter/${chapter.id}/play`}
-            className="inline-flex min-h-[44px] items-center rounded-lg bg-[#b45309] px-4 text-sm font-semibold text-white hover:bg-[#92400e]"
-          >
-            Revise now
-          </Link>
         </section>
       )}
-
-      <section aria-label="Chapter activities" className="space-y-3">
-        {activities.map((act) => (
-          <Link
-            key={act.title}
-            href={act.href}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e5e7eb] bg-white p-5 transition-colors hover:border-[#1d4ed8]"
-          >
-            <div className="max-w-lg">
-              <h2 className="text-xl font-bold text-[#111827]">{act.title}</h2>
-              <p className="mt-1 text-base text-[#4b5563]">{act.description}</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium tabular-nums text-[#4b5563]">{act.status}</span>
-              <span className="inline-flex min-h-[48px] items-center rounded-lg bg-[#1d4ed8] px-4 text-base font-semibold text-white">
-                Open
-              </span>
-            </div>
-          </Link>
-        ))}
-      </section>
     </main>
   );
 }

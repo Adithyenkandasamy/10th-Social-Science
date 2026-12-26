@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 CHAPTER_ID_PATTERN = re.compile(r"^[a-z0-9-]+$")
+VALID_STATUSES = {"draft", "in_review", "approved", "published", "archived"}
 
 
 class ChapterNotFoundError(FileNotFoundError):
@@ -25,6 +26,8 @@ def list_chapters(content_dir: Path) -> list[dict[str, Any]]:
                 "id": str(data.get("id", path.stem)),
                 "subject": str(data.get("subject", "")),
                 "title": str(data.get("title", path.stem)),
+                "status": str(data.get("status", "published")),
+                "reviewed": bool(data.get("reviewed", False)),
                 "counts": {
                     "notes": len(data.get("notes", [])),
                     "words": len(data.get("words", [])),
@@ -47,3 +50,26 @@ def load_chapter(content_dir: Path, chapter_id: str) -> dict[str, Any]:
         raise ChapterNotFoundError(f"Chapter not found: {chapter_id}")
 
     return json.loads(chapter_path.read_text(encoding="utf-8"))
+
+
+def update_chapter_status(
+    content_dir: Path, chapter_id: str, status: str, reviewed: bool | None = None
+) -> dict[str, Any]:
+    """Update review/publish status in the chapter JSON file."""
+    if status not in VALID_STATUSES:
+        raise ValueError(f"Invalid status '{status}'.")
+    data = load_chapter(content_dir, chapter_id)
+    data["status"] = status
+    if reviewed is not None:
+        data["reviewed"] = reviewed
+    elif status in {"approved", "published"}:
+        data["reviewed"] = True
+
+    chapter_path = (content_dir / f"{chapter_id}.json").resolve()
+    chapter_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {
+        "id": data.get("id", chapter_id),
+        "title": data.get("title", chapter_id),
+        "status": data["status"],
+        "reviewed": bool(data.get("reviewed", False)),
+    }

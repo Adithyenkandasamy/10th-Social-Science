@@ -31,8 +31,17 @@ export function PlayClient({ chapter }: PlayClientProps) {
     () => chapter.questions.filter((q) => q.type === "fill"),
     [chapter.questions]
   );
-  const [mode, setMode] = useState<"mcq" | "fill" | "match" | "timeline" | "map">("mcq");
+  const allTf = useMemo(
+    () => chapter.questions.filter((q) => q.type === "tf"),
+    [chapter.questions]
+  );
+  const [mode, setMode] = useState<"mcq" | "tf" | "fill" | "match" | "timeline" | "map">("mcq");
   const [reviewOnly, setReviewOnly] = useState(false);
+
+  // True/False state
+  const [tfIdx, setTfIdx] = useState(0);
+  const [tfSelected, setTfSelected] = useState<string | null>(null);
+  const [tfHint, setTfHint] = useState(false);
 
   // Fill-in-the-blanks state
   const [fillIdx, setFillIdx] = useState(0);
@@ -178,6 +187,7 @@ export function PlayClient({ chapter }: PlayClientProps) {
 
   const tabs: Array<{ id: typeof mode; label: string }> = [
     { id: "mcq", label: `Choose (${allMcqs.length})` },
+    { id: "tf", label: `True/False (${allTf.length})` },
     { id: "fill", label: `Fill (${allFills.length})` },
     { id: "match", label: `Match (${chapter.matches.length})` },
     { id: "timeline", label: "Timeline" },
@@ -315,6 +325,92 @@ export function PlayClient({ chapter }: PlayClientProps) {
                 {qIdx + 1 < activeMcqs.length ? "Next question →" : "Restart quiz"}
               </button>
             </div>
+          </div>
+        </section>
+      )}
+
+      {mode === "tf" && allTf[tfIdx] && (
+        <section className="rounded-xl border border-[#e5e7eb] bg-white p-5 sm:p-6">
+          <div className="mb-3 flex items-center justify-between text-sm text-[#4b5563]">
+            <span className="font-semibold tabular-nums">
+              True or False {tfIdx + 1} of {allTf.length}
+            </span>
+            <span className="rounded bg-[#f3f4f6] px-2 py-0.5 text-xs font-medium tabular-nums">
+              1 mark · p. {allTf[tfIdx].page}
+            </span>
+          </div>
+
+          <h2 className="text-xl font-bold leading-snug text-[#111827]">{allTf[tfIdx].q}</h2>
+
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            {["True", "False"].map((opt) => {
+              const isSelected = tfSelected === opt;
+              const isRight = opt === allTf[tfIdx].answer;
+              let style = "border-[#d1d5db] bg-white text-[#111827] hover:border-[#1d4ed8]";
+              if (isSelected && isRight) style = "border-[#15803d] bg-[#f0fdf4] text-[#14532d]";
+              if (isSelected && !isRight) style = "border-[#b91c1c] bg-[#fef2f2] text-[#7f1d1d]";
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => {
+                    setTfSelected(opt);
+                    const updated = recordMcqAnswer(
+                      chapter.id,
+                      allTf[tfIdx].id,
+                      opt === allTf[tfIdx].answer,
+                      "tf"
+                    );
+                    setCorrectIds(getChapterProgress(updated, chapter.id).mcqCorrect);
+                  }}
+                  className={`min-h-[52px] rounded-xl border px-4 text-base font-semibold transition-colors ${style}`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+
+          {tfSelected && (
+            <div
+              className={`mt-4 rounded-lg border p-3.5 text-base font-medium ${
+                tfSelected === allTf[tfIdx].answer
+                  ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d]"
+                  : "border-[#fecaca] bg-[#fef2f2] text-[#b91c1c]"
+              }`}
+            >
+              {tfSelected === allTf[tfIdx].answer
+                ? "Nice work! You are improving."
+                : "Try one more time! Check the hint below."}
+            </div>
+          )}
+
+          {tfHint && (
+            <div className="mt-3 rounded-lg border border-[#fde68a] bg-[#fffbeb] p-3.5 text-sm text-[#92400e]">
+              <span className="font-semibold">Hint: </span>
+              {allTf[tfIdx].hint}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setTfHint((prev) => !prev)}
+              className="min-h-[44px] rounded-lg border border-[#d1d5db] bg-white px-4 text-sm font-semibold text-[#374151]"
+            >
+              {tfHint ? "Hide hint" : "Show hint"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTfSelected(null);
+                setTfHint(false);
+                setTfIdx((prev) => (prev + 1 < allTf.length ? prev + 1 : 0));
+              }}
+              className="min-h-[48px] rounded-lg bg-[#1d4ed8] px-5 text-base font-semibold text-white hover:bg-[#1e40af]"
+            >
+              {tfIdx + 1 < allTf.length ? "Next →" : "Restart"}
+            </button>
           </div>
         </section>
       )}

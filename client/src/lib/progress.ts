@@ -1,6 +1,7 @@
 "use client";
 
 import { API_BASE, getAuth } from "@/lib/auth";
+import { enqueueAttempt, flushAttemptQueue } from "@/lib/syncQueue";
 
 export interface ItemStats {
   attempts: number;
@@ -27,6 +28,7 @@ export interface StudentProgressState {
   deviceId: string;
   nickname: string;
   streak: number;
+  longestStreak: number;
   lastStudyDate: string;
   chapters: Record<string, ChapterProgress>;
 }
@@ -91,6 +93,7 @@ export function loadProgress(): StudentProgressState {
       deviceId: "server",
       nickname: "",
       streak: 0,
+      longestStreak: 0,
       lastStudyDate: "",
       chapters: {},
     };
@@ -103,6 +106,7 @@ export function loadProgress(): StudentProgressState {
         deviceId: createDeviceId(),
         nickname: "",
         streak: 0,
+        longestStreak: 0,
         lastStudyDate: "",
         chapters: {},
       };
@@ -114,10 +118,12 @@ export function loadProgress(): StudentProgressState {
     for (const [key, value] of Object.entries(parsed.chapters || {})) {
       normalizedChapters[key] = normalizeChapterProgress(value);
     }
+    const streak = typeof parsed.streak === "number" ? parsed.streak : 0;
     return {
       deviceId: parsed.deviceId || createDeviceId(),
       nickname: parsed.nickname || "",
-      streak: typeof parsed.streak === "number" ? parsed.streak : 0,
+      streak,
+      longestStreak: typeof parsed.longestStreak === "number" ? Math.max(parsed.longestStreak, streak) : streak,
       lastStudyDate: parsed.lastStudyDate || "",
       chapters: normalizedChapters,
     };
@@ -126,6 +132,7 @@ export function loadProgress(): StudentProgressState {
       deviceId: createDeviceId(),
       nickname: "",
       streak: 0,
+      longestStreak: 0,
       lastStudyDate: "",
       chapters: {},
     };
@@ -141,6 +148,7 @@ function touchStreak(state: StudentProgressState): StudentProgressState {
   return {
     ...state,
     streak: nextStreak,
+    longestStreak: Math.max(state.longestStreak || 0, nextStreak),
     lastStudyDate: today,
   };
 }
@@ -180,6 +188,7 @@ async function syncToBackend(state: StudentProgressState): Promise<void> {
         },
         body: JSON.stringify({
           streak: state.streak,
+          longestStreak: state.longestStreak,
           lastStudyDate: state.lastStudyDate,
           progress: state.chapters,
         }),
@@ -222,6 +231,7 @@ export async function hydrateProgressFromServer(): Promise<StudentProgressState>
     if (!res.ok) return local;
     const data = (await res.json()) as {
       streak?: number;
+      longestStreak?: number;
       lastStudyDate?: string;
       progress?: Record<string, Partial<ChapterProgress>>;
     };
@@ -229,10 +239,16 @@ export async function hydrateProgressFromServer(): Promise<StudentProgressState>
     for (const [key, value] of Object.entries(data.progress || {})) {
       normalizedChapters[key] = normalizeChapterProgress(value);
     }
+    const mergedStreak = typeof data.streak === "number" ? data.streak : local.streak;
     const merged: StudentProgressState = {
       ...local,
       nickname: auth.user.displayName,
-      streak: typeof data.streak === "number" ? data.streak : local.streak,
+      streak: mergedStreak,
+      longestStreak: Math.max(
+        typeof data.longestStreak === "number" ? data.longestStreak : 0,
+        local.longestStreak,
+        mergedStreak
+      ),
       lastStudyDate: data.lastStudyDate || local.lastStudyDate,
       chapters: Object.keys(normalizedChapters).length > 0 ? normalizedChapters : local.chapters,
     };
@@ -308,7 +324,12 @@ export function markFlashcardDone(chapterId: string, eventId: string, known: boo
   });
 }
 
-export function recordMcqAnswer(chapterId: string, questionId: string, isCorrect: boolean): StudentProgressState {
+export function recordMcqAnswer(
+  chapterId: string,
+  questionId: string,
+  isCorrect: boolean,
+  activity: string = "mcq"
+): StudentProgressState {
   const base = touchStreak(loadProgress());
   const current = getChapterProgress(base, chapterId);
   const mcqCorrect = isCorrect
@@ -317,6 +338,16 @@ export function recordMcqAnswer(chapterId: string, questionId: string, isCorrect
   const weakItems = isCorrect
     ? current.weakItems.filter((id) => id !== questionId)
     : Array.from(new Set([...current.weakItems, questionId]));
+
+  enqueueAttempt({
+    subject: "social-science",
+    chapterId,
+    activity,
+    questionId,
+    isCorrect,
+    score: isCorrect ? 1 : 0,
+  });
+  void flushAttemptQueue();
 
   return saveProgress({
     ...base,
@@ -332,6 +363,32 @@ export function recordMcqAnswer(chapterId: string, questionId: string, isCorrect
       },
     },
   });
+}
+
+export interface LocalBadge {
+  id: string;
+  title: string;
+  earned: boolean;
+}
+
+export function computeLocalBadges(state: StudentProgressState): LocalBadge[] {
+  const chapters = Object.values(state.chapters);
+  const notes = chapters.reduce((sum, ch) => sum + ch.notesRead.length, 0);
+  const cards = chapters.reduce((sum, ch) => sum + ch.flashcardsDone.length, 0);
+  const mcqs = chapters.reduce((sum, ch) => sum + ch.mcqCorrect.length, 0);
+  const hasMap = chapters.some((ch) => ch.mapCompleted);
+  const hasTimeline = chapters.some((ch) => ch.timelineCompleted);
+  const bestStreak = Math.max(state.streak, state.longestStreak || 0);
+
+  return [
+    { id: "first-step", title: "First Step", earned: notes >= 1 },
+    { id: "flashcard-finisher", title: "Flashcard Finisher", earned: cards >= 5 },
+    { id: "quiz-starter", title: "Quiz Starter", earned: mcqs >= 5 },
+    { id: "map-explorer", title: "Map Explorer", earned: hasMap },
+    { id: "timeline-pro", title: "Timeline Pro", earned: hasTimeline },
+    { id: "consistent-learner", title: "Consistent Learner", earned: bestStreak >= 3 },
+    { id: "7-day-learner", title: "7-Day Learner", earned: bestStreak >= 7 },
+  ];
 }
 
 export function markMatchesCompleted(chapterId: string): StudentProgressState {

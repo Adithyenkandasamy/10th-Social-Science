@@ -1,22 +1,18 @@
-# Final plan
+# Final plan (Version 1)
 
-## Screens
-Home (what to study next) -> Subject (History, Geography, Civics, Economics) -> Chapter -> Learn | Remember | Play | Write
+## Guided student flow
+`Understand -> Practise -> Remember -> Write -> Revise`
 
-## Chapter activities
-- Learn: short notes, tap a hard word for its meaning, key dates, people, places
-- Remember: flashcards, history memory tricks
-- Play: choose the answer, match, timeline order, map locating
-- Write: 1, 2 and 5 mark questions with model answers and tick-the-key-points self-check
+- One obvious primary action on Home: **Continue Learning** (auto-recommends the next step from completed activities, wrong answers, due revision items, and chapter progress).
+- No upfront learning-path chooser. Optional actions (**Revise My Mistakes**, **Quick Revision**, **Practise More**, **Try a Challenge**) appear after completing the main chapter flow.
 
-## Help for weak students
-"Pass first" path, then "Score more" path. Hints. Wrong answers return later.
-
-## Progress
-Chapter completion, accuracy, weak topics, daily streak.
+## Version 1 roles
+- **Student**: sign in, learn, practise, track progress/streaks/badges, revise mistakes, offline PWA + auto-sync.
+- **Admin**: manage users/classes, review and publish chapters, view student streaks and audit logs.
+- *(Teacher sign-in, teacher dashboard, assignments, and reports are deferred to later; DB schema remains extendable.)*
 
 ## Phases
-1. Website foundation (Next.js + TypeScript + Tailwind) + one History chapter: content file, Learn, flashcards, choose, match, progress
-2. Timeline, map, 2 and 5 mark practice, wrong-answer revision, "Pass first" path
-3. Remaining chapters across History, Geography, Civics, Economics
-Later: mobile/PWA offline support, read-aloud, daily challenge, badges, teacher view, tests, Tamil medium
+1. **School Pilot (Current):** English-medium History Unit 1 (`history-01`), PWA + offline sync, Student & Admin roles, guided flow, streaks & badges.
+2. **Social Science Expansion:** Remaining History chapters, Geography, Civics, Economics, and maps/timelines.
+3. **Teacher & School SaaS:** Teacher sign-in, class management, assignments, reports, and multi-school support.
+4. **Tamil Medium & Future:** Tamil content (`"ta"` fields), audio read-aloud, mock exams, optional AI features.

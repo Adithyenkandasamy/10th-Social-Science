@@ -20,10 +20,9 @@ Evolve the Tamil Nadu Class 10 Social Science learning app from a single-chapter
 - Add Tamil Nadu & India SVG maps for Geography and History map-locating games.
 - Keep `"reviewed": false` until human/QA verification against the PDF.
 
-### Stage 2: Multi-Tenant Schools, Classes & Teacher Dashboard
-- Add `schools` and `classes` tables in Neon Postgres with join codes for students.
-- Add `teacher` role so teachers can create a class, monitor student daily streaks, see weak topics per chapter, and assign revision sets.
-- Upgrade `/admin` to manage schools, teachers, and platform-wide streaks.
+### Stage 2: Multi-Tenant Schools, Classes & Teacher Dashboard (Post-V1)
+- Version 1 ships with **Student** and **Admin** roles only; the PostgreSQL schema (`classes`, `class_memberships`, `assignments`) is kept extendable for teachers.
+- In Stage 2, add `schools` and activate the `teacher` role so teachers can create classes, monitor student daily streaks, see weak topics per chapter, and assign revision sets.
 
 ### Stage 3: Mock Exams, Leaderboards & Billing
 - Timed 1-mark, 2-mark, and 5-mark chapter tests and full 100-mark board mock exams.
