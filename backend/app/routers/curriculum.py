@@ -16,7 +16,7 @@ from app.schemas.curriculum import (
     SubjectDetailOut,
     SubjectOut,
 )
-from app.security import get_current_user, get_optional_user
+from app.security import get_current_user, get_optional_user, is_admin_user
 
 
 router = APIRouter(tags=["curriculum"])
@@ -24,14 +24,6 @@ router = APIRouter(tags=["curriculum"])
 CONTENT_ROOT = Path(__file__).resolve().parents[3] / "content"
 ALLOWED_SUBJECTS = {"history", "geography", "civics", "economics"}
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
-
-
-def _is_admin_user(user: User | None) -> bool:
-    if user is None:
-        return False
-    settings = get_settings()
-    admin_email = settings.admin_email.strip().lower()
-    return user.role == "admin" or (bool(admin_email) and user.email.lower() == admin_email)
 
 
 def _lesson_json_path(subject_slug: str, lesson_number: int) -> Path:
@@ -57,7 +49,7 @@ def _require_lesson_access(subject_slug: str, lesson_number: int, user: User) ->
     if data is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This lesson is not added yet")
 
-    if not data.get("verified", False) and not _is_admin_user(user):
+    if not data.get("verified", False) and not is_admin_user(user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This lesson is not verified yet",
@@ -81,7 +73,7 @@ def _to_lesson_out(
     data = _read_lesson_json(subject_slug, lesson.lesson_number)
     has_content = data is not None
     is_published = bool(data.get("verified", False)) if data is not None else lesson.is_published
-    can_open = has_content and (is_published or _is_admin_user(user))
+    can_open = has_content and (is_published or is_admin_user(user))
 
     return LessonSummaryOut(
         id=lesson.id,
@@ -224,7 +216,7 @@ def get_lesson_content(
 
     return {
         **data,
-        "is_admin_preview": not data.get("verified", False) and _is_admin_user(current_user),
+        "is_admin_preview": not data.get("verified", False) and is_admin_user(current_user),
         "progress": {
             "learn_pct": progress.learn_pct if progress else 0,
             "remember_pct": progress.remember_pct if progress else 0,

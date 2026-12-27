@@ -115,8 +115,18 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
+def is_admin_user(user: User | None) -> bool:
+    if user is None or user.is_blocked:
+        return False
+    settings = get_settings()
+    admin_email = settings.admin_email.strip().lower()
+    if admin_email:
+        return user.role == "admin" and user.email.lower() == admin_email
+    return user.role == "admin"
+
+
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.role != "admin":
+    if not is_admin_user(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required",

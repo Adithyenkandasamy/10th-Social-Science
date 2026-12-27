@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import SessionLocal, get_db
+from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 from app.routers.curriculum import router as curriculum_router
 from app.routers.tracking import router as tracking_router
@@ -71,10 +72,12 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    app.include_router(admin_router)
     app.include_router(auth_router)
     app.include_router(curriculum_router)
     app.include_router(tracking_router)
     # Also support /api prefix in case NEXT_PUBLIC_API_URL includes /api
+    app.include_router(admin_router, prefix="/api", include_in_schema=False)
     app.include_router(auth_router, prefix="/api", include_in_schema=False)
     app.include_router(curriculum_router, prefix="/api", include_in_schema=False)
     app.include_router(tracking_router, prefix="/api", include_in_schema=False)

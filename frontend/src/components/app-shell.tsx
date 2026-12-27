@@ -14,6 +14,7 @@ import {
   MapPinned,
   Menu,
   Scale,
+  ShieldCheck,
   TrendingUp,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-context";
@@ -137,6 +138,15 @@ function SidebarContent({
             </p>
             {TOOLS_NAV.map(renderItem)}
           </div>
+
+          {user?.role === "admin" && (
+            <div className="space-y-1">
+              <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Admin
+              </p>
+              {renderItem({ label: "Admin Review", href: "/admin", icon: ShieldCheck })}
+            </div>
+          )}
         </nav>
       </div>
 

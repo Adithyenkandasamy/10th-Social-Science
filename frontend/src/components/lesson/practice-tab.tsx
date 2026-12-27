@@ -251,16 +251,23 @@ export function PracticeTab({
                   })}
                 </div>
                 {picked && (
-                  <p
-                    className={cn(
-                      "text-sm font-medium",
-                      isCorrect
-                        ? "text-emerald-700 dark:text-emerald-400"
-                        : "text-red-600 dark:text-red-400",
+                  <>
+                    <p
+                      className={cn(
+                        "text-sm font-medium",
+                        isCorrect
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-red-600 dark:text-red-400",
+                      )}
+                    >
+                      {isCorrect ? "Correct!" : `Answer: ${item.answer}`}
+                    </p>
+                    {item.note && (
+                      <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                        {item.note}
+                      </p>
                     )}
-                  >
-                    {isCorrect ? "Correct!" : `Answer: ${item.answer}`}
-                  </p>
+                  </>
                 )}
               </CardContent>
             </Card>

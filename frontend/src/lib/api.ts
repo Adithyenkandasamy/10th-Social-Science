@@ -45,12 +45,14 @@ export interface LessonSection {
   note?: string;
   image?: string | null;
   page: number;
+  check?: boolean;
 }
 
 export interface LessonWord {
   word: string;
   meaning: string;
   page: number;
+  check?: boolean;
 }
 
 export interface LessonPerson {
@@ -58,12 +60,14 @@ export interface LessonPerson {
   role: string;
   image: string | null;
   page: number;
+  check?: boolean;
 }
 
 export interface LessonTimelineItem {
   year: string;
   event: string;
   page: number;
+  check?: boolean;
 }
 
 export interface LessonMcq {
@@ -88,12 +92,14 @@ export interface LessonStatement {
   answer: string;
   page: number;
   check?: boolean;
+  note?: string;
 }
 
 export interface LessonMatch {
   left: string;
   right: string;
   page: number;
+  check?: boolean;
 }
 
 export interface LessonWritten {
@@ -101,6 +107,7 @@ export interface LessonWritten {
   marks: number;
   answer: string;
   page: number;
+  check?: boolean;
 }
 
 export interface LessonProgressState {
@@ -267,4 +274,60 @@ export async function recordTrackingActivity(payload: {
 
 export async function fetchTodayTracking(): Promise<DailySummary> {
   return apiFetch<DailySummary>("/tracking/today");
+}
+
+export interface AdminLessonListItem {
+  subject: string;
+  subject_name: string;
+  number: number;
+  title: string;
+  verified: boolean;
+  sections_count: number;
+  check_count: number;
+  notes_count: number;
+  page_range?: { pdf_start: number; pdf_end: number; book_start: number; book_end: number } | null;
+}
+
+export async function fetchAdminLessons(): Promise<AdminLessonListItem[]> {
+  return apiFetch<AdminLessonListItem[]>("/admin/lessons");
+}
+
+export async function fetchAdminLesson(subject: string, number: number): Promise<LessonDetail> {
+  return apiFetch<LessonDetail>(`/admin/lessons/${encodeURIComponent(subject)}/${number}`);
+}
+
+export async function saveAdminLesson(
+  subject: string,
+  number: number,
+  lesson: LessonDetail,
+): Promise<LessonDetail> {
+  return apiFetch<LessonDetail>(`/admin/lessons/${encodeURIComponent(subject)}/${number}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      title: lesson.title,
+      sections: lesson.sections,
+      words: lesson.words,
+      people: lesson.people,
+      timeline: lesson.timeline,
+      mcq: lesson.mcq,
+      fill: lesson.fill,
+      statements: lesson.statements,
+      match: lesson.match,
+      written: lesson.written,
+    }),
+  });
+}
+
+export async function verifyAdminLesson(
+  subject: string,
+  number: number,
+  verified: boolean,
+): Promise<{ subject: string; number: number; verified: boolean }> {
+  return apiFetch<{ subject: string; number: number; verified: boolean }>(
+    `/admin/lessons/${encodeURIComponent(subject)}/${number}/verify`,
+    {
+      method: "POST",
+      body: JSON.stringify({ verified }),
+    },
+  );
 }

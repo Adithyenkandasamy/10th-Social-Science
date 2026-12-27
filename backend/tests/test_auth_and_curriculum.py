@@ -1,5 +1,7 @@
 import os
+import shutil
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 # Provide safe test-only defaults before importing app modules so tests never depend on .env secrets
@@ -209,3 +211,114 @@ def test_lesson_progress_and_daily_activity_saved(client: TestClient):
     assert today["questions_correct"] == 4
     assert today["score_pct"] == 80
     assert today["streak_days"] == 1
+
+
+def test_history_lesson_2_access_images_and_progress(client: TestClient):
+    # Unauthenticated and student blocked on unverified Lesson 2
+    assert client.get("/lessons/history/2").status_code == 401
+    _login(client, "firebase-student-2", "student2@example.edu", "Student Two")
+    assert client.get("/lessons/history/2").status_code == 403
+    assert client.get("/lessons/history/2/images/p23_20772.png").status_code == 403
+
+    # Admin can open Lesson 2, load all 11 referenced images, and save progress
+    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+    subject_res = client.get("/subjects/history")
+    assert subject_res.status_code == 200
+    assert subject_res.json()["lessons"][1]["can_open"] is True
+
+    lesson_res = client.get("/lessons/history/2")
+    assert lesson_res.status_code == 200
+    payload = lesson_res.json()
+    assert payload["verified"] is False
+    assert payload["number"] == 2
+    assert len(payload["sections"]) == 20
+    assert len(payload["mcq"]) == 5
+    assert len(payload["fill"]) == 7
+    assert len(payload["statements"]) == 2
+    assert len(payload["match"]) == 4
+    assert len(payload["written"]) == 7
+
+    referenced_images = {
+        *(s["image"] for s in payload["sections"] if s.get("image")),
+        *(p["image"] for p in payload["people"] if p.get("image")),
+    }
+    assert len(referenced_images) == 11
+    for img_name in referenced_images:
+        assert client.get(f"/lessons/history/2/images/{img_name}").status_code == 200
+
+    prog_res = client.post(
+        "/lessons/history/2/progress",
+        json={"learn_pct": 100, "remember_pct": 50, "practice_pct": 50, "write_pct": 0},
+    )
+    assert prog_res.status_code == 200
+    assert prog_res.json()["total_pct"] == 60
+
+
+def test_admin_review_edit_verify_and_student_visibility(client: TestClient, tmp_path: Path, monkeypatch):
+    import app.routers.curriculum as curriculum_router
+
+    temp_content = tmp_path / "content"
+    shutil.copytree(curriculum_router.CONTENT_ROOT, temp_content)
+    monkeypatch.setattr(curriculum_router, "CONTENT_ROOT", temp_content)
+
+    # Non-admin student cannot access any /admin endpoints or unverified lessons
+    _login(client, "firebase-student-3", "student3@example.edu", "Student Three")
+    assert client.get("/admin/lessons").status_code == 403
+    assert client.get("/admin/lessons/history/1").status_code == 403
+    assert client.post("/admin/lessons/history/1/verify", json={"verified": True}).status_code == 403
+    assert client.get("/lessons/history/1").status_code == 403
+    assert client.get("/lessons/history/2").status_code == 403
+
+    # Admin lists, reviews, edits Lesson 2, and verifies ONLY Lesson 1
+    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+    list_res = client.get("/admin/lessons")
+    assert list_res.status_code == 200
+    listed = list_res.json()
+    assert [(i["subject"], i["number"], i["verified"]) for i in listed] == [
+        ("history", 1, False),
+        ("history", 2, False),
+    ]
+
+    l2 = client.get("/admin/lessons/history/2").json()
+    assert l2["statements"][1]["answer"] == "A is right but R is not the right reason"
+    assert l2["statements"][1]["check"] is True
+    assert any("1823" in b for s in l2["sections"] for b in s["bullets"])
+
+    # Admin edits Lesson 2 word meaning and saves
+    l2["words"][0]["meaning"] = "A strong bond of unity for a shared cause"
+    save_res = client.put(
+        "/admin/lessons/history/2",
+        json={
+            "title": l2["title"],
+            "sections": l2["sections"],
+            "words": l2["words"],
+            "people": l2["people"],
+            "timeline": l2["timeline"],
+            "mcq": l2["mcq"],
+            "fill": l2["fill"],
+            "statements": l2["statements"],
+            "match": l2["match"],
+            "written": l2["written"],
+        },
+    )
+    assert save_res.status_code == 200
+    assert save_res.json()["words"][0]["meaning"] == "A strong bond of unity for a shared cause"
+
+    # Admin verifies ONLY Lesson 1
+    verify_res = client.post("/admin/lessons/history/1/verify", json={"verified": True})
+    assert verify_res.status_code == 200
+    assert verify_res.json()["verified"] is True
+
+    # Student now sees Lesson 1 ONLY, while Lesson 2 stays hidden/forbidden
+    _login(client, "firebase-student-3", "student3@example.edu", "Student Three")
+    subj = client.get("/subjects/history").json()
+    assert subj["published_count"] == 1
+    assert subj["lessons"][0]["is_published"] is True
+    assert subj["lessons"][0]["can_open"] is True
+    assert subj["lessons"][1]["is_published"] is False
+    assert subj["lessons"][1]["can_open"] is False
+
+    assert client.get("/lessons/history/1").status_code == 200
+    assert client.get("/lessons/history/1/images/p10_20640.png").status_code == 200
+    assert client.get("/lessons/history/2").status_code == 403
+    assert client.get("/lessons/history/2/images/p23_20772.png").status_code == 403

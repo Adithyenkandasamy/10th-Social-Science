@@ -9,6 +9,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <NextThemesProvider
       attribute="class"
       defaultTheme="light"
+      storageKey="study-theme-v2"
       enableSystem={false}
       disableTransitionOnChange
     >
