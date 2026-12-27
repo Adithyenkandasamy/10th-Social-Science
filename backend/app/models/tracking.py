@@ -14,6 +14,7 @@ class ActivityLog(Base):
     kind: Mapped[str] = mapped_column(String(20), nullable=False)  # minutes | section | question
     amount: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     correct_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    item_key: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     activity_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

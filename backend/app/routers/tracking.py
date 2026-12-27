@@ -91,18 +91,6 @@ def record_activity(
         if lesson_row is not None:
             lesson_id = lesson_row.id
 
-    correct = min(body.correct_count, body.amount) if body.kind == "question" else 0
-    db.add(
-        ActivityLog(
-            user_id=current_user.id,
-            lesson_id=lesson_id,
-            kind=body.kind,
-            amount=body.amount,
-            correct_count=correct,
-            activity_date=today,
-        )
-    )
-
     summary = db.scalar(
         select(DailySummary).where(
             DailySummary.user_id == current_user.id,
@@ -121,13 +109,76 @@ def record_activity(
         )
         db.add(summary)
 
-    if body.kind == "minutes":
-        summary.minutes_spent += body.amount
-    elif body.kind == "section":
-        summary.sections_completed += body.amount
-    elif body.kind == "question":
-        summary.questions_answered += body.amount
-        summary.questions_correct += correct
+    # Deduplicate per-item question/section activity within the same IST day
+    if body.kind in ("question", "section") and (body.item_keys or body.item_key):
+        keys = body.item_keys if body.item_keys else [body.item_key]  # type: ignore[list-item]
+        correct_flags = (
+            body.item_correct
+            if body.item_correct and len(body.item_correct) == len(keys)
+            else None
+        )
+        existing_keys = set(
+            db.scalars(
+                select(ActivityLog.item_key).where(
+                    ActivityLog.user_id == current_user.id,
+                    ActivityLog.lesson_id == lesson_id,
+                    ActivityLog.kind == body.kind,
+                    ActivityLog.activity_date == today,
+                    ActivityLog.item_key.in_([k for k in keys if k]),
+                )
+            ).all()
+        )
+        new_count = 0
+        new_correct = 0
+        for idx, raw_key in enumerate(keys):
+            if not raw_key or raw_key in existing_keys:
+                continue
+            existing_keys.add(raw_key)
+            is_right = (
+                bool(correct_flags[idx])
+                if correct_flags is not None
+                else (idx < body.correct_count)
+            )
+            db.add(
+                ActivityLog(
+                    user_id=current_user.id,
+                    lesson_id=lesson_id,
+                    kind=body.kind,
+                    amount=1,
+                    correct_count=1 if (body.kind == "question" and is_right) else 0,
+                    item_key=raw_key,
+                    activity_date=today,
+                )
+            )
+            new_count += 1
+            if body.kind == "question" and is_right:
+                new_correct += 1
+
+        if body.kind == "section":
+            summary.sections_completed += new_count
+        else:
+            summary.questions_answered += new_count
+            summary.questions_correct += new_correct
+    else:
+        correct = min(body.correct_count, body.amount) if body.kind == "question" else 0
+        db.add(
+            ActivityLog(
+                user_id=current_user.id,
+                lesson_id=lesson_id,
+                kind=body.kind,
+                amount=body.amount,
+                correct_count=correct,
+                item_key=body.item_key,
+                activity_date=today,
+            )
+        )
+        if body.kind == "minutes":
+            summary.minutes_spent += body.amount
+        elif body.kind == "section":
+            summary.sections_completed += body.amount
+        elif body.kind == "question":
+            summary.questions_answered += body.amount
+            summary.questions_correct += correct
 
     summary.streak_qualified = (summary.sections_completed >= 1) or (summary.questions_answered >= 10)
     db.commit()

@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -45,6 +45,7 @@ class LessonProgress(Base):
     practice_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     write_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completed_sections: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

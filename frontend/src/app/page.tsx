@@ -27,6 +27,10 @@ export default function IntroPage() {
 
   React.useEffect(() => {
     if (loading || !user) return;
+    if (user.role === "admin") {
+      router.replace("/admin");
+      return;
+    }
     router.replace(user.onboarding_completed ? "/overview" : "/onboarding");
   }, [loading, user, router]);
 
@@ -37,7 +41,11 @@ export default function IntroPage() {
       const idToken = await signInWithGooglePopup();
       const loggedInUser = await loginWithGoogleToken(idToken);
       setUser(loggedInUser);
-      router.replace(loggedInUser.onboarding_completed ? "/overview" : "/onboarding");
+      if (loggedInUser.role === "admin") {
+        router.replace("/admin");
+      } else {
+        router.replace(loggedInUser.onboarding_completed ? "/overview" : "/onboarding");
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Could not sign in with Google. Please try again.";

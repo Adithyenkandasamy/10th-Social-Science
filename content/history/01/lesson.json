@@ -1,9 +1,14 @@
 {
-  "verified": false,
+  "verified": true,
   "subject": "history",
   "number": 1,
   "title": "Outbreak of World War I and Its Aftermath",
-  "page_range": {"pdf_start": 7, "pdf_end": 21, "book_start": 1, "book_end": 15},
+  "page_range": {
+    "pdf_start": 7,
+    "pdf_end": 21,
+    "book_start": 1,
+    "book_end": 15
+  },
   "sections": [
     {
       "title": "Introduction: Turning Point of 1914",
@@ -400,18 +405,66 @@
     }
   ],
   "words": [
-    {"word": "Monopoly", "meaning": "Exclusive possession or control", "page": 19},
-    {"word": "Devastating", "meaning": "Highly destructive or causing great damage", "page": 19},
-    {"word": "Jingoism", "meaning": "Blind patriotism, especially in pursuing an aggressive foreign policy", "page": 19},
-    {"word": "Chauvinism", "meaning": "Extreme patriotism", "page": 19},
-    {"word": "Kultur", "meaning": "Thinking highly of German civilization and culture", "page": 19},
-    {"word": "Repulse", "meaning": "To drive back an attack", "page": 19},
-    {"word": "Torpedo", "meaning": "To attack or sink a ship with an underwater torpedo", "page": 19},
-    {"word": "Bourgeois", "meaning": "Characteristic of the middle class and its conventional or materialistic attitudes", "page": 19},
-    {"word": "Intelligentsia", "meaning": "Intellectuals or highly educated people as a group with cultural or political influence", "page": 19},
-    {"word": "Trust", "meaning": "An industrial organisation controlling the supply and price of a commodity for its own advantage", "page": 8},
-    {"word": "Trench Warfare", "meaning": "Fighting from connected ditches dug by troops to shelter from enemy fire and move supplies", "page": 12},
-    {"word": "Pravda", "meaning": "Russian word meaning 'Truth'; official newspaper of the Soviet Communist Party (1918–1991)", "page": 17}
+    {
+      "word": "Monopoly",
+      "meaning": "Exclusive possession or control",
+      "page": 19
+    },
+    {
+      "word": "Devastating",
+      "meaning": "Highly destructive or causing great damage",
+      "page": 19
+    },
+    {
+      "word": "Jingoism",
+      "meaning": "Blind patriotism, especially in pursuing an aggressive foreign policy",
+      "page": 19
+    },
+    {
+      "word": "Chauvinism",
+      "meaning": "Extreme patriotism",
+      "page": 19
+    },
+    {
+      "word": "Kultur",
+      "meaning": "Thinking highly of German civilization and culture",
+      "page": 19
+    },
+    {
+      "word": "Repulse",
+      "meaning": "To drive back an attack",
+      "page": 19
+    },
+    {
+      "word": "Torpedo",
+      "meaning": "To attack or sink a ship with an underwater torpedo",
+      "page": 19
+    },
+    {
+      "word": "Bourgeois",
+      "meaning": "Characteristic of the middle class and its conventional or materialistic attitudes",
+      "page": 19
+    },
+    {
+      "word": "Intelligentsia",
+      "meaning": "Intellectuals or highly educated people as a group with cultural or political influence",
+      "page": 19
+    },
+    {
+      "word": "Trust",
+      "meaning": "An industrial organisation controlling the supply and price of a commodity for its own advantage",
+      "page": 8
+    },
+    {
+      "word": "Trench Warfare",
+      "meaning": "Fighting from connected ditches dug by troops to shelter from enemy fire and move supplies",
+      "page": 12
+    },
+    {
+      "word": "Pravda",
+      "meaning": "Russian word meaning 'Truth'; official newspaper of the Soviet Communist Party (1918–1991)",
+      "page": 17
+    }
   ],
   "people": [
     {
@@ -476,31 +529,131 @@
     }
   ],
   "timeline": [
-    {"year": "1861", "event": "Tsar Alexander II abolishes serfdom in Russia", "page": 15},
-    {"year": "1867–1912", "event": "Meiji era of modernisation and industrialisation in Japan", "page": 8},
-    {"year": "1882", "event": "Triple Alliance formed between Germany, Austria-Hungary, and Italy", "page": 10},
-    {"year": "1894", "event": "Franco-Russian Alliance formed; Sino-Japanese War begins (1894–95)", "page": 8},
-    {"year": "1896", "event": "Ethiopian army defeats Italian army at Adowa", "page": 10},
-    {"year": "1899 & 1907", "event": "Peace Conferences held at The Hague in Holland", "page": 12},
-    {"year": "1902", "event": "Anglo-Japanese Alliance signed between Japan and England", "page": 8},
-    {"year": "1904", "event": "Entente Cordiale signed between Britain and France; Russo-Japanese War begins (1904–05)", "page": 8},
-    {"year": "1905 (22 Jan)", "event": "Bloody Sunday march in St. Petersburg led by Father Gapon", "page": 15},
-    {"year": "1908", "event": "Young Turk Revolution; Austria annexes Bosnia and Herzegovina", "page": 10},
-    {"year": "1910", "event": "Japan annexes Korea", "page": 8},
-    {"year": "1912 (Mar)", "event": "Balkan League formed; First Balkan War (1912–13) follows", "page": 11},
-    {"year": "1913 (May & Aug)", "event": "Treaty of London (May) creates Albania; Treaty of Bucharest (Aug) ends Second Balkan War", "page": 11},
-    {"year": "1914 (28 Jun)", "event": "Archduke Franz Ferdinand assassinated in Sarajevo; First World War breaks out", "page": 11},
-    {"year": "1914 (Sep)", "event": "Battle of the Marne saves Paris and begins trench warfare", "page": 12},
-    {"year": "1915 (Apr)", "event": "Secret Treaty of London brings Italy to the Allied side", "page": 11},
-    {"year": "1916", "event": "Battles of Verdun, Somme, and Jutland; Italy formally enters war (May, per textbook) and Romania joins (Aug)", "page": 12},
-    {"year": "1917 (Mar & Apr)", "event": "Tsar Nicholas II abdicates (15 Mar); USA declares war on Germany (Apr)", "page": 13},
-    {"year": "1917 (Nov)", "event": "Bolsheviks seize power in Russia (7 Nov) and Lenin heads Communist government (8 Nov)", "page": 17},
-    {"year": "1918 (Mar & Nov)", "event": "Treaty of Brest-Litovsk signed (3 Mar); World War I armistice takes effect (11 Nov)", "page": 12},
-    {"year": "1919 (Jan & Jun)", "event": "Paris Peace Conference opens (Jan); Treaty of Versailles signed (28 Jun)", "page": 13},
-    {"year": "1920", "event": "League of Nations formed; settles Aaland Islands dispute", "page": 17},
-    {"year": "1925", "event": "Locarno Treaty signed; League resolves Greece-Bulgaria dispute", "page": 18},
-    {"year": "1931–1939", "event": "Japan attacks Manchuria (1931); Hitler quits League (1933); Italy quits (1937); Russia expelled (Dec 1939)", "page": 18},
-    {"year": "1946", "event": "League of Nations formally dissolved", "page": 18}
+    {
+      "year": "1861",
+      "event": "Tsar Alexander II abolishes serfdom in Russia",
+      "page": 15
+    },
+    {
+      "year": "1867–1912",
+      "event": "Meiji era of modernisation and industrialisation in Japan",
+      "page": 8
+    },
+    {
+      "year": "1882",
+      "event": "Triple Alliance formed between Germany, Austria-Hungary, and Italy",
+      "page": 10
+    },
+    {
+      "year": "1894",
+      "event": "Franco-Russian Alliance formed; Sino-Japanese War begins (1894–95)",
+      "page": 8
+    },
+    {
+      "year": "1896",
+      "event": "Ethiopian army defeats Italian army at Adowa",
+      "page": 10
+    },
+    {
+      "year": "1899 & 1907",
+      "event": "Peace Conferences held at The Hague in Holland",
+      "page": 12
+    },
+    {
+      "year": "1902",
+      "event": "Anglo-Japanese Alliance signed between Japan and England",
+      "page": 8
+    },
+    {
+      "year": "1904",
+      "event": "Entente Cordiale signed between Britain and France; Russo-Japanese War begins (1904–05)",
+      "page": 8
+    },
+    {
+      "year": "1905 (22 Jan)",
+      "event": "Bloody Sunday march in St. Petersburg led by Father Gapon",
+      "page": 15
+    },
+    {
+      "year": "1908",
+      "event": "Young Turk Revolution; Austria annexes Bosnia and Herzegovina",
+      "page": 10
+    },
+    {
+      "year": "1910",
+      "event": "Japan annexes Korea",
+      "page": 8
+    },
+    {
+      "year": "1912 (Mar)",
+      "event": "Balkan League formed; First Balkan War (1912–13) follows",
+      "page": 11
+    },
+    {
+      "year": "1913 (May & Aug)",
+      "event": "Treaty of London (May) creates Albania; Treaty of Bucharest (Aug) ends Second Balkan War",
+      "page": 11
+    },
+    {
+      "year": "1914 (28 Jun)",
+      "event": "Archduke Franz Ferdinand assassinated in Sarajevo; First World War breaks out",
+      "page": 11
+    },
+    {
+      "year": "1914 (Sep)",
+      "event": "Battle of the Marne saves Paris and begins trench warfare",
+      "page": 12
+    },
+    {
+      "year": "1915 (Apr)",
+      "event": "Secret Treaty of London brings Italy to the Allied side",
+      "page": 11
+    },
+    {
+      "year": "1916",
+      "event": "Battles of Verdun, Somme, and Jutland; Italy formally enters war (May, per textbook) and Romania joins (Aug)",
+      "page": 12
+    },
+    {
+      "year": "1917 (Mar & Apr)",
+      "event": "Tsar Nicholas II abdicates (15 Mar); USA declares war on Germany (Apr)",
+      "page": 13
+    },
+    {
+      "year": "1917 (Nov)",
+      "event": "Bolsheviks seize power in Russia (7 Nov) and Lenin heads Communist government (8 Nov)",
+      "page": 17
+    },
+    {
+      "year": "1918 (Mar & Nov)",
+      "event": "Treaty of Brest-Litovsk signed (3 Mar); World War I armistice takes effect (11 Nov)",
+      "page": 12
+    },
+    {
+      "year": "1919 (Jan & Jun)",
+      "event": "Paris Peace Conference opens (Jan); Treaty of Versailles signed (28 Jun)",
+      "page": 13
+    },
+    {
+      "year": "1920",
+      "event": "League of Nations formed; settles Aaland Islands dispute",
+      "page": 17
+    },
+    {
+      "year": "1925",
+      "event": "Locarno Treaty signed; League resolves Greece-Bulgaria dispute",
+      "page": 18
+    },
+    {
+      "year": "1931–1939",
+      "event": "Japan attacks Manchuria (1931); Hitler quits League (1933); Italy quits (1937); Russia expelled (Dec 1939)",
+      "page": 18
+    },
+    {
+      "year": "1946",
+      "event": "League of Nations formally dissolved",
+      "page": 18
+    }
   ],
   "mcq": [
     {
@@ -516,43 +669,96 @@
     },
     {
       "q": "Which country emerged as the strongest in East Asia towards the close of nineteenth century?",
-      "options": ["China", "Japan", "Korea", "Mongolia"],
+      "options": [
+        "China",
+        "Japan",
+        "Korea",
+        "Mongolia"
+      ],
       "answer": "Japan",
       "page": 20
     },
     {
       "q": "Who said \"imperialism is the highest stage of capitalism\"?",
-      "options": ["Lenin", "Marx", "Sun Yat-sen", "Mao Tsetung"],
+      "options": [
+        "Lenin",
+        "Marx",
+        "Sun Yat-sen",
+        "Mao Tsetung"
+      ],
       "answer": "Lenin",
       "page": 20
     },
     {
       "q": "What is the Battle of Marne remembered for?",
-      "options": ["air warfare", "trench warfare", "submarine warfare", "ship warfare"],
+      "options": [
+        "air warfare",
+        "trench warfare",
+        "submarine warfare",
+        "ship warfare"
+      ],
       "answer": "trench warfare",
       "page": 20
     },
     {
       "q": "To which country did the first Secretary General of League of Nations belong?",
-      "options": ["Britain", "France", "Dutch", "USA"],
+      "options": [
+        "Britain",
+        "France",
+        "Dutch",
+        "USA"
+      ],
       "answer": "Britain",
       "page": 20
     },
     {
       "q": "Which country was expelled from the League of Nations for attacking Finland?",
-      "options": ["Germany", "Russia", "Italy", "France"],
+      "options": [
+        "Germany",
+        "Russia",
+        "Italy",
+        "France"
+      ],
       "answer": "Russia",
       "page": 20
     }
   ],
   "fill": [
-    {"q": "Japan forced a war on China in the year _______.", "answer": "1894", "page": 20},
-    {"q": "The new state of Albania was created according to the Treaty of _______ signed in May 1913.", "answer": "London", "page": 20},
-    {"q": "Japan entered into an alliance with England in the year _______.", "answer": "1902", "page": 20},
-    {"q": "In the Balkans _______ had mixed population.", "answer": "Macedonia", "page": 20},
-    {"q": "In the battle of Tannenberg _______ suffered heavy losses.", "answer": "Russia", "page": 20},
-    {"q": "_______ as Prime Minister represented France in Paris Peace Conference.", "answer": "Clemenceau", "page": 20},
-    {"q": "Locarno Treaty was signed in the year _______.", "answer": "1925", "page": 20}
+    {
+      "q": "Japan forced a war on China in the year _______.",
+      "answer": "1894",
+      "page": 20
+    },
+    {
+      "q": "The new state of Albania was created according to the Treaty of _______ signed in May 1913.",
+      "answer": "London",
+      "page": 20
+    },
+    {
+      "q": "Japan entered into an alliance with England in the year _______.",
+      "answer": "1902",
+      "page": 20
+    },
+    {
+      "q": "In the Balkans _______ had mixed population.",
+      "answer": "Macedonia",
+      "page": 20
+    },
+    {
+      "q": "In the battle of Tannenberg _______ suffered heavy losses.",
+      "answer": "Russia",
+      "page": 20
+    },
+    {
+      "q": "_______ as Prime Minister represented France in Paris Peace Conference.",
+      "answer": "Clemenceau",
+      "page": 20
+    },
+    {
+      "q": "Locarno Treaty was signed in the year _______.",
+      "answer": "1925",
+      "page": 20
+    }
   ],
   "statements": [
     {
@@ -586,11 +792,31 @@
     }
   ],
   "match": [
-    {"left": "Treaty of Brest-Litovsk", "right": "Russia with Germany", "page": 20},
-    {"left": "Jingoism", "right": "England", "page": 20},
-    {"left": "Kemal Pasha", "right": "Turkey", "page": 20},
-    {"left": "Emden", "right": "Madras", "page": 20},
-    {"left": "Hall of Mirrors", "right": "Versailles", "page": 20}
+    {
+      "left": "Treaty of Brest-Litovsk",
+      "right": "Russia with Germany",
+      "page": 20
+    },
+    {
+      "left": "Jingoism",
+      "right": "England",
+      "page": 20
+    },
+    {
+      "left": "Kemal Pasha",
+      "right": "Turkey",
+      "page": 20
+    },
+    {
+      "left": "Emden",
+      "right": "Madras",
+      "page": 20
+    },
+    {
+      "left": "Hall of Mirrors",
+      "right": "Versailles",
+      "page": 20
+    }
   ],
   "written": [
     {

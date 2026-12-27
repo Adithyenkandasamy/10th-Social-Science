@@ -82,15 +82,11 @@ export default function LessonPage() {
     return () => window.clearInterval(timer);
   }, [lesson, subjectSlug, lessonNumber]);
 
-  async function handleSectionComplete(sectionIndex: number, totalSections: number) {
-    const newCount = Math.max(
-      Math.round((progress.learn_pct / 100) * totalSections),
-      sectionIndex + 1,
-    );
-    const pct = Math.min(100, Math.round((newCount / Math.max(1, totalSections)) * 100));
-
+  async function handleSectionComplete(sectionIndex: number) {
     try {
-      const updated = await saveLessonProgress(subjectSlug, lessonNumber, { learn_pct: pct });
+      const updated = await saveLessonProgress(subjectSlug, lessonNumber, {
+        completed_section_index: sectionIndex,
+      });
       setProgress(updated);
       if (!recordedSectionsRef.current.has(sectionIndex)) {
         recordedSectionsRef.current.add(sectionIndex);
@@ -99,6 +95,7 @@ export default function LessonPage() {
           lesson_number: lessonNumber,
           kind: "section",
           amount: 1,
+          item_key: `sec-${sectionIndex}`,
         });
       }
     } catch {
@@ -114,8 +111,8 @@ export default function LessonPage() {
   }
 
   async function handlePracticeScore(
-    answeredCount: number,
-    correctCount: number,
+    itemKeys: string[],
+    itemCorrect: boolean[],
     practicePct: number,
   ) {
     try {
@@ -123,13 +120,15 @@ export default function LessonPage() {
         practice_pct: practicePct,
       });
       setProgress(updated);
-      if (answeredCount > 0) {
+      if (itemKeys.length > 0) {
         await recordTrackingActivity({
           subject: subjectSlug,
           lesson_number: lessonNumber,
           kind: "question",
-          amount: answeredCount,
-          correct_count: correctCount,
+          amount: itemKeys.length,
+          correct_count: itemCorrect.filter(Boolean).length,
+          item_keys: itemKeys,
+          item_correct: itemCorrect,
         });
       }
     } catch {}
@@ -270,7 +269,7 @@ export default function LessonPage() {
           sections={lesson.sections}
           words={lesson.words}
           theme={theme}
-          initialLearnPct={progress.learn_pct}
+          initialCompletedSections={progress.completed_sections ?? []}
           onSectionComplete={handleSectionComplete}
         />
       )}
@@ -293,6 +292,7 @@ export default function LessonPage() {
           fill={lesson.fill}
           statements={lesson.statements}
           match={lesson.match}
+          initialAnsweredKeysToday={progress.answered_keys_today ?? []}
           onPracticeScore={handlePracticeScore}
         />
       )}

@@ -1,5 +1,7 @@
+from datetime import datetime
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
@@ -8,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import get_settings
 from app.database import get_db
 from app.models.curriculum import Lesson, LessonProgress, Subject
+from app.models.tracking import ActivityLog
 from app.models.user import User
 from app.schemas.curriculum import (
     LessonProgressOut,
@@ -190,6 +193,18 @@ def list_lessons(
     return output
 
 
+def _parse_completed_sections(raw: str | None) -> list[int]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return sorted({int(x) for x in parsed if isinstance(x, int) and x >= 0})
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return []
+
+
 @router.get("/lessons/{subject_slug}/{lesson_number}")
 def get_lesson_content(
     subject_slug: str,
@@ -206,6 +221,7 @@ def get_lesson_content(
         .where(Subject.slug == slug, Lesson.lesson_number == lesson_number)
     )
     progress = None
+    answered_keys_today: list[str] = []
     if lesson_row is not None:
         progress = db.scalar(
             select(LessonProgress).where(
@@ -213,6 +229,17 @@ def get_lesson_content(
                 LessonProgress.lesson_id == lesson_row.id,
             )
         )
+        today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        today_logs = db.scalars(
+            select(ActivityLog).where(
+                ActivityLog.user_id == current_user.id,
+                ActivityLog.lesson_id == lesson_row.id,
+                ActivityLog.kind == "question",
+                ActivityLog.activity_date == today_ist,
+                ActivityLog.item_key.is_not(None),
+            )
+        ).all()
+        answered_keys_today = sorted({row.item_key for row in today_logs if row.item_key})
 
     return {
         **data,
@@ -223,6 +250,10 @@ def get_lesson_content(
             "practice_pct": progress.practice_pct if progress else 0,
             "write_pct": progress.write_pct if progress else 0,
             "total_pct": progress.total_pct if progress else 0,
+            "completed_sections": _parse_completed_sections(
+                progress.completed_sections if progress else "[]"
+            ),
+            "answered_keys_today": answered_keys_today,
         },
     }
 
@@ -255,7 +286,7 @@ def update_lesson_progress(
     current_user: User = Depends(get_current_user),
 ) -> LessonProgressOut:
     slug = subject_slug.strip().lower()
-    _require_lesson_access(slug, lesson_number, current_user)
+    lesson_data = _require_lesson_access(slug, lesson_number, current_user)
 
     lesson_row = db.scalar(
         select(Lesson)
@@ -272,10 +303,22 @@ def update_lesson_progress(
         )
     )
     if progress is None:
-        progress = LessonProgress(user_id=current_user.id, lesson_id=lesson_row.id)
+        progress = LessonProgress(user_id=current_user.id, lesson_id=lesson_row.id, completed_sections="[]")
         db.add(progress)
 
-    if body.learn_pct is not None:
+    done_sections = set(_parse_completed_sections(progress.completed_sections))
+    if body.completed_section_index is not None:
+        total_sections = len(lesson_data.get("sections", []))
+        if body.completed_section_index >= total_sections:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Section index out of range",
+            )
+        done_sections.add(body.completed_section_index)
+        progress.completed_sections = json.dumps(sorted(done_sections))
+        computed_learn = min(100, round((len(done_sections) / max(1, total_sections)) * 100))
+        progress.learn_pct = max(progress.learn_pct or 0, computed_learn)
+    elif body.learn_pct is not None:
         progress.learn_pct = max(progress.learn_pct or 0, body.learn_pct)
     if body.remember_pct is not None:
         progress.remember_pct = max(progress.remember_pct or 0, body.remember_pct)
@@ -301,4 +344,5 @@ def update_lesson_progress(
         practice_pct=progress.practice_pct,
         write_pct=progress.write_pct,
         total_pct=progress.total_pct,
+        completed_sections=_parse_completed_sections(progress.completed_sections),
     )

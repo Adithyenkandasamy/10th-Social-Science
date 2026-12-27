@@ -24,6 +24,10 @@ export default function OnboardingPage() {
       router.replace("/");
       return;
     }
+    if (user.role === "admin") {
+      router.replace("/admin");
+      return;
+    }
     if (user.onboarding_completed) {
       router.replace("/overview");
       return;

@@ -136,20 +136,23 @@ export default function OverviewPage() {
 
             <Card>
               <CardHeader>
-                <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400">
-                  <RotateCcw className="h-4 w-4" />
-                  <span className="text-xs font-semibold uppercase tracking-wider">
-                    Revise today
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400">
+                    <RotateCcw className="h-4 w-4" />
+                    <span className="text-xs font-semibold uppercase tracking-wider">
+                      Revise today
+                    </span>
+                  </div>
+                  <Badge>Coming soon</Badge>
                 </div>
                 <CardTitle>Spaced revision</CardTitle>
                 <CardDescription>
-                  Wrong answers return after 1, 3, and 7 days so they stick.
+                  Wrong answers will return after 1, 3, and 7 days so they stick.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm text-muted-foreground">
-                  0 items due for revision today.
+                  Spaced revision is coming soon.
                 </p>
               </CardContent>
             </Card>
@@ -236,14 +239,17 @@ export default function OverviewPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Weak topics</CardTitle>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle>Weak topics</CardTitle>
+                <Badge>Coming soon</Badge>
+              </div>
               <CardDescription>
                 Topics you miss during practice will appear here for focused revision.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
-                No weak topics recorded yet.
+                Weak topics tracking is coming soon.
               </p>
             </CardContent>
           </Card>

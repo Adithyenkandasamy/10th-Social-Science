@@ -34,6 +34,7 @@ class SubjectDetailOut(SubjectOut):
 
 class LessonProgressUpdate(BaseModel):
     learn_pct: int | None = Field(default=None, ge=0, le=100)
+    completed_section_index: int | None = Field(default=None, ge=0)
     remember_pct: int | None = Field(default=None, ge=0, le=100)
     practice_pct: int | None = Field(default=None, ge=0, le=100)
     write_pct: int | None = Field(default=None, ge=0, le=100)
@@ -46,3 +47,4 @@ class LessonProgressOut(BaseModel):
     practice_pct: int
     write_pct: int
     total_pct: int
+    completed_sections: list[int] = Field(default_factory=list)

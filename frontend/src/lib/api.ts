@@ -116,6 +116,8 @@ export interface LessonProgressState {
   practice_pct: number;
   write_pct: number;
   total_pct: number;
+  completed_sections?: number[];
+  answered_keys_today?: string[];
 }
 
 export interface LessonDetail {
@@ -248,7 +250,9 @@ export async function fetchLessonDetail(subject: string, number: number): Promis
 export async function saveLessonProgress(
   subject: string,
   number: number,
-  payload: Partial<Pick<LessonProgressState, "learn_pct" | "remember_pct" | "practice_pct" | "write_pct">>,
+  payload: Partial<
+    Pick<LessonProgressState, "learn_pct" | "remember_pct" | "practice_pct" | "write_pct">
+  > & { completed_section_index?: number },
 ): Promise<LessonProgressState & { lesson_id: number }> {
   return apiFetch<LessonProgressState & { lesson_id: number }>(
     `/lessons/${encodeURIComponent(subject)}/${number}/progress`,
@@ -265,6 +269,9 @@ export async function recordTrackingActivity(payload: {
   kind: "minutes" | "section" | "question";
   amount?: number;
   correct_count?: number;
+  item_key?: string;
+  item_keys?: string[];
+  item_correct?: boolean[];
 }): Promise<DailySummary> {
   return apiFetch<DailySummary>("/tracking/activity", {
     method: "POST",
@@ -330,4 +337,97 @@ export async function verifyAdminLesson(
       body: JSON.stringify({ verified }),
     },
   );
+}
+
+export interface AdminHardestLesson {
+  subject: string;
+  lesson_number: number;
+  title: string;
+  avg_completion_pct: number;
+  accuracy_pct: number | null;
+  questions_answered: number;
+}
+
+export interface AdminDashboard {
+  total_students: number;
+  active_today: number;
+  average_completion_pct: number;
+  verified_lessons: number;
+  total_lessons_with_content: number;
+  inactive_3_plus_count: number;
+  hardest_lessons: AdminHardestLesson[];
+}
+
+export interface AdminStudentSummary {
+  id: number;
+  name: string;
+  email: string;
+  school: string | null;
+  is_blocked: boolean;
+  onboarding_completed: boolean;
+  overall_completion_pct: number;
+  lessons_started: number;
+  today_minutes: number;
+  today_sections: number;
+  today_questions: number;
+  today_score_pct: number | null;
+  total_minutes: number;
+  total_questions: number;
+  overall_score_pct: number | null;
+  streak_days: number;
+  last_active_date: string | null;
+  inactive_3_plus_days: boolean;
+  created_at: string;
+}
+
+export interface AdminStudentLessonProgress {
+  lesson_id: number;
+  subject: string;
+  subject_name: string;
+  lesson_number: number;
+  title: string;
+  learn_pct: number;
+  remember_pct: number;
+  practice_pct: number;
+  write_pct: number;
+  total_pct: number;
+  updated_at: string | null;
+}
+
+export interface AdminStudentDay {
+  study_date: string;
+  minutes_spent: number;
+  sections_completed: number;
+  questions_answered: number;
+  questions_correct: number;
+  score_pct: number | null;
+  streak_qualified: boolean;
+}
+
+export interface AdminStudentDetail {
+  student: AdminStudentSummary;
+  lessons: AdminStudentLessonProgress[];
+  recent_days: AdminStudentDay[];
+}
+
+export async function fetchAdminDashboard(): Promise<AdminDashboard> {
+  return apiFetch<AdminDashboard>("/admin/dashboard");
+}
+
+export async function fetchAdminStudents(): Promise<AdminStudentSummary[]> {
+  return apiFetch<AdminStudentSummary[]>("/admin/students");
+}
+
+export async function fetchAdminStudentDetail(userId: number): Promise<AdminStudentDetail> {
+  return apiFetch<AdminStudentDetail>(`/admin/students/${userId}`);
+}
+
+export async function toggleBlockStudent(
+  userId: number,
+  blocked: boolean,
+): Promise<{ id: number; is_blocked: boolean }> {
+  return apiFetch<{ id: number; is_blocked: boolean }>(`/admin/students/${userId}/block`, {
+    method: "POST",
+    body: JSON.stringify({ blocked }),
+  });
 }

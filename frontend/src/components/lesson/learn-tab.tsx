@@ -20,8 +20,8 @@ interface LearnTabProps {
   sections: LessonSection[];
   words: LessonWord[];
   theme: SubjectTheme;
-  initialLearnPct: number;
-  onSectionComplete: (sectionIndex: number, totalSections: number) => Promise<void>;
+  initialCompletedSections: number[];
+  onSectionComplete: (sectionIndex: number) => Promise<void>;
 }
 
 export function LearnTab({
@@ -30,16 +30,13 @@ export function LearnTab({
   sections,
   words,
   theme,
-  initialLearnPct,
+  initialCompletedSections,
   onSectionComplete,
 }: LearnTabProps) {
-  const initialCount = Math.round((initialLearnPct / 100) * sections.length);
   const [index, setIndex] = React.useState(0);
-  const [completedIndices, setCompletedIndices] = React.useState<Set<number>>(() => {
-    const s = new Set<number>();
-    for (let i = 0; i < initialCount; i++) s.add(i);
-    return s;
-  });
+  const [completedIndices, setCompletedIndices] = React.useState<Set<number>>(
+    () => new Set(initialCompletedSections),
+  );
   const [showAllWords, setShowAllWords] = React.useState(false);
 
   const current = sections[index];
@@ -56,7 +53,7 @@ export function LearnTab({
     const nextCompleted = new Set(completedIndices);
     nextCompleted.add(index);
     setCompletedIndices(nextCompleted);
-    await onSectionComplete(index, sections.length);
+    await onSectionComplete(index);
     if (index < sections.length - 1) {
       setIndex(index + 1);
     }

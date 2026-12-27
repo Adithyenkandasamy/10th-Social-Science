@@ -48,9 +48,9 @@ def google_login(
             firebase_uid=firebase_uid,
             email=email,
             name=display_name,
-            school=None,
+            school="Admin" if is_admin else None,
             role="admin" if is_admin else "student",
-            onboarding_completed=False,
+            onboarding_completed=is_admin,
         )
         db.add(user)
     else:
@@ -61,8 +61,9 @@ def google_login(
             )
         user.firebase_uid = firebase_uid
         user.email = email
-        if is_admin and user.role != "admin":
+        if is_admin:
             user.role = "admin"
+            user.onboarding_completed = True
 
     db.commit()
     db.refresh(user)

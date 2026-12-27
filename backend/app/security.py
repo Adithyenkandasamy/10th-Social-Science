@@ -40,6 +40,17 @@ def verify_firebase_google_token(token: str) -> dict:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Google account email is required",
         )
+    if claims.get("email_verified") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Verified email address is required",
+        )
+    firebase_meta = claims.get("firebase") or {}
+    if firebase_meta.get("sign_in_provider") != "google.com":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Only Google sign-in is allowed",
+        )
     return claims
 
 

@@ -19,9 +19,10 @@ interface PracticeTabProps {
   fill: LessonFill[];
   statements: LessonStatement[];
   match: LessonMatch[];
+  initialAnsweredKeysToday?: string[];
   onPracticeScore: (
-    answeredCount: number,
-    correctCount: number,
+    itemKeys: string[],
+    itemCorrect: boolean[],
     practicePct: number,
   ) => Promise<void>;
 }
@@ -35,6 +36,7 @@ export function PracticeTab({
   fill,
   statements,
   match,
+  initialAnsweredKeysToday = [],
   onPracticeScore,
 }: PracticeTabProps) {
   const [mcqAnswers, setMcqAnswers] = React.useState<Record<number, string>>({});
@@ -44,7 +46,9 @@ export function PracticeTab({
   const [matchSelected, setMatchSelected] = React.useState<Record<number, string>>({});
   const [matchChecked, setMatchChecked] = React.useState(false);
 
-  const [recordedQuestions, setRecordedQuestions] = React.useState<Set<string>>(() => new Set());
+  const [recordedQuestions, setRecordedQuestions] = React.useState<Set<string>>(
+    () => new Set(initialAnsweredKeysToday),
+  );
 
   const rightOptions = React.useMemo(
     () => [...match.map((m) => m.right)].sort((a, b) => a.localeCompare(b)),
@@ -60,7 +64,7 @@ export function PracticeTab({
     setRecordedQuestions(nextRecorded);
 
     const pct = Math.min(100, Math.round((nextRecorded.size / Math.max(1, totalExercises)) * 100));
-    await onPracticeScore(alreadyRecorded ? 0 : 1, alreadyRecorded ? 0 : isCorrect ? 1 : 0, pct);
+    await onPracticeScore(alreadyRecorded ? [] : [key], alreadyRecorded ? [] : [isCorrect], pct);
   }
 
   return (
@@ -327,14 +331,14 @@ export function PracticeTab({
               onClick={async () => {
                 setMatchChecked(true);
                 const nextRecorded = new Set(recordedQuestions);
-                let newlyAnswered = 0;
-                let newlyCorrect = 0;
+                const newKeys: string[] = [];
+                const newFlags: boolean[] = [];
                 match.forEach((pair, i) => {
                   const key = `match-${i}`;
                   if (!nextRecorded.has(key)) {
                     nextRecorded.add(key);
-                    newlyAnswered++;
-                    if (matchSelected[i] === pair.right) newlyCorrect++;
+                    newKeys.push(key);
+                    newFlags.push(matchSelected[i] === pair.right);
                   }
                 });
                 setRecordedQuestions(nextRecorded);
@@ -342,7 +346,7 @@ export function PracticeTab({
                   100,
                   Math.round((nextRecorded.size / Math.max(1, totalExercises)) * 100),
                 );
-                await onPracticeScore(newlyAnswered, newlyCorrect, pct);
+                await onPracticeScore(newKeys, newFlags, pct);
               }}
             >
               Check matches

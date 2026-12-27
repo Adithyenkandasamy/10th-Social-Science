@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpen,
   CalendarClock,
+  Eye,
+  FileCheck2,
   FileText,
   Globe2,
   Landmark,
@@ -16,6 +18,7 @@ import {
   Scale,
   ShieldCheck,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -29,6 +32,7 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   subjectSlug?: "history" | "geography" | "civics" | "economics";
+  activeMatch?: boolean;
 }
 
 const PRIMARY_NAV: NavItem[] = [
@@ -47,13 +51,17 @@ const TOOLS_NAV: NavItem[] = [
 
 function SidebarContent({
   pathname,
+  adminView,
   onNavigate,
 }: {
   pathname: string;
+  adminView: string;
   onNavigate?: () => void;
 }) {
   const { user, logout } = useAuth();
   const router = useRouter();
+  const isAdmin = user?.role === "admin";
+  const inAdminWorkspace = isAdmin && pathname.startsWith("/admin");
 
   async function handleLogout() {
     await logout();
@@ -62,7 +70,10 @@ function SidebarContent({
   }
 
   const renderItem = (item: NavItem) => {
-    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    const active =
+      item.activeMatch !== undefined
+        ? item.activeMatch
+        : pathname === item.href || pathname.startsWith(`${item.href}/`);
     const Icon = item.icon;
     const theme = item.subjectSlug ? getSubjectTheme(item.subjectSlug) : null;
 
@@ -107,16 +118,20 @@ function SidebarContent({
       <div className="space-y-6">
         <div className="flex items-center justify-between px-2 pt-1">
           <Link
-            href="/overview"
+            href={isAdmin ? "/admin" : "/overview"}
             onClick={onNavigate}
             className="flex items-center gap-2.5 text-foreground"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-background">
-              <BookOpen className="h-4 w-4" />
+              {inAdminWorkspace ? <ShieldCheck className="h-4 w-4 text-primary" /> : <BookOpen className="h-4 w-4" />}
             </span>
             <div className="leading-tight">
-              <p className="text-[15px] font-bold tracking-tight">Social Science</p>
-              <p className="text-xs text-muted-foreground">Class 10 · TN</p>
+              <p className="text-[15px] font-bold tracking-tight">
+                {inAdminWorkspace ? "Admin Panel" : "Social Science"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {inAdminWorkspace ? "10th TN · Manager" : "Class 10 · TN"}
+              </p>
             </div>
           </Link>
           <div className="hidden lg:block">
@@ -124,39 +139,79 @@ function SidebarContent({
           </div>
         </div>
 
-        <nav aria-label="Primary study navigation" className="space-y-5">
-          <div className="space-y-1">
-            <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Study
-            </p>
-            {PRIMARY_NAV.map(renderItem)}
-          </div>
-
-          <div className="space-y-1">
-            <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Reference
-            </p>
-            {TOOLS_NAV.map(renderItem)}
-          </div>
-
-          {user?.role === "admin" && (
+        {inAdminWorkspace ? (
+          <nav aria-label="Admin navigation" className="space-y-5">
             <div className="space-y-1">
               <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Admin
+                Management
               </p>
-              {renderItem({ label: "Admin Review", href: "/admin", icon: ShieldCheck })}
+              {renderItem({
+                label: "Dashboard",
+                href: "/admin",
+                icon: LayoutDashboard,
+                activeMatch: adminView === "dashboard",
+              })}
+              {renderItem({
+                label: "Students & Progress",
+                href: "/admin?view=students",
+                icon: Users,
+                activeMatch: adminView === "students",
+              })}
+              {renderItem({
+                label: "Lesson Review",
+                href: "/admin?view=lessons",
+                icon: FileCheck2,
+                activeMatch: adminView === "lessons",
+              })}
             </div>
-          )}
-        </nav>
+
+            <div className="space-y-1">
+              <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Preview
+              </p>
+              {renderItem({
+                label: "Student App View",
+                href: "/overview",
+                icon: Eye,
+                activeMatch: false,
+              })}
+            </div>
+          </nav>
+        ) : (
+          <nav aria-label="Primary study navigation" className="space-y-5">
+            <div className="space-y-1">
+              <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Study
+              </p>
+              {PRIMARY_NAV.map(renderItem)}
+            </div>
+
+            <div className="space-y-1">
+              <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Reference
+              </p>
+              {TOOLS_NAV.map(renderItem)}
+            </div>
+
+            {isAdmin && (
+              <div className="space-y-1">
+                <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Admin
+                </p>
+                {renderItem({ label: "Back to Admin Panel", href: "/admin", icon: ShieldCheck })}
+              </div>
+            )}
+          </nav>
+        )}
       </div>
 
       {user && (
         <div className="space-y-3 border-t border-border pt-4">
           <div className="rounded-xl bg-muted/50 px-3.5 py-3">
             <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
-            {user.school && (
-              <p className="truncate text-xs text-muted-foreground">{user.school}</p>
-            )}
+            <p className="truncate text-xs text-muted-foreground">
+              {isAdmin ? user.email : user.school || "Student"}
+            </p>
           </div>
           <Button
             variant="ghost"
@@ -173,11 +228,14 @@ function SidebarContent({
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { user, loading } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  const adminView = searchParams.get("view") || "dashboard";
 
   React.useEffect(() => {
     if (loading) return;
@@ -185,16 +243,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       router.replace("/");
       return;
     }
-    if (!user.onboarding_completed) {
+    if (user.role !== "admin" && !user.onboarding_completed) {
       router.replace("/onboarding");
     }
   }, [loading, user, router]);
 
-  if (loading || !user || !user.onboarding_completed) {
+  if (loading || !user || (user.role !== "admin" && !user.onboarding_completed)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-center">
-          <p className="text-base font-medium text-foreground">Loading your study space…</p>
+          <p className="text-base font-medium text-foreground">Loading your workspace…</p>
           <p className="mt-1 text-sm text-muted-foreground">Checking your session</p>
         </div>
       </div>
@@ -203,12 +261,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
-      {/* Desktop persistent left panel */}
       <aside className="hidden border-r border-border bg-card lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
-        <SidebarContent pathname={pathname} />
+        <SidebarContent pathname={pathname} adminView={adminView} />
       </aside>
 
-      {/* Mobile & tablet top bar with left slide panel */}
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-xs lg:hidden">
           <div className="flex items-center gap-2.5">
@@ -219,14 +275,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent>
-                <SheetTitle className="sr-only">Study navigation</SheetTitle>
+                <SheetTitle className="sr-only">Navigation panel</SheetTitle>
                 <SidebarContent
                   pathname={pathname}
+                  adminView={adminView}
                   onNavigate={() => setMobileOpen(false)}
                 />
               </SheetContent>
             </Sheet>
-            <span className="text-[15px] font-bold tracking-tight">10th Social Science</span>
+            <span className="text-[15px] font-bold tracking-tight">
+              {user.role === "admin" && pathname.startsWith("/admin")
+                ? "Admin Panel"
+                : "10th Social Science"}
+            </span>
           </div>
           <ThemeToggle />
         </header>
@@ -236,5 +297,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background p-6">
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        </div>
+      }
+    >
+      <AppShellInner>{children}</AppShellInner>
+    </React.Suspense>
   );
 }

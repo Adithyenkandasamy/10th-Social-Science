@@ -9,6 +9,9 @@ class ActivityCreateRequest(BaseModel):
     kind: Literal["minutes", "section", "question"]
     amount: int = Field(default=1, ge=1, le=60)
     correct_count: int = Field(default=0, ge=0, le=60)
+    item_key: str | None = Field(default=None, max_length=100)
+    item_keys: list[str] | None = Field(default=None, max_length=60)
+    item_correct: list[bool] | None = Field(default=None, max_length=60)
 
 
 class DailySummaryOut(BaseModel):
