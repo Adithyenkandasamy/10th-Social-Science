@@ -16,10 +16,12 @@ from app.schemas.curriculum import (
     LessonProgressOut,
     LessonProgressUpdate,
     LessonSummaryOut,
+    PracticeStateOut,
     SubjectDetailOut,
     SubjectOut,
+    WrittenItemStateOut,
 )
-from app.security import get_current_user, get_optional_user, is_admin_user
+from app.security import get_current_user, get_optional_user
 
 
 router = APIRouter(tags=["curriculum"])
@@ -43,7 +45,7 @@ def _read_lesson_json(subject_slug: str, lesson_number: int) -> dict | None:
         return None
 
 
-def _require_lesson_access(subject_slug: str, lesson_number: int, user: User) -> dict:
+def _require_lesson_data(subject_slug: str, lesson_number: int) -> dict:
     slug = subject_slug.strip().lower()
     if slug not in ALLOWED_SUBJECTS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
@@ -51,12 +53,6 @@ def _require_lesson_access(subject_slug: str, lesson_number: int, user: User) ->
     data = _read_lesson_json(slug, lesson_number)
     if data is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This lesson is not added yet")
-
-    if not data.get("verified", False) and not is_admin_user(user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This lesson is not verified yet",
-        )
     return data
 
 
@@ -71,21 +67,18 @@ def _to_lesson_out(
     subject_slug: str,
     lesson: Lesson,
     progress: LessonProgress | None,
-    user: User | None,
 ) -> LessonSummaryOut:
     data = _read_lesson_json(subject_slug, lesson.lesson_number)
     has_content = data is not None
-    is_published = bool(data.get("verified", False)) if data is not None else lesson.is_published
-    can_open = has_content and (is_published or is_admin_user(user))
 
     return LessonSummaryOut(
         id=lesson.id,
         lesson_number=lesson.lesson_number,
         slug=lesson.slug,
         title=lesson.title,
-        is_published=is_published,
+        is_published=has_content,
         has_content=has_content,
-        can_open=can_open,
+        can_open=has_content,
         has_map=lesson.has_map,
         learn_pct=progress.learn_pct if progress else 0,
         remember_pct=progress.remember_pct if progress else 0,
@@ -102,16 +95,8 @@ def _compute_subject_completion(lessons, progress_map: dict[int, LessonProgress]
     return round(total / len(lessons))
 
 
-def _count_published(subject_slug: str, lessons: list[Lesson]) -> int:
-    count = 0
-    for lesson in lessons:
-        data = _read_lesson_json(subject_slug, lesson.lesson_number)
-        if data is not None:
-            if data.get("verified", False):
-                count += 1
-        elif lesson.is_published:
-            count += 1
-    return count
+def _count_available(subject_slug: str, lessons: list[Lesson]) -> int:
+    return sum(1 for lesson in lessons if _read_lesson_json(subject_slug, lesson.lesson_number) is not None)
 
 
 @router.get("/subjects", response_model=list[SubjectOut])
@@ -132,7 +117,7 @@ def list_subjects(
             color_token=subject.color_token,
             display_order=subject.display_order,
             lesson_count=len(subject.lessons),
-            published_count=_count_published(subject.slug, subject.lessons),
+            published_count=_count_available(subject.slug, subject.lessons),
             completion_pct=_compute_subject_completion(subject.lessons, progress_map),
         )
         for subject in subjects
@@ -163,10 +148,10 @@ def get_subject(
         color_token=subject.color_token,
         display_order=subject.display_order,
         lesson_count=len(ordered_lessons),
-        published_count=_count_published(subject.slug, ordered_lessons),
+        published_count=_count_available(subject.slug, ordered_lessons),
         completion_pct=_compute_subject_completion(ordered_lessons, progress_map),
         lessons=[
-            _to_lesson_out(subject.slug, lesson, progress_map.get(lesson.id), current_user)
+            _to_lesson_out(subject.slug, lesson, progress_map.get(lesson.id))
             for lesson in ordered_lessons
         ],
     )
@@ -189,7 +174,7 @@ def list_lessons(
     output: list[LessonSummaryOut] = []
     for subj in subjects:
         for lesson in sorted(subj.lessons, key=lambda item: item.lesson_number):
-            output.append(_to_lesson_out(subj.slug, lesson, progress_map.get(lesson.id), current_user))
+            output.append(_to_lesson_out(subj.slug, lesson, progress_map.get(lesson.id)))
     return output
 
 
@@ -205,6 +190,176 @@ def _parse_completed_sections(raw: str | None) -> list[int]:
     return []
 
 
+def _parse_completed_flashcards(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            seen: list[str] = []
+            seen_set: set[str] = set()
+            for item in parsed:
+                if isinstance(item, str) and item and item not in seen_set:
+                    seen_set.add(item)
+                    seen.append(item)
+            return seen
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return []
+
+
+def _empty_practice_state() -> dict:
+    return {"mcq": {}, "fill": {}, "stmt": {}, "match": {}, "match_checked": False}
+
+
+def _parse_practice_state(raw: str | None) -> dict:
+    state = _empty_practice_state()
+    if not raw:
+        return state
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            return state
+        for key in ("mcq", "stmt", "match"):
+            val = parsed.get(key)
+            if isinstance(val, dict):
+                state[key] = {
+                    str(k): str(v)
+                    for k, v in val.items()
+                    if str(k).isdigit() and isinstance(v, str)
+                }
+        fill_val = parsed.get("fill")
+        if isinstance(fill_val, dict):
+            clean_fill: dict[str, dict] = {}
+            for k, v in fill_val.items():
+                if str(k).isdigit() and isinstance(v, dict):
+                    clean_fill[str(k)] = {
+                        "text": str(v.get("text", "")),
+                        "checked": bool(v.get("checked", False)),
+                    }
+            state["fill"] = clean_fill
+        state["match_checked"] = bool(parsed.get("match_checked", False))
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return state
+
+
+def _parse_written_state(raw: str | None) -> dict[str, dict]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            return {}
+        clean: dict[str, dict] = {}
+        for k, v in parsed.items():
+            if str(k).isdigit() and isinstance(v, dict):
+                clean[str(k)] = {
+                    "draft": str(v.get("draft", "")),
+                    "revealed": bool(v.get("revealed", False)),
+                    "completed": bool(v.get("completed", False)),
+                }
+        return clean
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return {}
+
+
+def _compute_percentages(
+    lesson_data: dict,
+    done_sections: set[int],
+    done_flashcards: list[str],
+    practice_state: dict,
+    written_state: dict[str, dict],
+) -> tuple[int, int, int, int, int]:
+    sections = lesson_data.get("sections", [])
+    valid_sections = {idx for idx in done_sections if 0 <= idx < len(sections)}
+    learn_pct = min(100, round((len(valid_sections) / len(sections)) * 100)) if sections else 0
+
+    words = lesson_data.get("words", [])
+    valid_words = {w.get("word") for w in words if isinstance(w, dict) and w.get("word")}
+    done_words = {w for w in done_flashcards if w in valid_words}
+    remember_pct = min(100, round((len(done_words) / len(words)) * 100)) if words else 0
+
+    mcq_list = lesson_data.get("mcq", [])
+    fill_list = lesson_data.get("fill", [])
+    stmt_list = lesson_data.get("statements", [])
+    match_list = lesson_data.get("match", [])
+
+    done_mcq = sum(
+        1
+        for k, v in practice_state.get("mcq", {}).items()
+        if k.isdigit() and 0 <= int(k) < len(mcq_list) and bool(v)
+    )
+    done_fill = sum(
+        1
+        for k, v in practice_state.get("fill", {}).items()
+        if k.isdigit()
+        and 0 <= int(k) < len(fill_list)
+        and isinstance(v, dict)
+        and v.get("checked") is True
+    )
+    done_stmt = sum(
+        1
+        for k, v in practice_state.get("stmt", {}).items()
+        if k.isdigit() and 0 <= int(k) < len(stmt_list) and bool(v)
+    )
+    done_match = (
+        sum(
+            1
+            for i in range(len(match_list))
+            if bool(practice_state.get("match", {}).get(str(i), ""))
+        )
+        if practice_state.get("match_checked")
+        else 0
+    )
+
+    total_exercises = len(mcq_list) + len(fill_list) + len(stmt_list) + len(match_list)
+    done_exercises = done_mcq + done_fill + done_stmt + done_match
+    practice_pct = (
+        min(100, round((done_exercises / total_exercises) * 100)) if total_exercises > 0 else 0
+    )
+
+    written_list = lesson_data.get("written", [])
+    done_written = sum(
+        1
+        for k, v in written_state.items()
+        if k.isdigit()
+        and 0 <= int(k) < len(written_list)
+        and isinstance(v, dict)
+        and v.get("completed") is True
+    )
+    write_pct = min(100, round((done_written / len(written_list)) * 100)) if written_list else 0
+
+    total_pct = round(0.4 * learn_pct + 0.2 * remember_pct + 0.2 * practice_pct + 0.2 * write_pct)
+    return learn_pct, remember_pct, practice_pct, write_pct, total_pct
+
+
+def _serialize_progress_dict(progress: LessonProgress | None, answered_keys_today: list[str] | None = None) -> dict:
+    practice_dict = _parse_practice_state(progress.practice_state if progress else None)
+    written_dict = _parse_written_state(progress.written_state if progress else None)
+    out = {
+        "learn_pct": progress.learn_pct if progress else 0,
+        "remember_pct": progress.remember_pct if progress else 0,
+        "practice_pct": progress.practice_pct if progress else 0,
+        "write_pct": progress.write_pct if progress else 0,
+        "total_pct": progress.total_pct if progress else 0,
+        "completed_sections": _parse_completed_sections(
+            progress.completed_sections if progress else "[]"
+        ),
+        "completed_flashcards": _parse_completed_flashcards(
+            progress.completed_flashcards if progress else "[]"
+        ),
+        "practice_state": PracticeStateOut.model_validate(practice_dict).model_dump(),
+        "written_state": {
+            k: WrittenItemStateOut.model_validate(v).model_dump()
+            for k, v in written_dict.items()
+        },
+    }
+    if answered_keys_today is not None:
+        out["answered_keys_today"] = answered_keys_today
+    return out
+
+
 @router.get("/lessons/{subject_slug}/{lesson_number}")
 def get_lesson_content(
     subject_slug: str,
@@ -213,7 +368,7 @@ def get_lesson_content(
     current_user: User = Depends(get_current_user),
 ) -> dict:
     slug = subject_slug.strip().lower()
-    data = _require_lesson_access(slug, lesson_number, current_user)
+    data = _require_lesson_data(slug, lesson_number)
 
     lesson_row = db.scalar(
         select(Lesson)
@@ -243,18 +398,7 @@ def get_lesson_content(
 
     return {
         **data,
-        "is_admin_preview": not data.get("verified", False) and is_admin_user(current_user),
-        "progress": {
-            "learn_pct": progress.learn_pct if progress else 0,
-            "remember_pct": progress.remember_pct if progress else 0,
-            "practice_pct": progress.practice_pct if progress else 0,
-            "write_pct": progress.write_pct if progress else 0,
-            "total_pct": progress.total_pct if progress else 0,
-            "completed_sections": _parse_completed_sections(
-                progress.completed_sections if progress else "[]"
-            ),
-            "answered_keys_today": answered_keys_today,
-        },
+        "progress": _serialize_progress_dict(progress, answered_keys_today=answered_keys_today),
     }
 
 
@@ -266,7 +410,7 @@ def get_lesson_image(
     current_user: User = Depends(get_current_user),
 ) -> FileResponse:
     slug = subject_slug.strip().lower()
-    _require_lesson_access(slug, lesson_number, current_user)
+    _require_lesson_data(slug, lesson_number)
 
     if Path(filename).name != filename or Path(filename).suffix.lower() not in ALLOWED_IMAGE_EXTS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image filename")
@@ -286,7 +430,7 @@ def update_lesson_progress(
     current_user: User = Depends(get_current_user),
 ) -> LessonProgressOut:
     slug = subject_slug.strip().lower()
-    lesson_data = _require_lesson_access(slug, lesson_number, current_user)
+    lesson_data = _require_lesson_data(slug, lesson_number)
 
     lesson_row = db.scalar(
         select(Lesson)
@@ -303,7 +447,14 @@ def update_lesson_progress(
         )
     )
     if progress is None:
-        progress = LessonProgress(user_id=current_user.id, lesson_id=lesson_row.id, completed_sections="[]")
+        progress = LessonProgress(
+            user_id=current_user.id,
+            lesson_id=lesson_row.id,
+            completed_sections="[]",
+            completed_flashcards="[]",
+            practice_state="{}",
+            written_state="{}",
+        )
         db.add(progress)
 
     done_sections = set(_parse_completed_sections(progress.completed_sections))
@@ -315,34 +466,112 @@ def update_lesson_progress(
                 detail="Section index out of range",
             )
         done_sections.add(body.completed_section_index)
-        progress.completed_sections = json.dumps(sorted(done_sections))
-        computed_learn = min(100, round((len(done_sections) / max(1, total_sections)) * 100))
-        progress.learn_pct = max(progress.learn_pct or 0, computed_learn)
-    elif body.learn_pct is not None:
-        progress.learn_pct = max(progress.learn_pct or 0, body.learn_pct)
-    if body.remember_pct is not None:
-        progress.remember_pct = max(progress.remember_pct or 0, body.remember_pct)
-    if body.practice_pct is not None:
-        progress.practice_pct = max(progress.practice_pct or 0, body.practice_pct)
-    if body.write_pct is not None:
-        progress.write_pct = max(progress.write_pct or 0, body.write_pct)
 
-    progress.total_pct = round(
-        0.4 * (progress.learn_pct or 0)
-        + 0.2 * (progress.remember_pct or 0)
-        + 0.2 * (progress.practice_pct or 0)
-        + 0.2 * (progress.write_pct or 0)
+    done_flashcards = _parse_completed_flashcards(progress.completed_flashcards)
+    if body.completed_flashcard is not None:
+        word_lookup = {
+            w["word"].strip().lower(): w["word"]
+            for w in lesson_data.get("words", [])
+            if isinstance(w, dict) and w.get("word")
+        }
+        canonical_word = word_lookup.get(body.completed_flashcard.strip().lower())
+        if canonical_word is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Flashcard word not found in lesson",
+            )
+        if canonical_word not in done_flashcards:
+            done_flashcards.append(canonical_word)
+
+    practice_state = _parse_practice_state(progress.practice_state)
+    if body.practice_items:
+        mcq_list = lesson_data.get("mcq", [])
+        fill_list = lesson_data.get("fill", [])
+        stmt_list = lesson_data.get("statements", [])
+        match_list = lesson_data.get("match", [])
+
+        for item in body.practice_items:
+            idx_str = str(item.index)
+            if item.kind == "mcq":
+                if item.index >= len(mcq_list):
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="MCQ index out of range")
+                if item.answer not in mcq_list[item.index].get("options", []):
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid MCQ option")
+                practice_state["mcq"][idx_str] = item.answer
+            elif item.kind == "fill":
+                if item.index >= len(fill_list):
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Fill index out of range")
+                existing_fill = practice_state["fill"].get(idx_str, {})
+                practice_state["fill"][idx_str] = {
+                    "text": item.answer,
+                    "checked": bool(item.checked),
+                }
+                if not item.checked and existing_fill.get("checked") and existing_fill.get("text") == item.answer:
+                    practice_state["fill"][idx_str]["checked"] = True
+            elif item.kind == "stmt":
+                if item.index >= len(stmt_list):
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Statement index out of range")
+                if item.answer not in stmt_list[item.index].get("options", []):
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid statement option")
+                practice_state["stmt"][idx_str] = item.answer
+            elif item.kind == "match":
+                if item.index >= len(match_list):
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Match index out of range")
+                practice_state["match"][idx_str] = item.answer
+
+    if body.match_checked is not None:
+        practice_state["match_checked"] = bool(body.match_checked)
+
+    written_state = _parse_written_state(progress.written_state)
+    if body.written_item is not None:
+        written_list = lesson_data.get("written", [])
+        if body.written_item.index >= len(written_list):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Written question index out of range")
+        idx_str = str(body.written_item.index)
+        entry = written_state.get(idx_str, {"draft": "", "revealed": False, "completed": False})
+        if body.written_item.draft is not None:
+            entry["draft"] = body.written_item.draft
+        if body.written_item.revealed is True:
+            if len(entry["draft"].strip()) < 3:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Write at least a few words before revealing the model answer",
+                )
+            entry["revealed"] = True
+        if body.written_item.completed is True:
+            if len(entry["draft"].strip()) < 3:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Write your answer before marking as practiced",
+                )
+            entry["revealed"] = True
+            entry["completed"] = True
+        elif body.written_item.completed is False:
+            entry["completed"] = False
+        written_state[idx_str] = entry
+
+    learn_pct, remember_pct, practice_pct, write_pct, total_pct = _compute_percentages(
+        lesson_data,
+        done_sections,
+        done_flashcards,
+        practice_state,
+        written_state,
     )
+
+    progress.completed_sections = json.dumps(sorted(done_sections))
+    progress.completed_flashcards = json.dumps(done_flashcards)
+    progress.practice_state = json.dumps(practice_state)
+    progress.written_state = json.dumps(written_state)
+    progress.learn_pct = learn_pct
+    progress.remember_pct = remember_pct
+    progress.practice_pct = practice_pct
+    progress.write_pct = write_pct
+    progress.total_pct = total_pct
 
     db.commit()
     db.refresh(progress)
 
     return LessonProgressOut(
         lesson_id=progress.lesson_id,
-        learn_pct=progress.learn_pct,
-        remember_pct=progress.remember_pct,
-        practice_pct=progress.practice_pct,
-        write_pct=progress.write_pct,
-        total_pct=progress.total_pct,
-        completed_sections=_parse_completed_sections(progress.completed_sections),
+        **_serialize_progress_dict(progress),
     )

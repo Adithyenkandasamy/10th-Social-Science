@@ -1,5 +1,4 @@
 from datetime import date, datetime, timedelta
-import json
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -9,18 +8,14 @@ from app.database import get_db
 from app.models.curriculum import Lesson, LessonProgress, Subject
 from app.models.tracking import ActivityLog, DailySummary
 from app.models.user import User
-from app.routers.curriculum import ALLOWED_SUBJECTS, _lesson_json_path, _read_lesson_json
+from app.routers.curriculum import _read_lesson_json
 from app.schemas.admin import (
-    AdminBlockStudentRequest,
     AdminDashboardOut,
     AdminHardestLessonOut,
-    AdminLessonListItem,
-    AdminLessonUpdateRequest,
     AdminStudentDayOut,
     AdminStudentDetailOut,
     AdminStudentLessonProgressOut,
     AdminStudentSummaryOut,
-    AdminVerifyRequest,
 )
 from app.security import require_admin
 
@@ -33,50 +28,9 @@ router = APIRouter(
 
 IST = ZoneInfo("Asia/Kolkata")
 
-CONTENT_GROUPS = (
-    "sections",
-    "words",
-    "people",
-    "timeline",
-    "mcq",
-    "fill",
-    "statements",
-    "match",
-    "written",
-)
-
 
 def _today_ist() -> date:
     return datetime.now(IST).date()
-
-
-def _count_flags(data: dict) -> tuple[int, int]:
-    checks = 0
-    notes = 0
-    for group in CONTENT_GROUPS:
-        for item in data.get(group, []):
-            if item.get("check"):
-                checks += 1
-            if item.get("note"):
-                notes += 1
-    return checks, notes
-
-
-def _write_lesson_json(subject_slug: str, lesson_number: int, data: dict) -> None:
-    path = _lesson_json_path(subject_slug, lesson_number)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(".json.tmp")
-    tmp_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp_path.replace(path)
-
-
-def _strip_optional_none(item: dict) -> dict:
-    cleaned = {}
-    for key, value in item.items():
-        if key in ("note", "check") and value in (None, False, ""):
-            continue
-        cleaned[key] = value
-    return cleaned
 
 
 def _compute_student_summary(
@@ -130,7 +84,6 @@ def _compute_student_summary(
         name=student.name,
         email=student.email,
         school=student.school,
-        is_blocked=student.is_blocked,
         onboarding_completed=student.onboarding_completed,
         overall_completion_pct=overall_completion,
         lessons_started=lessons_started,
@@ -197,16 +150,12 @@ def get_admin_dashboard(db: Session = Depends(get_db)) -> AdminDashboardOut:
     )
     inactive_count = sum(1 for s in student_summaries if s.inactive_3_plus_days)
 
-    verified_lessons = 0
-    lessons_with_content = 0
-    for lesson in all_lessons:
-        data = _read_lesson_json(lesson.subject.slug, lesson.lesson_number)
-        if data is not None:
-            lessons_with_content += 1
-            if data.get("verified", False):
-                verified_lessons += 1
+    available_lessons = sum(
+        1
+        for lesson in all_lessons
+        if _read_lesson_json(lesson.subject.slug, lesson.lesson_number) is not None
+    )
 
-    # Hardest lessons based on student accuracy and completion
     prog_by_lesson: dict[int, list[int]] = {}
     for p in all_progress:
         if p.user_id in student_ids:
@@ -238,14 +187,18 @@ def get_admin_dashboard(db: Session = Depends(get_db)) -> AdminDashboardOut:
             )
         )
 
-    hardest.sort(key=lambda item: (item.accuracy_pct if item.accuracy_pct is not None else 101, item.avg_completion_pct))
+    hardest.sort(
+        key=lambda item: (
+            item.accuracy_pct if item.accuracy_pct is not None else 101,
+            item.avg_completion_pct,
+        )
+    )
 
     return AdminDashboardOut(
         total_students=len(students),
         active_today=active_today,
         average_completion_pct=avg_completion,
-        verified_lessons=verified_lessons,
-        total_lessons_with_content=lessons_with_content,
+        available_lessons=available_lessons,
         inactive_3_plus_count=inactive_count,
         hardest_lessons=hardest[:5],
     )
@@ -355,131 +308,3 @@ def get_admin_student_detail(user_id: int, db: Session = Depends(get_db)) -> Adm
         lessons=lesson_items,
         recent_days=recent_days,
     )
-
-
-@router.post("/students/{user_id}/block")
-def toggle_block_student(
-    user_id: int,
-    body: AdminBlockStudentRequest,
-    db: Session = Depends(get_db),
-) -> dict:
-    student = db.scalar(select(User).where(User.id == user_id))
-    if student is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
-    if student.role == "admin":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot block the admin account",
-        )
-    student.is_blocked = body.blocked
-    db.commit()
-    return {"id": student.id, "is_blocked": student.is_blocked}
-
-
-@router.get("/lessons", response_model=list[AdminLessonListItem])
-def list_admin_lessons(db: Session = Depends(get_db)) -> list[AdminLessonListItem]:
-    subjects = db.scalars(
-        select(Subject).options(selectinload(Subject.lessons)).order_by(Subject.display_order)
-    ).all()
-    items: list[AdminLessonListItem] = []
-    for subject in subjects:
-        for lesson in sorted(subject.lessons, key=lambda l: l.lesson_number):
-            data = _read_lesson_json(subject.slug, lesson.lesson_number)
-            if data is None:
-                continue
-            checks, notes = _count_flags(data)
-            items.append(
-                AdminLessonListItem(
-                    subject=subject.slug,
-                    subject_name=subject.name,
-                    number=lesson.lesson_number,
-                    title=data.get("title") or lesson.title,
-                    verified=bool(data.get("verified", False)),
-                    sections_count=len(data.get("sections", [])),
-                    check_count=checks,
-                    notes_count=notes,
-                    page_range=data.get("page_range"),
-                )
-            )
-    return items
-
-
-@router.get("/lessons/{subject_slug}/{lesson_number}")
-def get_admin_lesson(subject_slug: str, lesson_number: int) -> dict:
-    slug = subject_slug.strip().lower()
-    if slug not in ALLOWED_SUBJECTS:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
-    data = _read_lesson_json(slug, lesson_number)
-    if data is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson file not found")
-    return data
-
-
-@router.put("/lessons/{subject_slug}/{lesson_number}")
-def update_admin_lesson(
-    subject_slug: str,
-    lesson_number: int,
-    body: AdminLessonUpdateRequest,
-    db: Session = Depends(get_db),
-) -> dict:
-    slug = subject_slug.strip().lower()
-    if slug not in ALLOWED_SUBJECTS:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
-    existing = _read_lesson_json(slug, lesson_number)
-    if existing is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson file not found")
-
-    updated = {
-        **existing,
-        "title": body.title.strip(),
-        "sections": [_strip_optional_none(item.model_dump()) for item in body.sections],
-        "words": [_strip_optional_none(item.model_dump()) for item in body.words],
-        "people": [_strip_optional_none(item.model_dump()) for item in body.people],
-        "timeline": [_strip_optional_none(item.model_dump()) for item in body.timeline],
-        "mcq": [_strip_optional_none(item.model_dump()) for item in body.mcq],
-        "fill": [_strip_optional_none(item.model_dump()) for item in body.fill],
-        "statements": [_strip_optional_none(item.model_dump()) for item in body.statements],
-        "match": [_strip_optional_none(item.model_dump()) for item in body.match],
-        "written": [_strip_optional_none(item.model_dump()) for item in body.written],
-    }
-    _write_lesson_json(slug, lesson_number, updated)
-
-    lesson_row = db.scalar(
-        select(Lesson)
-        .join(Subject)
-        .where(Subject.slug == slug, Lesson.lesson_number == lesson_number)
-    )
-    if lesson_row is not None:
-        lesson_row.title = updated["title"]
-        db.commit()
-
-    return updated
-
-
-@router.post("/lessons/{subject_slug}/{lesson_number}/verify")
-def verify_admin_lesson(
-    subject_slug: str,
-    lesson_number: int,
-    body: AdminVerifyRequest,
-    db: Session = Depends(get_db),
-) -> dict:
-    slug = subject_slug.strip().lower()
-    if slug not in ALLOWED_SUBJECTS:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
-    existing = _read_lesson_json(slug, lesson_number)
-    if existing is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson file not found")
-
-    existing["verified"] = body.verified
-    _write_lesson_json(slug, lesson_number, existing)
-
-    lesson_row = db.scalar(
-        select(Lesson)
-        .join(Subject)
-        .where(Subject.slug == slug, Lesson.lesson_number == lesson_number)
-    )
-    if lesson_row is not None:
-        lesson_row.is_published = body.verified
-        db.commit()
-
-    return {"subject": slug, "number": lesson_number, "verified": body.verified}

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Lock, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -61,7 +61,7 @@ export default function SubjectPage() {
             </h1>
             <p className="text-[15px] text-muted-foreground">
               {subject
-                ? `${subject.lesson_count} textbook lessons · ${subject.published_count} verified`
+                ? `${subject.lesson_count} textbook lessons · ${subject.published_count} ready to study`
                 : "Loading lessons…"}
             </p>
           </div>
@@ -118,12 +118,6 @@ export default function SubjectPage() {
                     <div className="flex flex-wrap items-center gap-2.5">
                       {lesson.can_open ? (
                         <>
-                          {!lesson.is_published && (
-                            <Badge className="gap-1 border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
-                              <ShieldAlert className="h-3 w-3" />
-                              Admin preview
-                            </Badge>
-                          )}
                           <span className="text-sm font-semibold tabular-nums text-muted-foreground">
                             {lesson.total_pct}%
                           </span>
@@ -136,7 +130,7 @@ export default function SubjectPage() {
                         <>
                           <Badge className="gap-1.5">
                             <Lock className="h-3 w-3" />
-                            Awaiting verified content
+                            Coming soon
                           </Badge>
                           <span className="text-sm font-semibold tabular-nums text-muted-foreground">
                             {lesson.total_pct}%

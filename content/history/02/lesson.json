@@ -3,7 +3,12 @@
   "subject": "history",
   "number": 2,
   "title": "The World between Two World Wars",
-  "page_range": {"pdf_start": 22, "pdf_end": 32, "book_start": 16, "book_end": 26},
+  "page_range": {
+    "pdf_start": 22,
+    "pdf_end": 32,
+    "book_start": 16,
+    "book_end": 26
+  },
   "sections": [
     {
       "title": "Introduction: Aftermath of World War I",
@@ -254,20 +259,76 @@
     }
   ],
   "words": [
-    {"word": "Solidarity", "meaning": "A bond of unity; support for a common cause", "page": 30},
-    {"word": "Slump", "meaning": "A sudden severe or prolonged fall in price", "page": 30},
-    {"word": "Bankruptcy", "meaning": "Insolvency; financial ruin", "page": 30},
-    {"word": "Devaluation", "meaning": "A decrease in the value of a country's currency", "page": 30},
-    {"word": "Intimidation", "meaning": "Threat; the act of making someone fearful", "page": 30},
-    {"word": "Bolstered", "meaning": "Strengthened", "page": 31},
-    {"word": "Demoralized", "meaning": "Having lost confidence or hope; disheartened", "page": 31},
-    {"word": "Manipulate", "meaning": "To control or influence a person or situation cleverly or unfairly", "page": 31},
-    {"word": "Annulling", "meaning": "Declaring invalid or null and void", "page": 31},
-    {"word": "Gold Standard", "meaning": "A monetary system where a country's paper currency has a value directly linked to gold", "page": 23},
-    {"word": "Fascism", "meaning": "Radical authoritarian ultra-nationalism with dictatorial power and forcible suppression of opposition", "page": 23},
-    {"word": "Decolonisation", "meaning": "The process by which colonial powers transfer legal and institutional control to local nationalist governments", "page": 25},
-    {"word": "Apartheid", "meaning": "Literally 'separateness'; South Africa's official racial segregation system enforced from 1950", "page": 28},
-    {"word": "Dollar Imperialism", "meaning": "US policy of maintaining and dominating distant lands through economic aid", "page": 30}
+    {
+      "word": "Solidarity",
+      "meaning": "A bond of unity; support for a common cause",
+      "page": 30
+    },
+    {
+      "word": "Slump",
+      "meaning": "A sudden severe or prolonged fall in price",
+      "page": 30
+    },
+    {
+      "word": "Bankruptcy",
+      "meaning": "Insolvency; financial ruin",
+      "page": 30
+    },
+    {
+      "word": "Devaluation",
+      "meaning": "A decrease in the value of a country's currency",
+      "page": 30
+    },
+    {
+      "word": "Intimidation",
+      "meaning": "Threat; the act of making someone fearful",
+      "page": 30
+    },
+    {
+      "word": "Bolstered",
+      "meaning": "Strengthened",
+      "page": 31
+    },
+    {
+      "word": "Demoralized",
+      "meaning": "Having lost confidence or hope; disheartened",
+      "page": 31
+    },
+    {
+      "word": "Manipulate",
+      "meaning": "To control or influence a person or situation cleverly or unfairly",
+      "page": 31
+    },
+    {
+      "word": "Annulling",
+      "meaning": "Declaring invalid or null and void",
+      "page": 31
+    },
+    {
+      "word": "Gold Standard",
+      "meaning": "A monetary system where a country's paper currency has a value directly linked to gold",
+      "page": 23
+    },
+    {
+      "word": "Fascism",
+      "meaning": "Radical authoritarian ultra-nationalism with dictatorial power and forcible suppression of opposition",
+      "page": 23
+    },
+    {
+      "word": "Decolonisation",
+      "meaning": "The process by which colonial powers transfer legal and institutional control to local nationalist governments",
+      "page": 25
+    },
+    {
+      "word": "Apartheid",
+      "meaning": "Literally 'separateness'; South Africa's official racial segregation system enforced from 1950",
+      "page": 28
+    },
+    {
+      "word": "Dollar Imperialism",
+      "meaning": "US policy of maintaining and dominating distant lands through economic aid",
+      "page": 30
+    }
   ],
   "people": [
     {
@@ -344,70 +405,244 @@
     }
   ],
   "timeline": [
-    {"year": "1519", "event": "Hernan Cortes conquers the Aztec Empire in Mexico", "page": 28},
-    {"year": "1791–1804", "event": "Toussaint L'Ouverture leads Haiti to freedom from slavery and France", "page": 28},
-    {"year": "1808", "event": "Napoleon invades Spain and Portugal, speeding up Latin American freedom struggles", "page": 29},
-    {"year": "1823", "event": "US President Monroe issues the Monroe Doctrine warning Europe not to interfere in the Americas", "page": 29},
-    {"year": "1863", "event": "Ferdinand Lassalle founds the Social Democratic Party in Leipzig", "page": 24},
-    {"year": "1884–85", "event": "Berlin Colonial Conference resolves to divide Africa into spheres of influence", "page": 27},
-    {"year": "1886", "event": "Gold discovered in Transvaal, South Africa", "page": 27},
-    {"year": "1887", "event": "French occupation of Indo-China begins", "page": 25},
-    {"year": "1898", "event": "USA defeats Spain and occupies Cuba (until 1902) and Puerto Rico", "page": 30},
-    {"year": "1899–1902", "event": "Boer War fought between Britain and Boer republics in South Africa", "page": 27},
-    {"year": "1904", "event": "Theodore Roosevelt amends the Monroe Doctrine", "page": 30},
-    {"year": "1910 (May)", "event": "Union of South Africa comes into being", "page": 27},
-    {"year": "1919", "event": "Fascist Party founded in Italy; Nazi Party originates in Munich; Government of India Act introduces Dyarchy", "page": 23},
-    {"year": "1922 (Oct)", "event": "Mussolini leads the Fascist March on Rome and becomes Prime Minister", "page": 23},
-    {"year": "1923", "event": "Hitler jailed after Munich putsch attempt and writes 'Mein Kampf'", "page": 24},
-    {"year": "1927", "event": "Vietnam Nationalist Party formed in Indo-China", "page": 25},
-    {"year": "1929", "event": "Lateran Treaty signed (Italy & Pope); US Stock Market Crash begins (24 October)", "page": 22},
-    {"year": "1933", "event": "Hitler becomes Chancellor of Germany; FDR launches 'Good Neighbour' policy", "page": 25},
-    {"year": "1935", "event": "Mussolini invades Ethiopia; Government of India Act passed", "page": 24},
-    {"year": "1937", "event": "Congress wins provincial elections in India (resigns in 1939 over World War II)", "page": 26},
-    {"year": "1941 (Jan)", "event": "Ho Chi Minh organises the Viet Minh in Vietnam", "page": 26},
-    {"year": "1947 / 1950", "event": "Apartheid becomes Nationalist Party policy (1947 per textbook) and apartheid laws enforced from 1950", "page": 28},
-    {"year": "1990", "event": "Ban on ANC lifted and Nelson Mandela freed after 27 years", "page": 28}
+    {
+      "year": "1519",
+      "event": "Hernan Cortes conquers the Aztec Empire in Mexico",
+      "page": 28
+    },
+    {
+      "year": "1791–1804",
+      "event": "Toussaint L'Ouverture leads Haiti to freedom from slavery and France",
+      "page": 28
+    },
+    {
+      "year": "1808",
+      "event": "Napoleon invades Spain and Portugal, speeding up Latin American freedom struggles",
+      "page": 29
+    },
+    {
+      "year": "1823",
+      "event": "US President Monroe issues the Monroe Doctrine warning Europe not to interfere in the Americas",
+      "page": 29
+    },
+    {
+      "year": "1863",
+      "event": "Ferdinand Lassalle founds the Social Democratic Party in Leipzig",
+      "page": 24
+    },
+    {
+      "year": "1884–85",
+      "event": "Berlin Colonial Conference resolves to divide Africa into spheres of influence",
+      "page": 27
+    },
+    {
+      "year": "1886",
+      "event": "Gold discovered in Transvaal, South Africa",
+      "page": 27
+    },
+    {
+      "year": "1887",
+      "event": "French occupation of Indo-China begins",
+      "page": 25
+    },
+    {
+      "year": "1898",
+      "event": "USA defeats Spain and occupies Cuba (until 1902) and Puerto Rico",
+      "page": 30
+    },
+    {
+      "year": "1899–1902",
+      "event": "Boer War fought between Britain and Boer republics in South Africa",
+      "page": 27
+    },
+    {
+      "year": "1904",
+      "event": "Theodore Roosevelt amends the Monroe Doctrine",
+      "page": 30
+    },
+    {
+      "year": "1910 (May)",
+      "event": "Union of South Africa comes into being",
+      "page": 27
+    },
+    {
+      "year": "1919",
+      "event": "Fascist Party founded in Italy; Nazi Party originates in Munich; Government of India Act introduces Dyarchy",
+      "page": 23
+    },
+    {
+      "year": "1922 (Oct)",
+      "event": "Mussolini leads the Fascist March on Rome and becomes Prime Minister",
+      "page": 23
+    },
+    {
+      "year": "1923",
+      "event": "Hitler jailed after Munich putsch attempt and writes 'Mein Kampf'",
+      "page": 24
+    },
+    {
+      "year": "1927",
+      "event": "Vietnam Nationalist Party formed in Indo-China",
+      "page": 25
+    },
+    {
+      "year": "1929",
+      "event": "Lateran Treaty signed (Italy & Pope); US Stock Market Crash begins (24 October)",
+      "page": 22
+    },
+    {
+      "year": "1933",
+      "event": "Hitler becomes Chancellor of Germany; FDR launches 'Good Neighbour' policy",
+      "page": 25
+    },
+    {
+      "year": "1935",
+      "event": "Mussolini invades Ethiopia; Government of India Act passed",
+      "page": 24
+    },
+    {
+      "year": "1937",
+      "event": "Congress wins provincial elections in India (resigns in 1939 over World War II)",
+      "page": 26
+    },
+    {
+      "year": "1941 (Jan)",
+      "event": "Ho Chi Minh organises the Viet Minh in Vietnam",
+      "page": 26
+    },
+    {
+      "year": "1947 / 1950",
+      "event": "Apartheid becomes Nationalist Party policy (1947 per textbook) and apartheid laws enforced from 1950",
+      "page": 28
+    },
+    {
+      "year": "1990",
+      "event": "Ban on ANC lifted and Nelson Mandela freed after 27 years",
+      "page": 28
+    }
   ],
   "mcq": [
     {
       "q": "With whom of the following was the Lateran Treaty signed by Italy?",
-      "options": ["Germany", "Russia", "Pope", "Spain"],
+      "options": [
+        "Germany",
+        "Russia",
+        "Pope",
+        "Spain"
+      ],
       "answer": "Pope",
       "page": 31
     },
     {
       "q": "With whose conquest did the Mexican civilization collapse?",
-      "options": ["Hernan Cortes", "Francisco Pizarro", "Toussaint Louverture", "Pedro I"],
+      "options": [
+        "Hernan Cortes",
+        "Francisco Pizarro",
+        "Toussaint Louverture",
+        "Pedro I"
+      ],
       "answer": "Hernan Cortes",
       "page": 31
     },
     {
       "q": "Who made Peru as part of their dominions?",
-      "options": ["English", "Spaniards", "Russians", "French"],
+      "options": [
+        "English",
+        "Spaniards",
+        "Russians",
+        "French"
+      ],
       "answer": "Spaniards",
       "page": 31
     },
     {
       "q": "Which President of the USA pursued \"Good Neighbour\" policy towards Latin America?",
-      "options": ["Franklin D. Roosevelt", "Truman", "Woodrow Wilson", "Eisenhower"],
+      "options": [
+        "Franklin D. Roosevelt",
+        "Truman",
+        "Woodrow Wilson",
+        "Eisenhower"
+      ],
       "answer": "Franklin D. Roosevelt",
       "page": 31
     },
     {
       "q": "Which part of the world disliked dollar imperialism?",
-      "options": ["Europe", "Latin America", "India", "China"],
+      "options": [
+        "Europe",
+        "Latin America",
+        "India",
+        "China"
+      ],
       "answer": "Latin America",
       "page": 31
     }
   ],
   "fill": [
-    {"q": "The founder of the Social Democratic Party was _______.", "answer": "Ferdinand Lassalle", "page": 31},
-    {"q": "The Nazi Party’s propaganda was led by _______.", "answer": "Josef Goebbels", "page": 31},
-    {"q": "The Vietnam Nationalist Party was formed in _______.", "answer": "1927", "page": 31},
-    {"q": "The Secret State Police in Nazi Germany was known as _______.", "answer": "Gestapo", "page": 31},
-    {"q": "The Union of South Africa came into being in May _______.", "answer": "1910", "page": 31},
-    {"q": "The ANC leader Nelson Mandela was put behind the bars for _______ years.", "answer": "27", "page": 31},
-    {"q": "Boers were also known as _______.", "answer": "Afrikaners", "page": 31}
+    {
+      "q": "The founder of the Social Democratic Party was _______.",
+      "answer": "Ferdinand Lassalle",
+      "page": 31,
+      "accepted": [
+        "Ferdinand Lassalle",
+        "Lassalle"
+      ]
+    },
+    {
+      "q": "The Nazi Party’s propaganda was led by _______.",
+      "answer": "Josef Goebbels",
+      "page": 31,
+      "accepted": [
+        "Josef Goebbels",
+        "Joseph Goebbels",
+        "Goebbels"
+      ]
+    },
+    {
+      "q": "The Vietnam Nationalist Party was formed in _______.",
+      "answer": "1927",
+      "page": 31,
+      "accepted": [
+        "1927"
+      ]
+    },
+    {
+      "q": "The Secret State Police in Nazi Germany was known as _______.",
+      "answer": "Gestapo",
+      "page": 31,
+      "accepted": [
+        "Gestapo",
+        "The Gestapo"
+      ]
+    },
+    {
+      "q": "The Union of South Africa came into being in May _______.",
+      "answer": "1910",
+      "page": 31,
+      "accepted": [
+        "1910"
+      ]
+    },
+    {
+      "q": "The ANC leader Nelson Mandela was put behind the bars for _______ years.",
+      "answer": "27",
+      "page": 31,
+      "accepted": [
+        "27",
+        "27 years",
+        "twenty seven",
+        "twenty-seven"
+      ]
+    },
+    {
+      "q": "Boers were also known as _______.",
+      "answer": "Afrikaners",
+      "page": 31,
+      "accepted": [
+        "Afrikaners",
+        "Afrikaner"
+      ]
+    }
   ],
   "statements": [
     {
@@ -437,15 +672,31 @@
       ],
       "answer": "A is right but R is not the right reason",
       "check": true,
-      "note": "Both statements appear on page 27, but the Boer War happened in defiance of the Berlin Conference rather than being the reason for holding it. Kept flagged with check: true to confirm against your school key.",
+      "note": "Both statements appear on page 27, but the Boer War happened in defiance of the Berlin Conference rather than being the reason for holding it.",
       "page": 32
     }
   ],
   "match": [
-    {"left": "Transvaal", "right": "gold", "page": 32},
-    {"left": "Hindenburg", "right": "President of Germany", "page": 32},
-    {"left": "Third Reich", "right": "Hitler", "page": 32},
-    {"left": "Matteotti", "right": "Italy", "page": 32}
+    {
+      "left": "Transvaal",
+      "right": "gold",
+      "page": 32
+    },
+    {
+      "left": "Hindenburg",
+      "right": "President of Germany",
+      "page": 32
+    },
+    {
+      "left": "Third Reich",
+      "right": "Hitler",
+      "page": 32
+    },
+    {
+      "left": "Matteotti",
+      "right": "Italy",
+      "page": 32
+    }
   ],
   "written": [
     {

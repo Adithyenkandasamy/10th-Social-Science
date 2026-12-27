@@ -51,18 +51,11 @@ All lessons are open. The roadmap only suggests an order.
 - Weak topics list
 - Completion bar: Learn 40%, Remember 20%, Practice 20%, Write 20%
 
-## 7. Admin (self-managed)
-One admin role. The admin email is set once in the backend settings (ADMIN_EMAIL), and everything else is managed from the panel.
+## 7. Admin (read-only student view)
+One admin role. The admin email is set once in the backend settings (`ADMIN_EMAIL`). Lesson content is managed in code (`content/<subject>/<number>/lesson.json`), and every lesson with a `lesson.json` file is open to logged-in students.
 
 - Dashboard: students, active today, average completion, hardest lessons
-- Import: upload lesson JSON, preview, publish
-- Lessons: edit notes, words, images; draft or published
-- Questions: edit all question types and answers
-- People, Timeline, Maps, Old Questions
-- Students: school, progress, daily time, score, streak, inactive 3+ days, block
-- Reports: mistakes reported by students
-
-Only verified content is visible to students. Students get a "Report mistake" button.
+- Students (read-only): name, email, school, lesson progress, today's activity, streak, last active, search, filter for inactive 3+ days
 
 ## 8. UI
 - Premium, clean, soft cards, plenty of space, light and dark
@@ -114,8 +107,8 @@ Only verified content is visible to students. Students get a "Report mistake" bu
 4. Save in this format:
 
 ```
-content/history/01-world-war-1/
-  notes.json  words.json  people.json  timeline.json  exercises.json  images/
+content/history/01/
+  lesson.json  text.txt  images.json  images/
 ```
 
 5. Check every lesson against the book, especially years and answers. Answers not given in the book must be worked out and verified.
@@ -133,7 +126,7 @@ users, subjects, lessons, sections, words, people, timeline_events, questions, o
 - /practice: questions, submit answers, revision
 - /timeline, /maps, /old-questions
 - /tracking: heartbeat, today, calendar, weekly
-- /admin: import, content, students, reports (admin only)
+- /admin: dashboard, students, student progress (read-only, admin only)
 
 ## 13. Security and privacy
 - Verify the Google token in the backend; use httpOnly cookies
@@ -143,14 +136,14 @@ users, subjects, lessons, sections, words, people, timeline_events, questions, o
 
 ## 14. Build order
 1. Setup, Google login, database, layout with left panel
-2. History Lesson 1 extraction, admin import and verify, Learn and Practice
+2. History Lesson 1 extraction (`lesson.json`), Learn and Practice
 3. Daily tracking, streak calendar, completion bar
 4. Remember, Write, lesson test, spaced revision
 5. **Test with a few real students and fix problems**
-6. Admin editing and student pages; all remaining lessons
-7. Timeline tab, Maps, Old Questions, reports
+6. Read-only admin student view; all remaining lessons in `content/`
+7. Timeline tab, Maps, Old Questions
 
 **Later:** Tamil medium, AI doubt chat (textbook answers only), voice reading, leaderboard, mock exams, other subjects with one gateway.
 
 ## 15. First version is done when
-A student can log in with Google, finish History Lesson 1, take the test, and see today's tracking and streak. The admin can import, verify and publish that lesson and see the student's progress.
+A student can log in with Google, finish History Lesson 1, take the test, and see today's tracking and streak. The admin can view the student's progress, today's activity, and streak.

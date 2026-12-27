@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Info } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -105,15 +104,14 @@ export function LearnTab({
       {/* Main reading card — static and calm (no animation behind text) */}
       <Card>
         <CardHeader className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge className={theme.badgeClass}>PDF p.{current.page}</Badge>
-            {completedIndices.has(index) && (
+          {completedIndices.has(index) && (
+            <div className="flex items-center justify-end">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" />
                 Completed
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <CardTitle className="text-xl sm:text-2xl">{current.title}</CardTitle>
         </CardHeader>
 
@@ -140,7 +138,7 @@ export function LearnTab({
                   className="max-h-64 w-full rounded-lg object-contain"
                 />
                 <figcaption className="text-center text-xs text-muted-foreground">
-                  Textbook illustration (p.{current.page})
+                  {current.title}
                 </figcaption>
               </figure>
             )}
@@ -175,10 +173,7 @@ export function LearnTab({
                     key={w.word}
                     className="rounded-xl border border-border bg-background/70 p-3.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">{w.word}</span>
-                      <span className="text-xs text-muted-foreground">p.{w.page}</span>
-                    </div>
+                    <p className="font-semibold text-foreground">{w.word}</p>
                     <p className="mt-1 text-sm text-muted-foreground">{w.meaning}</p>
                   </div>
                 ))}

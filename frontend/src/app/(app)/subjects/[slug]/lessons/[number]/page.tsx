@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Layers, PenLine, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowLeft, BookOpen, Layers, PenLine, Sparkles } from "lucide-react";
 import { LearnTab } from "@/components/lesson/learn-tab";
 import { PracticeTab } from "@/components/lesson/practice-tab";
 import { RememberTab } from "@/components/lesson/remember-tab";
@@ -18,6 +18,8 @@ import {
   saveLessonProgress,
   type LessonDetail,
   type LessonProgressState,
+  type PracticeItemUpdatePayload,
+  type WrittenItemUpdatePayload,
 } from "@/lib/api";
 import { getSubjectTheme } from "@/lib/subjects";
 import { cn } from "@/lib/utils";
@@ -43,6 +45,22 @@ export default function LessonPage() {
   const [error, setError] = React.useState<string | null>(null);
 
   const recordedSectionsRef = React.useRef<Set<number>>(new Set());
+  const lastActiveAtRef = React.useRef<number>(Date.now());
+
+  React.useEffect(() => {
+    const markActive = () => {
+      if (document.visibilityState === "visible") {
+        lastActiveAtRef.current = Date.now();
+      }
+    };
+    const events = ["pointerdown", "keydown", "mousemove", "scroll", "touchstart"] as const;
+    events.forEach((evt) => window.addEventListener(evt, markActive, { passive: true }));
+    document.addEventListener("visibilitychange", markActive);
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, markActive));
+      document.removeEventListener("visibilitychange", markActive);
+    };
+  }, []);
 
   React.useEffect(() => {
     let active = true;
@@ -66,11 +84,15 @@ export default function LessonPage() {
     };
   }, [subjectSlug, lessonNumber]);
 
-  // Track active study minutes only while the tab is visible
+  // Track active study minutes only while the tab is visible and student is not idle (< 2 min)
   React.useEffect(() => {
     if (!lesson) return;
+    const IDLE_MS = 120_000;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastActiveAtRef.current < IDLE_MS
+      ) {
         void recordTrackingActivity({
           subject: subjectSlug,
           lesson_number: lessonNumber,
@@ -103,41 +125,56 @@ export default function LessonPage() {
     }
   }
 
-  async function handleRememberProgress(pct: number) {
+  async function handleFlashcardComplete(word: string) {
     try {
-      const updated = await saveLessonProgress(subjectSlug, lessonNumber, { remember_pct: pct });
-      setProgress(updated);
+      const updated = await saveLessonProgress(subjectSlug, lessonNumber, {
+        completed_flashcard: word,
+      });
+      setProgress((prev) => ({
+        ...updated,
+        answered_keys_today: prev.answered_keys_today,
+      }));
     } catch {}
   }
 
-  async function handlePracticeScore(
-    itemKeys: string[],
-    itemCorrect: boolean[],
-    practicePct: number,
-  ) {
+  async function handlePracticeUpdate(payload: {
+    practice_items?: PracticeItemUpdatePayload[];
+    match_checked?: boolean;
+    activity_keys: string[];
+    activity_correct: boolean[];
+  }) {
     try {
       const updated = await saveLessonProgress(subjectSlug, lessonNumber, {
-        practice_pct: practicePct,
+        practice_items: payload.practice_items,
+        match_checked: payload.match_checked,
       });
-      setProgress(updated);
-      if (itemKeys.length > 0) {
+      setProgress((prev) => ({
+        ...updated,
+        answered_keys_today: prev.answered_keys_today,
+      }));
+      if (payload.activity_keys.length > 0) {
         await recordTrackingActivity({
           subject: subjectSlug,
           lesson_number: lessonNumber,
           kind: "question",
-          amount: itemKeys.length,
-          correct_count: itemCorrect.filter(Boolean).length,
-          item_keys: itemKeys,
-          item_correct: itemCorrect,
+          amount: payload.activity_keys.length,
+          correct_count: payload.activity_correct.filter(Boolean).length,
+          item_keys: payload.activity_keys,
+          item_correct: payload.activity_correct,
         });
       }
     } catch {}
   }
 
-  async function handleWriteProgress(pct: number) {
+  async function handleWriteSave(writtenItem: WrittenItemUpdatePayload) {
     try {
-      const updated = await saveLessonProgress(subjectSlug, lessonNumber, { write_pct: pct });
-      setProgress(updated);
+      const updated = await saveLessonProgress(subjectSlug, lessonNumber, {
+        written_item: writtenItem,
+      });
+      setProgress((prev) => ({
+        ...updated,
+        answered_keys_today: prev.answered_keys_today,
+      }));
     } catch {}
   }
 
@@ -192,13 +229,6 @@ export default function LessonPage() {
             Back to {theme.name}
           </Link>
         </Button>
-
-        {lesson.is_admin_preview && (
-          <Badge className="gap-1.5 border-amber-500/30 bg-amber-500/12 text-amber-800 dark:text-amber-300">
-            <ShieldAlert className="h-3.5 w-3.5" />
-            Unverified · Admin preview
-          </Badge>
-        )}
       </div>
 
       <Card className={cn("border", theme.borderClass, theme.softBgClass)}>
@@ -210,8 +240,7 @@ export default function LessonPage() {
               </Badge>
               {lesson.page_range && (
                 <span className="text-xs text-muted-foreground">
-                  Book pages {lesson.page_range.book_start}–{lesson.page_range.book_end} (PDF{" "}
-                  {lesson.page_range.pdf_start}–{lesson.page_range.pdf_end})
+                  Book pages {lesson.page_range.book_start}–{lesson.page_range.book_end}
                 </span>
               )}
             </div>
@@ -262,7 +291,8 @@ export default function LessonPage() {
         })}
       </div>
 
-      {tab === "learn" && (
+      {/* Keep all 4 tabs mounted so answers and section positions persist across tab switches */}
+      <div className={tab === "learn" ? "block" : "hidden"}>
         <LearnTab
           subject={subjectSlug}
           lessonNumber={lessonNumber}
@@ -272,9 +302,9 @@ export default function LessonPage() {
           initialCompletedSections={progress.completed_sections ?? []}
           onSectionComplete={handleSectionComplete}
         />
-      )}
+      </div>
 
-      {tab === "remember" && (
+      <div className={tab === "remember" ? "block" : "hidden"}>
         <RememberTab
           subject={subjectSlug}
           lessonNumber={lessonNumber}
@@ -282,24 +312,30 @@ export default function LessonPage() {
           words={lesson.words}
           timeline={lesson.timeline}
           theme={theme}
-          onRememberProgress={handleRememberProgress}
+          initialCompletedFlashcards={progress.completed_flashcards ?? []}
+          onFlashcardComplete={handleFlashcardComplete}
         />
-      )}
+      </div>
 
-      {tab === "practice" && (
+      <div className={tab === "practice" ? "block" : "hidden"}>
         <PracticeTab
           mcq={lesson.mcq}
           fill={lesson.fill}
           statements={lesson.statements}
           match={lesson.match}
+          initialPracticeState={progress.practice_state}
           initialAnsweredKeysToday={progress.answered_keys_today ?? []}
-          onPracticeScore={handlePracticeScore}
+          onPracticeUpdate={handlePracticeUpdate}
         />
-      )}
+      </div>
 
-      {tab === "write" && (
-        <WriteTab written={lesson.written} onWriteProgress={handleWriteProgress} />
-      )}
+      <div className={tab === "write" ? "block" : "hidden"}>
+        <WriteTab
+          written={lesson.written}
+          initialWrittenState={progress.written_state}
+          onWriteSave={handleWriteSave}
+        />
+      </div>
     </div>
   );
 }

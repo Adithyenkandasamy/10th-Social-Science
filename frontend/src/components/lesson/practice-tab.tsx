@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, HelpCircle, XCircle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,6 +10,8 @@ import type {
   LessonMatch,
   LessonMcq,
   LessonStatement,
+  PracticeItemUpdatePayload,
+  PracticeState,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -19,16 +20,71 @@ interface PracticeTabProps {
   fill: LessonFill[];
   statements: LessonStatement[];
   match: LessonMatch[];
+  initialPracticeState?: PracticeState;
   initialAnsweredKeysToday?: string[];
-  onPracticeScore: (
-    itemKeys: string[],
-    itemCorrect: boolean[],
-    practicePct: number,
-  ) => Promise<void>;
+  onPracticeUpdate: (payload: {
+    practice_items?: PracticeItemUpdatePayload[];
+    match_checked?: boolean;
+    activity_keys: string[];
+    activity_correct: boolean[];
+  }) => Promise<void>;
 }
 
 function normalizeAnswer(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "")
+    .replace(/\s+/g, " ");
+}
+
+export function isFillAnswerMatch(
+  userInput: string,
+  item: Pick<LessonFill, "answer" | "accepted">,
+): boolean {
+  const input = normalizeAnswer(userInput);
+  if (!input) return false;
+  const acceptedList = [item.answer, ...(item.accepted ?? [])];
+  return acceptedList.some((candidate) => {
+    const normalized = normalizeAnswer(candidate);
+    return Boolean(normalized) && input === normalized;
+  });
+}
+
+function toIndexRecord(source?: Record<string, string>): Record<number, string> {
+  const out: Record<number, string> = {};
+  if (!source) return out;
+  for (const [k, v] of Object.entries(source)) {
+    const idx = Number(k);
+    if (Number.isInteger(idx) && idx >= 0 && typeof v === "string") {
+      out[idx] = v;
+    }
+  }
+  return out;
+}
+
+function toFillInputs(source?: PracticeState["fill"]): Record<number, string> {
+  const out: Record<number, string> = {};
+  if (!source) return out;
+  for (const [k, v] of Object.entries(source)) {
+    const idx = Number(k);
+    if (Number.isInteger(idx) && idx >= 0 && typeof v?.text === "string") {
+      out[idx] = v.text;
+    }
+  }
+  return out;
+}
+
+function toFillChecked(source?: PracticeState["fill"]): Record<number, boolean> {
+  const out: Record<number, boolean> = {};
+  if (!source) return out;
+  for (const [k, v] of Object.entries(source)) {
+    const idx = Number(k);
+    if (Number.isInteger(idx) && idx >= 0 && v?.checked) {
+      out[idx] = true;
+    }
+  }
+  return out;
 }
 
 export function PracticeTab({
@@ -36,15 +92,28 @@ export function PracticeTab({
   fill,
   statements,
   match,
+  initialPracticeState,
   initialAnsweredKeysToday = [],
-  onPracticeScore,
+  onPracticeUpdate,
 }: PracticeTabProps) {
-  const [mcqAnswers, setMcqAnswers] = React.useState<Record<number, string>>({});
-  const [fillInputs, setFillInputs] = React.useState<Record<number, string>>({});
-  const [fillChecked, setFillChecked] = React.useState<Record<number, boolean>>({});
-  const [stmtAnswers, setStmtAnswers] = React.useState<Record<number, string>>({});
-  const [matchSelected, setMatchSelected] = React.useState<Record<number, string>>({});
-  const [matchChecked, setMatchChecked] = React.useState(false);
+  const [mcqAnswers, setMcqAnswers] = React.useState<Record<number, string>>(() =>
+    toIndexRecord(initialPracticeState?.mcq),
+  );
+  const [fillInputs, setFillInputs] = React.useState<Record<number, string>>(() =>
+    toFillInputs(initialPracticeState?.fill),
+  );
+  const [fillChecked, setFillChecked] = React.useState<Record<number, boolean>>(() =>
+    toFillChecked(initialPracticeState?.fill),
+  );
+  const [stmtAnswers, setStmtAnswers] = React.useState<Record<number, string>>(() =>
+    toIndexRecord(initialPracticeState?.stmt),
+  );
+  const [matchSelected, setMatchSelected] = React.useState<Record<number, string>>(() =>
+    toIndexRecord(initialPracticeState?.match),
+  );
+  const [matchChecked, setMatchChecked] = React.useState<boolean>(() =>
+    Boolean(initialPracticeState?.match_checked),
+  );
 
   const [recordedQuestions, setRecordedQuestions] = React.useState<Set<string>>(
     () => new Set(initialAnsweredKeysToday),
@@ -55,16 +124,21 @@ export function PracticeTab({
     [match],
   );
 
-  const totalExercises = mcq.length + fill.length + statements.length + match.length;
-
-  async function trackNewAttempt(key: string, isCorrect: boolean) {
+  async function saveSingleItem(
+    key: string,
+    isCorrect: boolean,
+    item: PracticeItemUpdatePayload,
+  ) {
     const alreadyRecorded = recordedQuestions.has(key);
     const nextRecorded = new Set(recordedQuestions);
     nextRecorded.add(key);
     setRecordedQuestions(nextRecorded);
 
-    const pct = Math.min(100, Math.round((nextRecorded.size / Math.max(1, totalExercises)) * 100));
-    await onPracticeScore(alreadyRecorded ? [] : [key], alreadyRecorded ? [] : [isCorrect], pct);
+    await onPracticeUpdate({
+      practice_items: [item],
+      activity_keys: alreadyRecorded ? [] : [key],
+      activity_correct: alreadyRecorded ? [] : [isCorrect],
+    });
   }
 
   return (
@@ -77,11 +151,10 @@ export function PracticeTab({
           const isCorrect = picked === item.answer;
           return (
             <Card key={i}>
-              <CardHeader className="flex-row items-start justify-between gap-3">
+              <CardHeader>
                 <CardTitle className="text-base font-semibold">
                   {i + 1}. {item.q}
                 </CardTitle>
-                <Badge>p.{item.page}</Badge>
               </CardHeader>
               <CardContent className="space-y-2.5">
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -94,9 +167,13 @@ export function PracticeTab({
                         key={opt}
                         type="button"
                         onClick={() => {
-                          const next = { ...mcqAnswers, [i]: opt };
-                          setMcqAnswers(next);
-                          void trackNewAttempt(`mcq-${i}`, opt === item.answer);
+                          setMcqAnswers((prev) => ({ ...prev, [i]: opt }));
+                          void saveSingleItem(`mcq-${i}`, opt === item.answer, {
+                            kind: "mcq",
+                            index: i,
+                            answer: opt,
+                            checked: true,
+                          });
                         }}
                         className={cn(
                           "rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer",
@@ -145,20 +222,40 @@ export function PracticeTab({
           <CardContent className="space-y-5 p-6">
             {fill.map((item, i) => {
               const checked = fillChecked[i];
-              const isCorrect =
-                checked && normalizeAnswer(fillInputs[i] || "") === normalizeAnswer(item.answer);
+              const value = fillInputs[i] || "";
+              const isCorrect = checked && isFillAnswerMatch(value, item);
               return (
                 <div key={i} className="space-y-2 border-b border-border pb-4 last:border-0 last:pb-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-[15px] font-medium">
-                      {i + 1}. {item.q}
-                    </p>
-                    <Badge>p.{item.page}</Badge>
-                  </div>
+                  <p className="text-[15px] font-medium">
+                    {i + 1}. {item.q}
+                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <Input
-                      value={fillInputs[i] || ""}
-                      onChange={(e) => setFillInputs((prev) => ({ ...prev, [i]: e.target.value }))}
+                      value={value}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        setFillInputs((prev) => ({ ...prev, [i]: nextVal }));
+                        if (fillChecked[i]) {
+                          setFillChecked((prev) => ({ ...prev, [i]: false }));
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const trimmed = e.target.value.trim();
+                        if (!fillChecked[i] && trimmed.length > 0) {
+                          void onPracticeUpdate({
+                            practice_items: [
+                              {
+                                kind: "fill",
+                                index: i,
+                                answer: e.target.value,
+                                checked: false,
+                              },
+                            ],
+                            activity_keys: [],
+                            activity_correct: [],
+                          });
+                        }
+                      }}
                       placeholder="Type your answer"
                       className="max-w-xs"
                     />
@@ -166,11 +263,14 @@ export function PracticeTab({
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        const next = { ...fillChecked, [i]: true };
-                        setFillChecked(next);
-                        const ok =
-                          normalizeAnswer(fillInputs[i] || "") === normalizeAnswer(item.answer);
-                        void trackNewAttempt(`fill-${i}`, ok);
+                        setFillChecked((prev) => ({ ...prev, [i]: true }));
+                        const ok = isFillAnswerMatch(value, item);
+                        void saveSingleItem(`fill-${i}`, ok, {
+                          kind: "fill",
+                          index: i,
+                          answer: value,
+                          checked: true,
+                        });
                       }}
                     >
                       Check
@@ -203,7 +303,7 @@ export function PracticeTab({
           const isCorrect = picked === item.answer;
           return (
             <Card key={i}>
-              <CardHeader className="flex-row items-start justify-between gap-3">
+              <CardHeader>
                 <div className="space-y-2">
                   <CardTitle className="whitespace-pre-line text-base font-semibold">
                     {i + 1}. {item.q}
@@ -216,15 +316,6 @@ export function PracticeTab({
                     </ul>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
-                  {item.check && (
-                    <Badge className="gap-1 border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
-                      <HelpCircle className="h-3 w-3" />
-                      Verify key
-                    </Badge>
-                  )}
-                  <Badge>p.{item.page}</Badge>
-                </div>
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -236,9 +327,13 @@ export function PracticeTab({
                         key={opt}
                         type="button"
                         onClick={() => {
-                          const next = { ...stmtAnswers, [i]: opt };
-                          setStmtAnswers(next);
-                          void trackNewAttempt(`stmt-${i}`, opt === item.answer);
+                          setStmtAnswers((prev) => ({ ...prev, [i]: opt }));
+                          void saveSingleItem(`stmt-${i}`, opt === item.answer, {
+                            kind: "stmt",
+                            index: i,
+                            answer: opt,
+                            checked: true,
+                          });
                         }}
                         className={cn(
                           "rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer",
@@ -298,9 +393,17 @@ export function PracticeTab({
                   <select
                     aria-label={`Match for ${pair.left}`}
                     value={selected}
-                    onChange={(e) =>
-                      setMatchSelected((prev) => ({ ...prev, [i]: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMatchSelected((prev) => ({ ...prev, [i]: val }));
+                      void onPracticeUpdate({
+                        practice_items: [
+                          { kind: "match", index: i, answer: val, checked: matchChecked },
+                        ],
+                        activity_keys: [],
+                        activity_correct: [],
+                      });
+                    }}
                     className="h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
                   >
                     <option value="">Choose match…</option>
@@ -310,7 +413,7 @@ export function PracticeTab({
                       </option>
                     ))}
                   </select>
-                  {matchChecked ? (
+                  {matchChecked && (
                     <span
                       className={cn(
                         "text-xs font-semibold",
@@ -321,8 +424,6 @@ export function PracticeTab({
                     >
                       {isCorrect ? "Correct" : `→ ${pair.right}`}
                     </span>
-                  ) : (
-                    <Badge>p.{pair.page}</Badge>
                   )}
                 </div>
               );
@@ -333,20 +434,29 @@ export function PracticeTab({
                 const nextRecorded = new Set(recordedQuestions);
                 const newKeys: string[] = [];
                 const newFlags: boolean[] = [];
+                const items: PracticeItemUpdatePayload[] = [];
                 match.forEach((pair, i) => {
+                  const chosen = matchSelected[i] || "";
+                  items.push({
+                    kind: "match",
+                    index: i,
+                    answer: chosen,
+                    checked: true,
+                  });
                   const key = `match-${i}`;
                   if (!nextRecorded.has(key)) {
                     nextRecorded.add(key);
                     newKeys.push(key);
-                    newFlags.push(matchSelected[i] === pair.right);
+                    newFlags.push(chosen === pair.right);
                   }
                 });
                 setRecordedQuestions(nextRecorded);
-                const pct = Math.min(
-                  100,
-                  Math.round((nextRecorded.size / Math.max(1, totalExercises)) * 100),
-                );
-                await onPracticeScore(newKeys, newFlags, pct);
+                await onPracticeUpdate({
+                  practice_items: items,
+                  match_checked: true,
+                  activity_keys: newKeys,
+                  activity_correct: newFlags,
+                });
               }}
             >
               Check matches

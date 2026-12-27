@@ -22,12 +22,12 @@ export default function OldQuestionsPage() {
             <CardTitle>Coming soon</CardTitle>
           </div>
           <CardDescription>
-            Only verified real past exam papers will be added here.
+            Real past exam board papers will be added here.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            This archive will be enabled in Step 7 after verification.
+            This archive will be enabled in Step 7.
           </p>
         </CardContent>
       </Card>

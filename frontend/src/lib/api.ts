@@ -81,6 +81,7 @@ export interface LessonMcq {
 export interface LessonFill {
   q: string;
   answer: string;
+  accepted?: string[];
   page: number;
   check?: boolean;
 }
@@ -110,6 +111,49 @@ export interface LessonWritten {
   check?: boolean;
 }
 
+export interface PracticeFillEntry {
+  text: string;
+  checked: boolean;
+}
+
+export interface PracticeState {
+  mcq: Record<string, string>;
+  fill: Record<string, PracticeFillEntry>;
+  stmt: Record<string, string>;
+  match: Record<string, string>;
+  match_checked: boolean;
+}
+
+export interface WrittenItemState {
+  draft: string;
+  revealed: boolean;
+  completed: boolean;
+}
+
+export type WrittenStateMap = Record<string, WrittenItemState>;
+
+export interface PracticeItemUpdatePayload {
+  kind: "mcq" | "fill" | "stmt" | "match";
+  index: number;
+  answer: string;
+  checked?: boolean;
+}
+
+export interface WrittenItemUpdatePayload {
+  index: number;
+  draft?: string;
+  revealed?: boolean;
+  completed?: boolean;
+}
+
+export interface LessonProgressUpdatePayload {
+  completed_section_index?: number;
+  completed_flashcard?: string;
+  practice_items?: PracticeItemUpdatePayload[];
+  match_checked?: boolean;
+  written_item?: WrittenItemUpdatePayload;
+}
+
 export interface LessonProgressState {
   learn_pct: number;
   remember_pct: number;
@@ -117,12 +161,14 @@ export interface LessonProgressState {
   write_pct: number;
   total_pct: number;
   completed_sections?: number[];
+  completed_flashcards?: string[];
+  practice_state?: PracticeState;
+  written_state?: WrittenStateMap;
   answered_keys_today?: string[];
 }
 
 export interface LessonDetail {
-  verified: boolean;
-  is_admin_preview?: boolean;
+  verified?: boolean;
   subject: string;
   number: number;
   title: string;
@@ -250,9 +296,7 @@ export async function fetchLessonDetail(subject: string, number: number): Promis
 export async function saveLessonProgress(
   subject: string,
   number: number,
-  payload: Partial<
-    Pick<LessonProgressState, "learn_pct" | "remember_pct" | "practice_pct" | "write_pct">
-  > & { completed_section_index?: number },
+  payload: LessonProgressUpdatePayload,
 ): Promise<LessonProgressState & { lesson_id: number }> {
   return apiFetch<LessonProgressState & { lesson_id: number }>(
     `/lessons/${encodeURIComponent(subject)}/${number}/progress`,
@@ -283,62 +327,6 @@ export async function fetchTodayTracking(): Promise<DailySummary> {
   return apiFetch<DailySummary>("/tracking/today");
 }
 
-export interface AdminLessonListItem {
-  subject: string;
-  subject_name: string;
-  number: number;
-  title: string;
-  verified: boolean;
-  sections_count: number;
-  check_count: number;
-  notes_count: number;
-  page_range?: { pdf_start: number; pdf_end: number; book_start: number; book_end: number } | null;
-}
-
-export async function fetchAdminLessons(): Promise<AdminLessonListItem[]> {
-  return apiFetch<AdminLessonListItem[]>("/admin/lessons");
-}
-
-export async function fetchAdminLesson(subject: string, number: number): Promise<LessonDetail> {
-  return apiFetch<LessonDetail>(`/admin/lessons/${encodeURIComponent(subject)}/${number}`);
-}
-
-export async function saveAdminLesson(
-  subject: string,
-  number: number,
-  lesson: LessonDetail,
-): Promise<LessonDetail> {
-  return apiFetch<LessonDetail>(`/admin/lessons/${encodeURIComponent(subject)}/${number}`, {
-    method: "PUT",
-    body: JSON.stringify({
-      title: lesson.title,
-      sections: lesson.sections,
-      words: lesson.words,
-      people: lesson.people,
-      timeline: lesson.timeline,
-      mcq: lesson.mcq,
-      fill: lesson.fill,
-      statements: lesson.statements,
-      match: lesson.match,
-      written: lesson.written,
-    }),
-  });
-}
-
-export async function verifyAdminLesson(
-  subject: string,
-  number: number,
-  verified: boolean,
-): Promise<{ subject: string; number: number; verified: boolean }> {
-  return apiFetch<{ subject: string; number: number; verified: boolean }>(
-    `/admin/lessons/${encodeURIComponent(subject)}/${number}/verify`,
-    {
-      method: "POST",
-      body: JSON.stringify({ verified }),
-    },
-  );
-}
-
 export interface AdminHardestLesson {
   subject: string;
   lesson_number: number;
@@ -352,8 +340,7 @@ export interface AdminDashboard {
   total_students: number;
   active_today: number;
   average_completion_pct: number;
-  verified_lessons: number;
-  total_lessons_with_content: number;
+  available_lessons: number;
   inactive_3_plus_count: number;
   hardest_lessons: AdminHardestLesson[];
 }
@@ -363,7 +350,6 @@ export interface AdminStudentSummary {
   name: string;
   email: string;
   school: string | null;
-  is_blocked: boolean;
   onboarding_completed: boolean;
   overall_completion_pct: number;
   lessons_started: number;
@@ -420,14 +406,4 @@ export async function fetchAdminStudents(): Promise<AdminStudentSummary[]> {
 
 export async function fetchAdminStudentDetail(userId: number): Promise<AdminStudentDetail> {
   return apiFetch<AdminStudentDetail>(`/admin/students/${userId}`);
-}
-
-export async function toggleBlockStudent(
-  userId: number,
-  blocked: boolean,
-): Promise<{ id: number; is_blocked: boolean }> {
-  return apiFetch<{ id: number; is_blocked: boolean }>(`/admin/students/${userId}/block`, {
-    method: "POST",
-    body: JSON.stringify({ blocked }),
-  });
 }

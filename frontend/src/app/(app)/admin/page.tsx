@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { DashboardPanel } from "@/components/admin/dashboard-panel";
-import { LessonReviewPanel } from "@/components/admin/lesson-review-panel";
 import { StudentsPanel } from "@/components/admin/students-panel";
 import { useAuth } from "@/components/auth-context";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +18,7 @@ function AdminPageContent() {
         <CardHeader>
           <CardTitle>Admin access required</CardTitle>
           <CardDescription>
-            Only the configured admin account can manage students and verify lessons.
+            Only the configured admin account can view student progress.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -28,9 +27,6 @@ function AdminPageContent() {
 
   if (view === "students") {
     return <StudentsPanel />;
-  }
-  if (view === "lessons") {
-    return <LessonReviewPanel />;
   }
   return <DashboardPanel />;
 }

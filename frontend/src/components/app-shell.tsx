@@ -7,7 +7,6 @@ import {
   BookOpen,
   CalendarClock,
   Eye,
-  FileCheck2,
   FileText,
   Globe2,
   Landmark,
@@ -156,12 +155,6 @@ function SidebarContent({
                 href: "/admin?view=students",
                 icon: Users,
                 activeMatch: adminView === "students",
-              })}
-              {renderItem({
-                label: "Lesson Review",
-                href: "/admin?view=lessons",
-                icon: FileCheck2,
-                activeMatch: adminView === "lessons",
               })}
             </div>
 

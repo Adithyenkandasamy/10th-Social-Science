@@ -162,7 +162,7 @@ export default function IntroPage() {
                   <div>
                     <p className="font-medium">Timelines & map practice</p>
                     <p className="text-sm text-muted-foreground">
-                      Dedicated Timeline, Maps, and verified Old Questions tabs ready when you need them.
+                      Dedicated Timeline, Maps, and Old Questions tabs ready when you need them.
                     </p>
                   </div>
                 </li>

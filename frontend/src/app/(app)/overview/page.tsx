@@ -83,7 +83,7 @@ export default function OverviewPage() {
       : 0;
 
   const activeDateSet = new Set(todayTracking?.active_dates || []);
-  const canOpenHistory1 = user?.role === "admin" || publishedLessons > 0;
+  const canOpenHistory1 = publishedLessons > 0;
 
   return (
     <div className="space-y-8">
@@ -101,7 +101,7 @@ export default function OverviewPage() {
           <div className="text-sm">
             <p className="font-semibold">Overall progress</p>
             <p className="text-xs text-muted-foreground">
-              {publishedLessons} of {totalLessons || 27} lessons published
+              {publishedLessons} of {totalLessons || 27} lessons open
             </p>
           </div>
         </div>
@@ -211,7 +211,7 @@ export default function OverviewPage() {
                                 </Badge>
                               </div>
                               <p className="text-sm text-muted-foreground">
-                                {subject.published_count} published · {subject.lesson_count} total
+                                {subject.published_count} open · {subject.lesson_count} total
                               </p>
                             </div>
                             <ProgressRing

@@ -6,7 +6,7 @@ import {
   Activity,
   ArrowRight,
   BarChart3,
-  BookCheck,
+  BookOpenCheck,
   Clock3,
   Users,
 } from "lucide-react";
@@ -65,14 +65,29 @@ export function DashboardPanel() {
   }
 
   const stats = [
-    { label: "Total Students", value: data.total_students, sub: `${data.inactive_3_plus_count} inactive 3+ days`, icon: Users },
-    { label: "Active Today", value: data.active_today, sub: "Studied today (IST)", icon: Activity },
-    { label: "Average Completion", value: `${data.average_completion_pct}%`, sub: "Across all students", icon: BarChart3 },
     {
-      label: "Verified Lessons",
-      value: `${data.verified_lessons} / ${data.total_lessons_with_content}`,
-      sub: "Published to students",
-      icon: BookCheck,
+      label: "Total Students",
+      value: data.total_students,
+      sub: `${data.inactive_3_plus_count} inactive 3+ days`,
+      icon: Users,
+    },
+    {
+      label: "Active Today",
+      value: data.active_today,
+      sub: "Studied today (IST)",
+      icon: Activity,
+    },
+    {
+      label: "Average Completion",
+      value: `${data.average_completion_pct}%`,
+      sub: "Across all students",
+      icon: BarChart3,
+    },
+    {
+      label: "Lessons Open",
+      value: `${data.available_lessons} / 27`,
+      sub: "Managed in content/",
+      icon: BookOpenCheck,
     },
   ];
 
@@ -82,23 +97,15 @@ export function DashboardPanel() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admin Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Overview of registered students, today&apos;s activity, and lesson readiness.
+            Read-only overview of registered students, today&apos;s study activity, and hardest lessons.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/admin?view=students">
-              View students
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/admin?view=lessons">
-              Review lessons
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-        </div>
+        <Button asChild size="sm">
+          <Link href="/admin?view=students">
+            View all students
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -163,10 +170,10 @@ export function DashboardPanel() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Quick Checks</CardTitle>
-            <CardDescription>Common admin actions for your study platform.</CardDescription>
+            <CardTitle>Student Check-in</CardTitle>
+            <CardDescription>Inspect individual progress, streaks, and inactive students.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent>
             <Link
               href="/admin?view=students"
               className="flex items-center justify-between rounded-xl border border-border bg-background/60 p-4 transition-colors hover:bg-muted/50"
@@ -176,25 +183,7 @@ export function DashboardPanel() {
                 <div>
                   <p className="font-semibold">Inactive 3+ days: {data.inactive_3_plus_count}</p>
                   <p className="text-xs text-muted-foreground">
-                    Inspect individual student progress, streaks, and daily study time
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground" />
-            </Link>
-
-            <Link
-              href="/admin?view=lessons"
-              className="flex items-center justify-between rounded-xl border border-border bg-background/60 p-4 transition-colors hover:bg-muted/50"
-            >
-              <div className="flex items-center gap-3">
-                <BookCheck className="h-5 w-5 text-emerald-600" />
-                <div>
-                  <p className="font-semibold">
-                    Unverified lessons: {data.total_lessons_with_content - data.verified_lessons}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Review notes, check answers, edit text, and publish to students
+                    Search students by name, email, or school and filter inactive accounts
                   </p>
                 </div>
               </div>

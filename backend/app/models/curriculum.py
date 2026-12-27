@@ -46,6 +46,9 @@ class LessonProgress(Base):
     write_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     completed_sections: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    completed_flashcards: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    practice_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    written_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

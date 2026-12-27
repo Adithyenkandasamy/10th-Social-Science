@@ -5,30 +5,146 @@ import { CheckCircle2, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { LessonWritten } from "@/lib/api";
+import type {
+  LessonWritten,
+  WrittenItemUpdatePayload,
+  WrittenStateMap,
+} from "@/lib/api";
 
 interface WriteTabProps {
   written: LessonWritten[];
-  onWriteProgress: (pct: number) => Promise<void>;
+  initialWrittenState?: WrittenStateMap;
+  onWriteSave: (item: WrittenItemUpdatePayload) => Promise<void>;
 }
 
-export function WriteTab({ written, onWriteProgress }: WriteTabProps) {
+function buildInitialDrafts(state?: WrittenStateMap): Record<number, string> {
+  const out: Record<number, string> = {};
+  if (!state) return out;
+  for (const [key, value] of Object.entries(state)) {
+    const idx = Number(key);
+    if (Number.isInteger(idx) && idx >= 0 && typeof value?.draft === "string") {
+      out[idx] = value.draft;
+    }
+  }
+  return out;
+}
+
+function buildInitialRevealed(state?: WrittenStateMap): Record<number, boolean> {
+  const out: Record<number, boolean> = {};
+  if (!state) return out;
+  for (const [key, value] of Object.entries(state)) {
+    const idx = Number(key);
+    if (Number.isInteger(idx) && idx >= 0 && value?.revealed) {
+      out[idx] = true;
+    }
+  }
+  return out;
+}
+
+function buildInitialCompleted(state?: WrittenStateMap): Set<number> {
+  const out = new Set<number>();
+  if (!state) return out;
+  for (const [key, value] of Object.entries(state)) {
+    const idx = Number(key);
+    if (Number.isInteger(idx) && idx >= 0 && value?.completed) {
+      out.add(idx);
+    }
+  }
+  return out;
+}
+
+export function WriteTab({ written, initialWrittenState, onWriteSave }: WriteTabProps) {
   const [filterMarks, setFilterMarks] = React.useState<"all" | 2 | 5>("all");
-  const [drafts, setDrafts] = React.useState<Record<number, string>>({});
-  const [revealed, setRevealed] = React.useState<Record<number, boolean>>({});
-  const [completed, setCompleted] = React.useState<Set<number>>(() => new Set());
+  const [drafts, setDrafts] = React.useState<Record<number, string>>(() =>
+    buildInitialDrafts(initialWrittenState),
+  );
+  const [revealed, setRevealed] = React.useState<Record<number, boolean>>(() =>
+    buildInitialRevealed(initialWrittenState),
+  );
+  const [completed, setCompleted] = React.useState<Set<number>>(() =>
+    buildInitialCompleted(initialWrittenState),
+  );
+  const [savingIdx, setSavingIdx] = React.useState<number | null>(null);
+
+  const timersRef = React.useRef<Record<number, number>>({});
+  const lastSavedDraftRef = React.useRef<Record<number, string>>(
+    buildInitialDrafts(initialWrittenState),
+  );
+  const draftsRef = React.useRef(drafts);
+  draftsRef.current = drafts;
+
+  const flushDraft = React.useCallback(
+    async (idx: number, draftText: string) => {
+      if (timersRef.current[idx]) {
+        window.clearTimeout(timersRef.current[idx]);
+        delete timersRef.current[idx];
+      }
+      if (lastSavedDraftRef.current[idx] === draftText) return;
+      lastSavedDraftRef.current[idx] = draftText;
+      setSavingIdx(idx);
+      try {
+        await onWriteSave({ index: idx, draft: draftText });
+      } finally {
+        setSavingIdx((curr) => (curr === idx ? null : curr));
+      }
+    },
+    [onWriteSave],
+  );
+
+  React.useEffect(() => {
+    const timers = timersRef.current;
+    const savedMap = lastSavedDraftRef.current;
+    return () => {
+      for (const [k, timerId] of Object.entries(timers)) {
+        window.clearTimeout(timerId);
+        const idx = Number(k);
+        const latest = draftsRef.current[idx] ?? "";
+        if (savedMap[idx] !== latest) {
+          savedMap[idx] = latest;
+          void onWriteSave({ index: idx, draft: latest });
+        }
+      }
+    };
+  }, [onWriteSave]);
+
+  function handleDraftChange(idx: number, value: string) {
+    setDrafts((prev) => ({ ...prev, [idx]: value }));
+    if (timersRef.current[idx]) {
+      window.clearTimeout(timersRef.current[idx]);
+    }
+    timersRef.current[idx] = window.setTimeout(() => {
+      void flushDraft(idx, value);
+    }, 500);
+  }
+
+  async function handleReveal(idx: number) {
+    const draftText = drafts[idx] || "";
+    if (timersRef.current[idx]) {
+      window.clearTimeout(timersRef.current[idx]);
+      delete timersRef.current[idx];
+    }
+    lastSavedDraftRef.current[idx] = draftText;
+    setRevealed((prev) => ({ ...prev, [idx]: true }));
+    await onWriteSave({ index: idx, draft: draftText, revealed: true });
+  }
+
+  async function markPracticed(idx: number) {
+    const draftText = drafts[idx] || "";
+    if (timersRef.current[idx]) {
+      window.clearTimeout(timersRef.current[idx]);
+      delete timersRef.current[idx];
+    }
+    lastSavedDraftRef.current[idx] = draftText;
+    const next = new Set(completed);
+    next.add(idx);
+    setCompleted(next);
+    setRevealed((prev) => ({ ...prev, [idx]: true }));
+    await onWriteSave({ index: idx, draft: draftText, revealed: true, completed: true });
+  }
 
   const indexed = written
     .map((item, idx) => ({ item, idx }))
     .filter(({ item }) => filterMarks === "all" || item.marks === filterMarks);
-
-  async function markPracticed(idx: number) {
-    const next = new Set(completed);
-    next.add(idx);
-    setCompleted(next);
-    const pct = Math.min(100, Math.round((next.size / Math.max(1, written.length)) * 100));
-    await onWriteProgress(pct);
-  }
 
   return (
     <div className="space-y-6">
@@ -74,20 +190,25 @@ export function WriteTab({ written, onWriteProgress }: WriteTabProps) {
                 </CardTitle>
                 <div className="flex shrink-0 items-center gap-2">
                   <Badge>{item.marks} marks</Badge>
-                  <Badge>p.{item.page}</Badge>
                 </div>
               </CardHeader>
 
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <label htmlFor={`write-q-${idx}`} className="block text-sm font-medium text-muted-foreground">
-                    Write your answer in your own words first, then check the model answer:
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={`write-q-${idx}`} className="block text-sm font-medium text-muted-foreground">
+                      Write your answer in your own words first, then check the model answer:
+                    </label>
+                    {savingIdx === idx && (
+                      <span className="text-xs text-muted-foreground">Saving draft…</span>
+                    )}
+                  </div>
                   <textarea
                     id={`write-q-${idx}`}
                     rows={item.marks === 5 ? 5 : 3}
                     value={text}
-                    onChange={(e) => setDrafts((prev) => ({ ...prev, [idx]: e.target.value }))}
+                    onChange={(e) => handleDraftChange(idx, e.target.value)}
+                    onBlur={(e) => void flushDraft(idx, e.target.value)}
                     placeholder="Type your answer here..."
                     className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
@@ -98,7 +219,7 @@ export function WriteTab({ written, onWriteProgress }: WriteTabProps) {
                     variant="outline"
                     size="sm"
                     disabled={text.trim().length < 3}
-                    onClick={() => setRevealed((prev) => ({ ...prev, [idx]: true }))}
+                    onClick={() => void handleReveal(idx)}
                   >
                     <Eye className="h-4 w-4" />
                     {text.trim().length < 3 ? "Type at least a few words first" : "Show model answer"}

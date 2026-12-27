@@ -1,115 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class _PreserveBase(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-
-class AdminSectionItem(_PreserveBase):
-    title: str = Field(..., min_length=1)
-    bullets: list[str] = Field(default_factory=list)
-    note: str | None = None
-    image: str | None = None
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-
-
-class AdminWordItem(_PreserveBase):
-    word: str = Field(..., min_length=1)
-    meaning: str = Field(..., min_length=1)
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminPersonItem(_PreserveBase):
-    name: str = Field(..., min_length=1)
-    role: str = Field(..., min_length=1)
-    image: str | None = None
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminTimelineItem(_PreserveBase):
-    year: str = Field(..., min_length=1)
-    event: str = Field(..., min_length=1)
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminMcqItem(_PreserveBase):
-    q: str = Field(..., min_length=1)
-    options: list[str] = Field(..., min_length=2)
-    answer: str = Field(..., min_length=1)
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminFillItem(_PreserveBase):
-    q: str = Field(..., min_length=1)
-    answer: str = Field(..., min_length=1)
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminStatementItem(_PreserveBase):
-    q: str = Field(..., min_length=1)
-    items: list[str] = Field(default_factory=list)
-    options: list[str] = Field(..., min_length=2)
-    answer: str = Field(..., min_length=1)
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminMatchItem(_PreserveBase):
-    left: str = Field(..., min_length=1)
-    right: str = Field(..., min_length=1)
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminWrittenItem(_PreserveBase):
-    q: str = Field(..., min_length=1)
-    marks: int = Field(..., ge=1, le=10)
-    answer: str = Field(..., min_length=1)
-    page: int = Field(..., ge=1)
-    check: bool | None = None
-    note: str | None = None
-
-
-class AdminLessonUpdateRequest(_PreserveBase):
-    title: str = Field(..., min_length=1)
-    sections: list[AdminSectionItem]
-    words: list[AdminWordItem]
-    people: list[AdminPersonItem]
-    timeline: list[AdminTimelineItem]
-    mcq: list[AdminMcqItem]
-    fill: list[AdminFillItem]
-    statements: list[AdminStatementItem]
-    match: list[AdminMatchItem]
-    written: list[AdminWrittenItem]
-
-
-class AdminVerifyRequest(BaseModel):
-    verified: bool
-
-
-class AdminLessonListItem(BaseModel):
-    subject: str
-    subject_name: str
-    number: int
-    title: str
-    verified: bool
-    sections_count: int
-    check_count: int
-    notes_count: int
-    page_range: dict[str, int] | None = None
+from pydantic import BaseModel
 
 
 class AdminHardestLessonOut(BaseModel):
@@ -125,8 +14,7 @@ class AdminDashboardOut(BaseModel):
     total_students: int
     active_today: int
     average_completion_pct: int
-    verified_lessons: int
-    total_lessons_with_content: int
+    available_lessons: int
     inactive_3_plus_count: int
     hardest_lessons: list[AdminHardestLessonOut]
 
@@ -136,7 +24,6 @@ class AdminStudentSummaryOut(BaseModel):
     name: str
     email: str
     school: str | None
-    is_blocked: bool
     onboarding_completed: bool
     overall_completion_pct: int
     lessons_started: int
@@ -181,7 +68,3 @@ class AdminStudentDetailOut(BaseModel):
     student: AdminStudentSummaryOut
     lessons: list[AdminStudentLessonProgressOut]
     recent_days: list[AdminStudentDayOut]
-
-
-class AdminBlockStudentRequest(BaseModel):
-    blocked: bool

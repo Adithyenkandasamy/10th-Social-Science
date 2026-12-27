@@ -1,7 +1,9 @@
+from datetime import datetime, timedelta, timezone
+import json
 import os
+from pathlib import Path
 import shutil
 import tempfile
-from pathlib import Path
 from unittest.mock import patch
 
 # Provide safe test-only defaults before importing app modules so tests never depend on .env secrets
@@ -14,7 +16,6 @@ os.environ["ADMIN_EMAIL"] = "admin@example.edu"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000"
 
 from fastapi.testclient import TestClient  # noqa: E402
-import json  # noqa: E402
 import pytest  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
@@ -23,6 +24,7 @@ import app.routers.curriculum as curriculum_router  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.models.user import User  # noqa: E402
 from app.seed import seed_syllabus  # noqa: E402
 
 
@@ -33,13 +35,8 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 
 @pytest.fixture()
 def client(tmp_path: Path, monkeypatch):
-    # Isolate content files in tmp_path with verified=False so tests are independent of live disk state
     temp_content = tmp_path / "content"
     shutil.copytree(curriculum_router.CONTENT_ROOT, temp_content)
-    for lesson_file in temp_content.glob("*/*/lesson.json"):
-        data = json.loads(lesson_file.read_text(encoding="utf-8"))
-        data["verified"] = False
-        lesson_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
     monkeypatch.setattr(curriculum_router, "CONTENT_ROOT", temp_content)
 
     Base.metadata.drop_all(bind=engine)
@@ -62,7 +59,13 @@ def client(tmp_path: Path, monkeypatch):
 
 
 def _login(client: TestClient, sub: str, email: str, name: str):
-    claims = {"sub": sub, "email": email, "name": name}
+    claims = {
+        "sub": sub,
+        "email": email,
+        "name": name,
+        "email_verified": True,
+        "firebase": {"sign_in_provider": "google.com"},
+    }
     with patch("app.routers.auth.verify_firebase_google_token", return_value=claims):
         return client.post("/auth/google", json={"id_token": "fake-firebase-id-token-value"})
 
@@ -104,283 +107,125 @@ def test_admin_email_gets_admin_role(client: TestClient):
     assert res.json()["user"]["onboarding_completed"] is True
 
 
-def test_subjects_and_lessons_seeded_from_plan(client: TestClient):
+def test_subjects_and_lessons_open_when_lesson_json_exists(client: TestClient):
     subjects_res = client.get("/subjects")
     assert subjects_res.status_code == 200
     subjects = subjects_res.json()
     assert [s["slug"] for s in subjects] == ["history", "geography", "civics", "economics"]
     assert [s["lesson_count"] for s in subjects] == [10, 7, 5, 5]
-    assert all(s["published_count"] == 0 for s in subjects)
+    assert subjects[0]["published_count"] == 2  # History 1 & 2 have lesson.json
 
     history_res = client.get("/subjects/history")
     assert history_res.status_code == 200
     history = history_res.json()
     assert history["color_token"] == "amber"
     assert history["lessons"][0]["title"] == "Outbreak of World War I and Its Aftermath"
-    assert history["lessons"][0]["total_pct"] == 0
-    assert history["lessons"][0]["is_published"] is False
     assert history["lessons"][0]["has_content"] is True
-    assert history["lessons"][0]["can_open"] is False
+    assert history["lessons"][0]["can_open"] is True
+    assert history["lessons"][1]["has_content"] is True
+    assert history["lessons"][1]["can_open"] is True
+    assert history["lessons"][2]["has_content"] is False
+    assert history["lessons"][2]["can_open"] is False
 
 
-def test_unverified_lesson_access_restricted_to_admin(client: TestClient):
-    # Unauthenticated request rejected
+def test_logged_in_student_can_open_lessons_1_and_2_without_verified_gate(client: TestClient):
+    # Unauthenticated still rejected
     assert client.get("/lessons/history/1").status_code == 401
+    assert client.get("/lessons/history/2").status_code == 401
     assert client.get("/lessons/history/1/images/p10_20640.png").status_code == 401
 
-    # Normal student blocked from unverified lesson & image
+    # Even if lesson.json has verified=false, any logged-in student can study it
+    l2_path = curriculum_router.CONTENT_ROOT / "history" / "02" / "lesson.json"
+    l2_data = json.loads(l2_path.read_text(encoding="utf-8"))
+    assert l2_data["verified"] is False
+
     _login(client, "firebase-student-1", "student@example.edu", "Student One")
-    assert client.get("/lessons/history/1").status_code == 403
-    assert client.get("/lessons/history/1/images/p10_20640.png").status_code == 403
+    for num, img_name in [(1, "p10_20640.png"), (2, "p23_20772.png")]:
+        res = client.get(f"/lessons/history/{num}")
+        assert res.status_code == 200
+        assert res.json()["number"] == num
+        img = client.get(f"/lessons/history/{num}/images/{img_name}")
+        assert img.status_code == 200
+        assert img.headers["content-type"].startswith("image/")
 
-    # Admin email can access unverified lesson & image
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
-    subject_res = client.get("/subjects/history")
-    assert subject_res.status_code == 200
-    assert subject_res.json()["lessons"][0]["can_open"] is True
-
-    lesson_res = client.get("/lessons/history/1")
-    assert lesson_res.status_code == 200
-    payload = lesson_res.json()
-    assert payload["verified"] is False
-    assert payload["is_admin_preview"] is True
-    assert len(payload["sections"]) == 33
-
-    img_res = client.get("/lessons/history/1/images/p10_20640.png")
-    assert img_res.status_code == 200
-    assert img_res.headers["content-type"].startswith("image/")
-
-    # Every image referenced in lesson.json loads for admin and is blocked for non-admin
-    referenced_images = {
-        *(s["image"] for s in payload["sections"] if s.get("image")),
-        *(p["image"] for p in payload["people"] if p.get("image")),
-    }
-    assert len(referenced_images) == 9
-    for img_name in referenced_images:
-        assert client.get(f"/lessons/history/1/images/{img_name}").status_code == 200
-
-    # Non-admin student cannot access any of those images or save progress on unverified lesson
-    _login(client, "firebase-student-1", "student@example.edu", "Student One")
-    for img_name in referenced_images:
-        assert client.get(f"/lessons/history/1/images/{img_name}").status_code == 403
-    assert client.post("/lessons/history/1/progress", json={"learn_pct": 100}).status_code == 403
-
-    # Re-login as admin for path-traversal test
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
-
-    # Path traversal and invalid filenames rejected
+    # Missing lesson returns 404
+    assert client.get("/lessons/history/3").status_code == 404
+    # Path traversal / non-image rejected
     assert client.get("/lessons/history/1/images/..%2Flesson.json").status_code in (400, 404)
     assert client.get("/lessons/history/1/images/lesson.json").status_code == 400
 
 
-def test_lesson_progress_and_daily_activity_saved(client: TestClient):
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+def test_students_cannot_call_admin_endpoints_and_old_review_routes_removed(client: TestClient):
+    # Unauthenticated -> 401
+    assert client.get("/admin/dashboard").status_code == 401
+    assert client.get("/admin/students").status_code == 401
+    assert client.get("/admin/students/1").status_code == 401
 
-    prog_res = client.post(
-        "/lessons/history/1/progress",
-        json={"learn_pct": 50, "remember_pct": 100, "practice_pct": 50, "write_pct": 0},
-    )
-    assert prog_res.status_code == 200
-    # 0.4*50 + 0.2*100 + 0.2*50 + 0.2*0 = 20 + 20 + 10 + 0 = 50
-    assert prog_res.json()["total_pct"] == 50
-
-    # Progress does not regress
-    prog_res2 = client.post("/lessons/history/1/progress", json={"learn_pct": 20})
-    assert prog_res2.status_code == 200
-    assert prog_res2.json()["learn_pct"] == 50
-
-    # Persists across refresh on lesson, subject, and overview subject list
-    assert client.get("/lessons/history/1").json()["progress"]["total_pct"] == 50
-    history_subj = client.get("/subjects/history").json()
-    assert history_subj["lessons"][0]["total_pct"] == 50
-    assert history_subj["completion_pct"] == 5  # 50 / 10 lessons = 5%
-
-    # Record section + question + minute activity
-    act1 = client.post(
-        "/tracking/activity",
-        json={"subject": "history", "lesson_number": 1, "kind": "section", "amount": 1},
-    )
-    assert act1.status_code == 200
-    assert act1.json()["sections_completed"] == 1
-    assert act1.json()["streak_qualified"] is True
-    assert act1.json()["streak_days"] == 1
-
-    act2 = client.post(
-        "/tracking/activity",
-        json={"subject": "history", "lesson_number": 1, "kind": "question", "amount": 5, "correct_count": 4},
-    )
-    assert act2.status_code == 200
-
-    act3 = client.post(
-        "/tracking/activity",
-        json={"subject": "history", "lesson_number": 1, "kind": "minutes", "amount": 3},
-    )
-    assert act3.status_code == 200
-
-    today = client.get("/tracking/today").json()
-    assert today["minutes_spent"] == 3
-    assert today["questions_answered"] == 5
-    assert today["questions_correct"] == 4
-    assert today["score_pct"] == 80
-    assert today["streak_days"] == 1
-
-
-def test_history_lesson_2_access_images_and_progress(client: TestClient):
-    # Unauthenticated and student blocked on unverified Lesson 2
-    assert client.get("/lessons/history/2").status_code == 401
-    _login(client, "firebase-student-2", "student2@example.edu", "Student Two")
-    assert client.get("/lessons/history/2").status_code == 403
-    assert client.get("/lessons/history/2/images/p23_20772.png").status_code == 403
-
-    # Admin can open Lesson 2, load all 11 referenced images, and save progress
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
-    subject_res = client.get("/subjects/history")
-    assert subject_res.status_code == 200
-    assert subject_res.json()["lessons"][1]["can_open"] is True
-
-    lesson_res = client.get("/lessons/history/2")
-    assert lesson_res.status_code == 200
-    payload = lesson_res.json()
-    assert payload["verified"] is False
-    assert payload["number"] == 2
-    assert len(payload["sections"]) == 20
-    assert len(payload["mcq"]) == 5
-    assert len(payload["fill"]) == 7
-    assert len(payload["statements"]) == 2
-    assert len(payload["match"]) == 4
-    assert len(payload["written"]) == 7
-
-    referenced_images = {
-        *(s["image"] for s in payload["sections"] if s.get("image")),
-        *(p["image"] for p in payload["people"] if p.get("image")),
-    }
-    assert len(referenced_images) == 11
-    for img_name in referenced_images:
-        assert client.get(f"/lessons/history/2/images/{img_name}").status_code == 200
-
-    prog_res = client.post(
-        "/lessons/history/2/progress",
-        json={"learn_pct": 100, "remember_pct": 50, "practice_pct": 50, "write_pct": 0},
-    )
-    assert prog_res.status_code == 200
-    assert prog_res.json()["total_pct"] == 60
-
-
-def test_admin_review_edit_verify_and_student_visibility(client: TestClient):
-
-    # Non-admin student cannot access any /admin endpoints or unverified lessons
-    _login(client, "firebase-student-3", "student3@example.edu", "Student Three")
-    assert client.get("/admin/lessons").status_code == 403
-    assert client.get("/admin/lessons/history/1").status_code == 403
-    assert client.post("/admin/lessons/history/1/verify", json={"verified": True}).status_code == 403
-    assert client.get("/lessons/history/1").status_code == 403
-    assert client.get("/lessons/history/2").status_code == 403
-
-    # Admin lists, reviews, edits Lesson 2, and verifies ONLY Lesson 1
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
-    list_res = client.get("/admin/lessons")
-    assert list_res.status_code == 200
-    listed = list_res.json()
-    assert [(i["subject"], i["number"], i["verified"]) for i in listed] == [
-        ("history", 1, False),
-        ("history", 2, False),
-    ]
-
-    l2 = client.get("/admin/lessons/history/2").json()
-    assert l2["statements"][1]["answer"] == "A is right but R is not the right reason"
-    assert l2["statements"][1]["check"] is True
-    assert any("1823" in b for s in l2["sections"] for b in s["bullets"])
-
-    # Admin edits Lesson 2 word meaning and saves
-    l2["words"][0]["meaning"] = "A strong bond of unity for a shared cause"
-    save_res = client.put(
-        "/admin/lessons/history/2",
-        json={
-            "title": l2["title"],
-            "sections": l2["sections"],
-            "words": l2["words"],
-            "people": l2["people"],
-            "timeline": l2["timeline"],
-            "mcq": l2["mcq"],
-            "fill": l2["fill"],
-            "statements": l2["statements"],
-            "match": l2["match"],
-            "written": l2["written"],
-        },
-    )
-    assert save_res.status_code == 200
-    assert save_res.json()["words"][0]["meaning"] == "A strong bond of unity for a shared cause"
-
-    # Admin verifies ONLY Lesson 1
-    verify_res = client.post("/admin/lessons/history/1/verify", json={"verified": True})
-    assert verify_res.status_code == 200
-    assert verify_res.json()["verified"] is True
-
-    # Student now sees Lesson 1 ONLY, while Lesson 2 stays hidden/forbidden
-    _login(client, "firebase-student-3", "student3@example.edu", "Student Three")
-    subj = client.get("/subjects/history").json()
-    assert subj["published_count"] == 1
-    assert subj["lessons"][0]["is_published"] is True
-    assert subj["lessons"][0]["can_open"] is True
-    assert subj["lessons"][1]["is_published"] is False
-    assert subj["lessons"][1]["can_open"] is False
-
-    assert client.get("/lessons/history/1").status_code == 200
-    assert client.get("/lessons/history/1/images/p10_20640.png").status_code == 200
-    assert client.get("/lessons/history/2").status_code == 403
-    assert client.get("/lessons/history/2/images/p23_20772.png").status_code == 403
-
-
-def test_admin_dashboard_students_progress_and_blocking(client: TestClient):
-
-    # Verify History Lesson 1 so a student can study it
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
-    assert client.post("/admin/lessons/history/1/verify", json={"verified": True}).status_code == 200
-
-    # Student logs in, completes onboarding, studies Lesson 1, and records activity
-    s_res = _login(client, "firebase-stud-99", "kavya@example.edu", "Kavya S")
-    student_id = s_res.json()["user"]["id"]
-    client.patch("/auth/profile", json={"name": "Kavya S", "school": "Govt Girls HSS, Trichy"})
-    client.post("/lessons/history/1/progress", json={"learn_pct": 100, "remember_pct": 50})
-    client.post("/tracking/activity", json={"subject": "history", "lesson_number": 1, "kind": "section", "amount": 1})
-    client.post("/tracking/activity", json={"subject": "history", "lesson_number": 1, "kind": "question", "amount": 4, "correct_count": 3})
-    client.post("/tracking/activity", json={"subject": "history", "lesson_number": 1, "kind": "minutes", "amount": 12})
-
-    # Student cannot access admin dashboard or student list
+    # Logged-in student -> 403 on all read-only admin endpoints
+    _login(client, "firebase-student-1", "student@example.edu", "Student One")
     assert client.get("/admin/dashboard").status_code == 403
     assert client.get("/admin/students").status_code == 403
-    assert client.get(f"/admin/students/{student_id}").status_code == 403
-    assert client.post(f"/admin/students/{student_id}/block", json={"blocked": True}).status_code == 403
+    assert client.get("/admin/students/1").status_code == 403
 
-    # Admin inspects dashboard and individual student progress
+    # Removed lesson review / edit / verify / block endpoints -> 404 even for admin
+    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+    assert client.get("/admin/lessons").status_code == 404
+    assert client.get("/admin/lessons/history/1").status_code == 404
+    assert client.post("/admin/lessons/history/1/verify", json={"verified": True}).status_code == 404
+    assert client.post("/admin/students/1/block", json={"blocked": True}).status_code == 404
+
+
+def test_read_only_admin_dashboard_and_student_progress(client: TestClient):
+    # Create an active student and an inactive (3+ days old) student
+    s1 = _login(client, "firebase-stud-1", "kavya@example.edu", "Kavya S")
+    s1_id = s1.json()["user"]["id"]
+    client.patch("/auth/profile", json={"name": "Kavya S", "school": "Govt Girls HSS, Trichy"})
+    # Complete all 33 sections and half of the flashcards -> learn_pct=100, remember_pct=50 -> total_pct=50
+    for idx in range(33):
+        client.post("/lessons/history/1/progress", json={"completed_section_index": idx})
+    l1_words = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )["words"]
+    for word_item in l1_words[: len(l1_words) // 2]:
+        client.post("/lessons/history/1/progress", json={"completed_flashcard": word_item["word"]})
+    client.post("/tracking/activity", json={"subject": "history", "lesson_number": 1, "kind": "section", "amount": 1, "item_key": "sec-0"})
+    client.post("/tracking/activity", json={"subject": "history", "lesson_number": 1, "kind": "question", "amount": 4, "correct_count": 3, "item_keys": ["mcq-0", "mcq-1", "mcq-2", "mcq-3"], "item_correct": [True, True, True, False]})
+    client.post("/tracking/activity", json={"subject": "history", "lesson_number": 1, "kind": "minutes", "amount": 12})
+
+    s2 = _login(client, "firebase-stud-2", "arjun@example.edu", "Arjun K")
+    s2_id = s2.json()["user"]["id"]
+    client.patch("/auth/profile", json={"name": "Arjun K", "school": "GHSS Salem"})
+    with TestingSessionLocal() as db:
+        u2 = db.get(User, s2_id)
+        u2.created_at = datetime.now(timezone.utc) - timedelta(days=4)
+        db.commit()
+
+    # Admin inspects dashboard and students
     _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
     dash = client.get("/admin/dashboard").json()
-    assert dash["total_students"] == 1
+    assert dash["total_students"] == 2
     assert dash["active_today"] == 1
-    assert dash["verified_lessons"] == 1
+    assert dash["available_lessons"] == 2
+    assert dash["inactive_3_plus_count"] == 1
     assert len(dash["hardest_lessons"]) == 1
     assert dash["hardest_lessons"][0]["accuracy_pct"] == 75
 
     students = client.get("/admin/students").json()
-    assert len(students) == 1
-    assert students[0]["school"] == "Govt Girls HSS, Trichy"
-    assert students[0]["today_minutes"] == 12
-    assert students[0]["today_sections"] == 1
-    assert students[0]["today_questions"] == 4
-    assert students[0]["today_score_pct"] == 75
-    assert students[0]["streak_days"] == 1
+    assert len(students) == 2
+    by_email = {row["email"]: row for row in students}
+    assert by_email["kavya@example.edu"]["school"] == "Govt Girls HSS, Trichy"
+    assert by_email["kavya@example.edu"]["today_minutes"] == 12
+    assert by_email["kavya@example.edu"]["streak_days"] == 1
+    assert by_email["kavya@example.edu"]["last_active_date"] is not None
+    assert by_email["kavya@example.edu"]["inactive_3_plus_days"] is False
+    assert by_email["arjun@example.edu"]["last_active_date"] is None
+    assert by_email["arjun@example.edu"]["inactive_3_plus_days"] is True
 
-    detail = client.get(f"/admin/students/{student_id}").json()
+    detail = client.get(f"/admin/students/{s1_id}").json()
     assert detail["lessons"][0]["learn_pct"] == 100
     assert detail["lessons"][0]["remember_pct"] == 50
     assert detail["lessons"][0]["total_pct"] == 50
     assert len(detail["recent_days"]) == 1
-
-    # Admin blocks student -> student can no longer log in or call /auth/me
-    blk = client.post(f"/admin/students/{student_id}/block", json={"blocked": True})
-    assert blk.status_code == 200
-    assert blk.json()["is_blocked"] is True
-    assert _login(client, "firebase-stud-99", "kavya@example.edu", "Kavya S").status_code == 403
 
 
 def test_non_google_or_unverified_email_cannot_login(client: TestClient):
@@ -432,20 +277,17 @@ def test_non_google_or_unverified_email_cannot_login(client: TestClient):
 
 
 def test_last_section_only_does_not_give_100_percent(client: TestClient):
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+    _login(client, "firebase-stud-1", "student1@example.edu", "Student One")
 
-    # History Lesson 1 has 33 sections; finishing only section 32 (the last one) must NOT give 100%
     res1 = client.post("/lessons/history/1/progress", json={"completed_section_index": 32})
     assert res1.status_code == 200
-    assert res1.json()["learn_pct"] == 3  # round(1 / 33 * 100)
+    assert res1.json()["learn_pct"] == 3
     assert res1.json()["completed_sections"] == [32]
 
-    # Completing section 32 again stays 3%
     res1_repeat = client.post("/lessons/history/1/progress", json={"completed_section_index": 32})
     assert res1_repeat.status_code == 200
     assert res1_repeat.json()["learn_pct"] == 3
 
-    # History Lesson 2 has 20 sections; finishing only section 19 (the last one) gives 5%
     res2 = client.post("/lessons/history/2/progress", json={"completed_section_index": 19})
     assert res2.status_code == 200
     assert res2.json()["learn_pct"] == 5
@@ -453,7 +295,7 @@ def test_last_section_only_does_not_give_100_percent(client: TestClient):
 
 
 def test_same_question_not_counted_twice_in_a_day(client: TestClient):
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
+    _login(client, "firebase-stud-1", "student1@example.edu", "Student One")
 
     r1 = client.post(
         "/tracking/activity",
@@ -470,7 +312,6 @@ def test_same_question_not_counted_twice_in_a_day(client: TestClient):
     assert r1.json()["questions_answered"] == 1
     assert r1.json()["questions_correct"] == 1
 
-    # Submitting the exact same question again today must NOT increment counts
     r2 = client.post(
         "/tracking/activity",
         json={
@@ -486,7 +327,6 @@ def test_same_question_not_counted_twice_in_a_day(client: TestClient):
     assert r2.json()["questions_answered"] == 1
     assert r2.json()["questions_correct"] == 1
 
-    # Batch match items also deduplicate partially overlapping keys
     r3 = client.post(
         "/tracking/activity",
         json={
@@ -521,36 +361,157 @@ def test_same_question_not_counted_twice_in_a_day(client: TestClient):
     assert lesson_payload["progress"]["answered_keys_today"] == ["match-0", "match-1", "match-2", "mcq-0"]
 
 
-def test_admin_save_preserves_every_note_and_field(client: TestClient):
-    _login(client, "firebase-admin-1", "admin@example.edu", "Teacher Admin")
-    l2 = client.get("/admin/lessons/history/2").json()
+def test_browser_percentages_are_rejected(client: TestClient):
+    _login(client, "firebase-stud-pct", "pct@example.edu", "Student Pct")
 
-    # Add a note on an MCQ and a custom field on section 0 to verify nothing is stripped
-    l2["mcq"][0]["note"] = "Lateran Treaty signed in 1929"
-    l2["sections"][0]["custom_tag"] = "intro-tag"
-    original_notes_count = sum(1 for s in l2["sections"] if s.get("note"))
+    for payload in [
+        {"learn_pct": 100},
+        {"remember_pct": 80},
+        {"practice_pct": 90},
+        {"write_pct": 100},
+        {"total_pct": 100},
+        {"completed_section_index": 0, "learn_pct": 100},
+    ]:
+        res = client.post("/lessons/history/1/progress", json=payload)
+        assert res.status_code == 422
 
-    res = client.put(
-        "/admin/lessons/history/2",
+    lesson = client.get("/lessons/history/1").json()
+    assert lesson["progress"]["learn_pct"] == 0
+    assert lesson["progress"]["remember_pct"] == 0
+    assert lesson["progress"]["practice_pct"] == 0
+    assert lesson["progress"]["write_pct"] == 0
+    assert lesson["progress"]["total_pct"] == 0
+
+
+def test_flashcards_practice_written_persist_per_user_and_compute_pct(client: TestClient):
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+    total_sections = len(l1["sections"])
+    total_words = len(l1["words"])
+    total_exercises = len(l1["mcq"]) + len(l1["fill"]) + len(l1["statements"]) + len(l1["match"])
+    total_written = len(l1["written"])
+
+    # Student A completes items across all 4 tabs
+    _login(client, "firebase-stud-a", "studa@example.edu", "Student A")
+
+    # Learn: 2 sections
+    client.post("/lessons/history/1/progress", json={"completed_section_index": 0})
+    client.post("/lessons/history/1/progress", json={"completed_section_index": 5})
+
+    # Remember: 3 flashcards (+ invalid word rejected)
+    assert client.post("/lessons/history/1/progress", json={"completed_flashcard": "NotARealTerm"}).status_code == 400
+    for w in l1["words"][:3]:
+        res = client.post("/lessons/history/1/progress", json={"completed_flashcard": w["word"]})
+        assert res.status_code == 200
+
+    # Practice: MCQ 0, Fill 0 draft (unchecked -> doesn't count), Fill 1 checked, Stmt 0, Match 0..1 checked
+    client.post(
+        "/lessons/history/1/progress",
         json={
-            "title": l2["title"],
-            "sections": l2["sections"],
-            "words": l2["words"],
-            "people": l2["people"],
-            "timeline": l2["timeline"],
-            "mcq": l2["mcq"],
-            "fill": l2["fill"],
-            "statements": l2["statements"],
-            "match": l2["match"],
-            "written": l2["written"],
+            "practice_items": [
+                {"kind": "mcq", "index": 0, "answer": l1["mcq"][0]["options"][0], "checked": True},
+                {"kind": "fill", "index": 0, "answer": "189", "checked": False},
+                {"kind": "fill", "index": 1, "answer": "Treaty of London", "checked": True},
+                {"kind": "stmt", "index": 0, "answer": l1["statements"][0]["options"][0], "checked": True},
+                {"kind": "match", "index": 0, "answer": l1["match"][0]["right"], "checked": True},
+                {"kind": "match", "index": 1, "answer": l1["match"][1]["right"], "checked": True},
+            ],
+            "match_checked": True,
         },
     )
-    assert res.status_code == 200
-    saved = client.get("/admin/lessons/history/2").json()
-    assert saved["page_range"] == l2["page_range"]
-    assert saved["verified"] is False
-    assert sum(1 for s in saved["sections"] if s.get("note")) == original_notes_count
-    assert saved["statements"][1]["check"] is True
-    assert "note" in saved["statements"][1] and len(saved["statements"][1]["note"]) > 10
-    assert saved["mcq"][0]["note"] == "Lateran Treaty signed in 1929"
-    assert saved["sections"][0]["custom_tag"] == "intro-tag"
+
+    # Written: too short to complete -> 400; saving draft without completing keeps write_pct=0
+    assert (
+        client.post(
+            "/lessons/history/1/progress",
+            json={"written_item": {"index": 0, "draft": "ab", "completed": True}},
+        ).status_code
+        == 400
+    )
+    draft_res = client.post(
+        "/lessons/history/1/progress",
+        json={"written_item": {"index": 0, "draft": "Work in progress draft"}},
+    )
+    assert draft_res.status_code == 200
+    assert draft_res.json()["write_pct"] == 0
+
+    # Complete question 1 with a real draft
+    comp_res = client.post(
+        "/lessons/history/1/progress",
+        json={
+            "written_item": {
+                "index": 1,
+                "draft": "European powers competed for colonies in Asia and Africa.",
+                "revealed": True,
+                "completed": True,
+            }
+        },
+    )
+    assert comp_res.status_code == 200
+
+    # Verify backend-calculated percentages and full restoration after "refresh" (GET)
+    restored = client.get("/lessons/history/1").json()["progress"]
+    expected_learn = round((2 / total_sections) * 100)
+    expected_remember = round((3 / total_words) * 100)
+    # mcq(1) + fill checked(1) + stmt(1) + match checked with answers(2) = 5
+    expected_practice = round((5 / total_exercises) * 100)
+    expected_write = round((1 / total_written) * 100)
+    expected_total = round(
+        0.4 * expected_learn + 0.2 * expected_remember + 0.2 * expected_practice + 0.2 * expected_write
+    )
+
+    assert restored["learn_pct"] == expected_learn
+    assert restored["remember_pct"] == expected_remember
+    assert restored["practice_pct"] == expected_practice
+    assert restored["write_pct"] == expected_write
+    assert restored["total_pct"] == expected_total
+    assert restored["completed_sections"] == [0, 5]
+    assert restored["completed_flashcards"] == [w["word"] for w in l1["words"][:3]]
+    assert restored["practice_state"]["mcq"] == {"0": l1["mcq"][0]["options"][0]}
+    assert restored["practice_state"]["fill"] == {
+        "0": {"text": "189", "checked": False},
+        "1": {"text": "Treaty of London", "checked": True},
+    }
+    assert restored["practice_state"]["stmt"] == {"0": l1["statements"][0]["options"][0]}
+    assert restored["practice_state"]["match"] == {
+        "0": l1["match"][0]["right"],
+        "1": l1["match"][1]["right"],
+    }
+    assert restored["practice_state"]["match_checked"] is True
+    assert restored["written_state"]["0"] == {
+        "draft": "Work in progress draft",
+        "revealed": False,
+        "completed": False,
+    }
+    assert restored["written_state"]["1"] == {
+        "draft": "European powers competed for colonies in Asia and Africa.",
+        "revealed": True,
+        "completed": True,
+    }
+
+    # Student B has completely isolated empty state
+    _login(client, "firebase-stud-b", "studb@example.edu", "Student B")
+    other = client.get("/lessons/history/1").json()["progress"]
+    assert other["learn_pct"] == 0
+    assert other["remember_pct"] == 0
+    assert other["practice_pct"] == 0
+    assert other["write_pct"] == 0
+    assert other["total_pct"] == 0
+    assert other["completed_sections"] == []
+    assert other["completed_flashcards"] == []
+    assert other["practice_state"] == {"mcq": {}, "fill": {}, "stmt": {}, "match": {}, "match_checked": False}
+    assert other["written_state"] == {}
+
+
+def test_fill_accepted_lists_and_clean_student_notes():
+    for num in ("01", "02"):
+        data = json.loads(
+            (curriculum_router.CONTENT_ROOT / "history" / num / "lesson.json").read_text(encoding="utf-8")
+        )
+        for fill_item in data["fill"]:
+            assert isinstance(fill_item.get("accepted"), list)
+            assert len(fill_item["accepted"]) >= 1
+            assert fill_item["answer"] in fill_item["accepted"]
+        for stmt in data["statements"]:
+            assert "check: true" not in stmt.get("note", "").lower()

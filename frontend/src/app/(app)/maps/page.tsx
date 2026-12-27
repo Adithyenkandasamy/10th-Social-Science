@@ -43,13 +43,13 @@ export default function MapsPage() {
             <CardTitle>{selectedMap} map — Coming soon</CardTitle>
           </div>
           <CardDescription>
-            Verified map points and interactive Learn / Mark the Location modes will appear here once
+            Textbook map points and interactive Learn / Mark the Location modes will appear here once
             populated in Step 7.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Only textbook-verified locations will be shown.
+            Based on Tamil Nadu 10th Social Science textbook maps.
           </p>
         </CardContent>
       </Card>

@@ -727,37 +727,60 @@
     {
       "q": "Japan forced a war on China in the year _______.",
       "answer": "1894",
-      "page": 20
+      "page": 20,
+      "accepted": [
+        "1894"
+      ]
     },
     {
       "q": "The new state of Albania was created according to the Treaty of _______ signed in May 1913.",
       "answer": "London",
-      "page": 20
+      "page": 20,
+      "accepted": [
+        "London",
+        "Treaty of London"
+      ]
     },
     {
       "q": "Japan entered into an alliance with England in the year _______.",
       "answer": "1902",
-      "page": 20
+      "page": 20,
+      "accepted": [
+        "1902"
+      ]
     },
     {
       "q": "In the Balkans _______ had mixed population.",
       "answer": "Macedonia",
-      "page": 20
+      "page": 20,
+      "accepted": [
+        "Macedonia"
+      ]
     },
     {
       "q": "In the battle of Tannenberg _______ suffered heavy losses.",
       "answer": "Russia",
-      "page": 20
+      "page": 20,
+      "accepted": [
+        "Russia"
+      ]
     },
     {
       "q": "_______ as Prime Minister represented France in Paris Peace Conference.",
       "answer": "Clemenceau",
-      "page": 20
+      "page": 20,
+      "accepted": [
+        "Clemenceau",
+        "Georges Clemenceau"
+      ]
     },
     {
       "q": "Locarno Treaty was signed in the year _______.",
       "answer": "1925",
-      "page": 20
+      "page": 20,
+      "accepted": [
+        "1925"
+      ]
     }
   ],
   "statements": [

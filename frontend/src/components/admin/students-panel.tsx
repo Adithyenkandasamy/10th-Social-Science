@@ -3,12 +3,11 @@
 import * as React from "react";
 import {
   ArrowLeft,
-  Ban,
   CheckCircle2,
+  Clock3,
   Flame,
   Search,
   ShieldAlert,
-  UserCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,14 +17,13 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import {
   fetchAdminStudentDetail,
   fetchAdminStudents,
-  toggleBlockStudent,
   type AdminStudentDetail,
   type AdminStudentSummary,
 } from "@/lib/api";
 import { getSubjectTheme } from "@/lib/subjects";
 import { cn } from "@/lib/utils";
 
-type StudentFilter = "all" | "active_today" | "inactive" | "blocked";
+type StudentFilter = "all" | "active_today" | "inactive";
 
 export function StudentsPanel() {
   const [students, setStudents] = React.useState<AdminStudentSummary[]>([]);
@@ -35,24 +33,25 @@ export function StudentsPanel() {
   const [filter, setFilter] = React.useState<StudentFilter>("all");
   const [loading, setLoading] = React.useState(true);
   const [loadingDetail, setLoadingDetail] = React.useState(false);
-  const [togglingBlock, setTogglingBlock] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const loadStudents = React.useCallback(async () => {
-    setLoading(true);
-    try {
-      const list = await fetchAdminStudents();
-      setStudents(list);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load students.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   React.useEffect(() => {
-    void loadStudents();
-  }, [loadStudents]);
+    let active = true;
+    setLoading(true);
+    fetchAdminStudents()
+      .then((list) => {
+        if (active) setStudents(list);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Could not load students.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     if (selectedId === null) {
@@ -76,31 +75,16 @@ export function StudentsPanel() {
     };
   }, [selectedId]);
 
-  async function handleBlockToggle(student: AdminStudentSummary) {
-    setTogglingBlock(true);
-    try {
-      const nextBlocked = !student.is_blocked;
-      await toggleBlockStudent(student.id, nextBlocked);
-      await loadStudents();
-      if (detail && detail.student.id === student.id) {
-        setDetail({
-          ...detail,
-          student: { ...detail.student, is_blocked: nextBlocked },
-        });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update block status.");
-    } finally {
-      setTogglingBlock(false);
-    }
-  }
-
   const filtered = students.filter((s) => {
-    if (filter === "active_today" && s.today_minutes === 0 && s.today_sections === 0 && s.today_questions === 0) {
+    if (
+      filter === "active_today" &&
+      s.today_minutes === 0 &&
+      s.today_sections === 0 &&
+      s.today_questions === 0
+    ) {
       return false;
     }
     if (filter === "inactive" && !s.inactive_3_plus_days) return false;
-    if (filter === "blocked" && !s.is_blocked) return false;
 
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -115,7 +99,12 @@ export function StudentsPanel() {
     const s = detail?.student;
     return (
       <div className="space-y-6">
-        <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => setSelectedId(null)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2 text-muted-foreground"
+          onClick={() => setSelectedId(null)}
+        >
           <ArrowLeft className="h-4 w-4" />
           Back to all students
         </Button>
@@ -129,12 +118,7 @@ export function StudentsPanel() {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-bold">{s.name}</h1>
-                    {s.is_blocked && (
-                      <Badge className="border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300">
-                        Blocked
-                      </Badge>
-                    )}
-                    {s.inactive_3_plus_days && !s.is_blocked && (
+                    {s.inactive_3_plus_days && (
                       <Badge className="border-amber-500/30 bg-amber-500/12 text-amber-800 dark:text-amber-300">
                         Inactive 3+ days
                       </Badge>
@@ -145,24 +129,12 @@ export function StudentsPanel() {
                   </p>
                 </div>
 
-                <Button
-                  variant={s.is_blocked ? "outline" : "secondary"}
-                  size="sm"
-                  disabled={togglingBlock}
-                  onClick={() => void handleBlockToggle(s)}
-                >
-                  {s.is_blocked ? (
-                    <>
-                      <UserCheck className="h-4 w-4" />
-                      Unblock student
-                    </>
-                  ) : (
-                    <>
-                      <Ban className="h-4 w-4" />
-                      Block student
-                    </>
-                  )}
-                </Button>
+                <div className="text-sm text-muted-foreground">
+                  Last active:{" "}
+                  <strong className="text-foreground tabular-nums">
+                    {s.last_active_date || "Never"}
+                  </strong>
+                </div>
               </CardContent>
             </Card>
 
@@ -175,10 +147,11 @@ export function StudentsPanel() {
               </Card>
               <Card>
                 <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Today&apos;s study</p>
+                  <p className="text-xs text-muted-foreground">Today&apos;s activity</p>
                   <p className="mt-1 text-2xl font-bold tabular-nums">{s.today_minutes} min</p>
                   <p className="text-xs text-muted-foreground">
                     {s.today_sections} sec · {s.today_questions} qs
+                    {s.today_score_pct !== null ? ` (${s.today_score_pct}%)` : ""}
                   </p>
                 </CardContent>
               </Card>
@@ -278,12 +251,14 @@ export function StudentsPanel() {
     );
   }
 
+  const inactiveCount = students.filter((s) => s.inactive_3_plus_days).length;
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Students & Progress</h1>
         <p className="text-sm text-muted-foreground">
-          View every registered student&apos;s school, overall progress, daily study time, score, and streak.
+          Read-only view of each student&apos;s school, lesson progress, today&apos;s activity, streak, and last active date.
         </p>
       </div>
 
@@ -308,8 +283,7 @@ export function StudentsPanel() {
             [
               { id: "all", label: `All (${students.length})` },
               { id: "active_today", label: "Active today" },
-              { id: "inactive", label: "Inactive 3+ days" },
-              { id: "blocked", label: "Blocked" },
+              { id: "inactive", label: `Inactive 3+ days (${inactiveCount})` },
             ] as const
           ).map((f) => (
             <Button
@@ -352,12 +326,7 @@ export function StudentsPanel() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-base font-bold text-foreground">{student.name}</h2>
-                      {student.is_blocked ? (
-                        <Badge className="gap-1 border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300">
-                          <Ban className="h-3 w-3" />
-                          Blocked
-                        </Badge>
-                      ) : student.inactive_3_plus_days ? (
+                      {student.inactive_3_plus_days ? (
                         <Badge className="gap-1 border-amber-500/30 bg-amber-500/12 text-amber-800 dark:text-amber-300">
                           <ShieldAlert className="h-3 w-3" />
                           Inactive 3+d
@@ -376,16 +345,20 @@ export function StudentsPanel() {
 
                   <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums text-muted-foreground">
                     <span>
-                      Today: <strong className="text-foreground">{student.today_minutes}m</strong>
-                    </span>
-                    <span>
-                      Score:{" "}
+                      Today:{" "}
                       <strong className="text-foreground">
-                        {student.overall_score_pct !== null ? `${student.overall_score_pct}%` : "—"}
+                        {student.today_minutes}m · {student.today_sections}s · {student.today_questions}q
                       </strong>
                     </span>
                     <span className={cn("font-semibold", student.streak_days > 0 ? "text-amber-600 dark:text-amber-400" : "")}>
                       Streak: {student.streak_days}d
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock3 className="h-3.5 w-3.5" />
+                      Last active:{" "}
+                      <strong className="text-foreground">
+                        {student.last_active_date || "Never"}
+                      </strong>
                     </span>
                     <span className="font-bold text-foreground">
                       {student.overall_completion_pct}%

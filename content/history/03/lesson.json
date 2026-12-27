@@ -1,0 +1,76 @@
+{
+"verified": false, "subject": "history", "number": 3, "title": "World War II",
+"page_range": {"pdf_start": 33, "pdf_end": 45, "book_start": 27, "book_end": 39},
+"sections": [
+{"title": "What was World War II?", "page": 33, "bullets": ["It began in 1939 and ended in 1945.", "Allies: Britain, France, Russia and the USA.", "Axis: Germany, Italy and Japan."]},
+{"title": "Causes: Germany's anger", "page": 33, "bullets": ["The Treaty of Versailles (1919) took away German land.", "Germany had to disarm and pay war costs.", "Jobs were lost and money became almost worthless."]},
+{"title": "Hitler and aggression", "page": 34, "bullets": ["Hitler came to power in 1933 and built up the army again.", "Japan invaded Manchuria (1931) and China (1937).", "Italy invaded Ethiopia (1935).", "The League of Nations failed to stop them."]},
+{"title": "Munich Pact and outbreak", "page": 36, "bullets": ["In 1938 Chamberlain accepted Germany taking Sudetenland.", "Hitler broke his promise and attacked other countries.", "After the attack on Poland, Britain and France declared war in 1939."]},
+{"title": "Blitzkrieg and the Battle of Britain", "page": 36, "bullets": ["Blitzkrieg means 'lightning strike'.", "Germany soon took most of mainland Europe.", "British radar and the Royal Air Force defeated German bombers."]},
+{"title": "Russia, Africa and the end of Hitler", "page": 37, "bullets": ["Germany invaded Russia in 1941.", "The Soviets successfully defended Stalingrad.", "Montgomery defeated the Germans at El Alamein.", "Hitler died in April 1945 and the war in Europe ended in May."]},
+{"title": "War in Asia and the Pacific", "page": 38, "bullets": ["Japan attacked Pearl Harbour in December 1941, so the USA joined the war.", "The US Navy defeated Japan at Midway and Guadalcanal.", "Atom bombs were dropped on Hiroshima and Nagasaki.", "Japan signed the surrender on 2 September 1945."]},
+{"title": "Effects of the war", "page": 39, "bullets": ["The world split into two blocs led by the USA and Soviet Russia.", "A race for nuclear weapons began.", "The UN, World Bank and IMF were formed.", "Colonies began to gain freedom."]},
+{"title": "Holocaust and human rights", "page": 39, "bullets": ["About six million Jews were killed by the Nazis.", "The UN adopted the Universal Declaration of Human Rights on 10 December 1948.", "Israel was created as a homeland for Jews."]},
+{"title": "The United Nations", "page": 40, "bullets": ["The UN Charter was signed on 26 June 1945 by 51 nations.", "The Security Council has 15 members, 5 of them permanent with veto power.", "Other organs: General Assembly, Secretariat, International Court of Justice and ECOSOC."]},
+{"title": "World Bank and IMF", "page": 41, "bullets": ["They are called the Bretton Woods Twins.", "The World Bank lends for development.", "The IMF helps keep money systems stable."]},
+{"title": "Welfare State", "page": 42, "bullets": ["The government is responsible for people's welfare.", "The Beveridge Report (1942) suggested health care, education, housing and jobs."]}
+],
+"words": [
+{"word": "Belligerent", "meaning": "Eager to fight", "page": 43},
+{"word": "Reparations", "meaning": "Money a defeated nation pays to the winners", "page": 43},
+{"word": "Armaments", "meaning": "Weapons", "page": 43},
+{"word": "Conscripted", "meaning": "Made to join the army", "page": 43},
+{"word": "Proliferation", "meaning": "A rapid increase", "page": 43},
+{"word": "Veto", "meaning": "A vote that blocks a decision", "page": 43},
+{"word": "Stringent", "meaning": "Strict or tough", "page": 43}
+],
+"people": [
+{"name": "Adolf Hitler", "role": "Nazi leader of Germany", "image": null, "page": 34},
+{"name": "Winston Churchill", "role": "British Prime Minister from 1940", "image": null, "page": 36},
+{"name": "Franklin D. Roosevelt", "role": "US President who started Lend Lease", "image": null, "page": 37},
+{"name": "General Montgomery", "role": "Led the Allies to victory at El Alamein", "image": null, "page": 38},
+{"name": "Eleanor Roosevelt", "role": "Chaired the committee on human rights", "image": null, "page": 40}
+],
+"timeline": [
+{"year": "1931", "event": "Japan invades Manchuria", "page": 34},
+{"year": "1938", "event": "Munich Pact", "page": 36},
+{"year": "1939", "event": "World War II begins", "page": 36},
+{"year": "1941", "event": "Germany invades Russia; Japan attacks Pearl Harbour", "page": 37},
+{"year": "1945", "event": "Germany and Japan surrender", "page": 39},
+{"year": "1948", "event": "Universal Declaration of Human Rights", "page": 40}
+],
+"mcq": [
+{"q": "When did the Japanese formally sign their surrender?", "options": ["2 September 1945", "2 October 1945", "15 August 1945", "12 October 1945"], "answer": "2 September 1945", "page": 43},
+{"q": "Who initiated the formation of the League of Nations?", "options": ["Roosevelt", "Chamberlain", "Woodrow Wilson", "Baldwin"], "answer": "Woodrow Wilson", "page": 43},
+{"q": "Where was the Japanese Navy defeated by the US Navy?", "options": ["Battle of Guadalcanal", "Battle of Midway", "Battle of Leningrad", "Battle of El Alamein"], "answer": "Battle of Midway", "page": 43, "check": true},
+{"q": "Where did the US drop its first atomic bomb?", "options": ["Kavashaki", "Tokyo", "Hiroshima", "Nagasaki"], "answer": "Hiroshima", "page": 44},
+{"q": "Who were mainly persecuted by Hitler?", "options": ["Russians", "Arabs", "Turks", "Jews"], "answer": "Jews", "page": 44},
+{"q": "Which Prime Minister of England signed the Munich Pact?", "options": ["Chamberlain", "Winston Churchill", "Lloyd George", "Stanley Baldwin"], "answer": "Chamberlain", "page": 44},
+{"q": "When was the Charter of the UN signed?", "options": ["26 June 1942", "26 June 1945", "1 January 1942", "1 January 1945"], "answer": "26 June 1945", "page": 44}
+],
+"fill": [
+{"q": "Hitler attacked _______ which was a demilitarised zone.", "answer": "Rhineland", "accepted": ["the Rhineland"], "page": 44},
+{"q": "The alliance between Italy, Germany and Japan is known as _______.", "answer": "Rome-Berlin-Tokyo Axis", "accepted": ["Axis", "Axis Powers", "Rome Berlin Tokyo Axis"], "page": 44},
+{"q": "British Prime Minister _______ resigned in 1940.", "answer": "Chamberlain", "accepted": ["Neville Chamberlain"], "page": 44},
+{"q": "_______ is a device used to find enemy aircraft from a distance.", "answer": "Radar", "page": 44}
+],
+"statements": [
+{"q": "Assertion: President Roosevelt realised that the United States had to change its policy of isolation.\nReason: He started a programme of Lend Lease in 1941.", "items": [], "options": ["Both A and R are correct", "A is right but R is not the correct reason", "Both A and R are wrong", "R is right but it has no relevance to A"], "answer": "Both A and R are correct", "check": true, "page": 44}
+],
+"match": [
+{"left": "Blitzkrieg", "right": "lightning strike", "page": 44},
+{"left": "Royal Navy", "right": "Britain", "page": 44},
+{"left": "Volga", "right": "Stalingrad", "page": 44},
+{"left": "Guadalcanal", "right": "Solomon Island", "page": 44}
+],
+"written": [
+{"q": "Who were the three prominent dictators after World War I?", "marks": 2, "answer": "Mussolini of Italy, Hitler of Germany and Franco of Spain.", "page": 44},
+{"q": "How did Hitler get the support of the German people?", "marks": 2, "answer": "He used powerful speeches, promised to restore Germany's military glory, and used anger over the Treaty of Versailles and hatred of the Jews.", "page": 44},
+{"q": "Describe the Pearl Harbour incident.", "marks": 2, "answer": "In December 1941 Japan attacked the US naval base at Pearl Harbour, Hawaii, without warning. The USA then joined the war.", "page": 44},
+{"q": "What do you know of the Beveridge Report?", "marks": 2, "answer": "A British report of 1942 that proposed income, health care, education, housing and employment for citizens.", "page": 44},
+{"q": "Name the Bretton Woods Twins.", "marks": 2, "answer": "The World Bank and the International Monetary Fund.", "page": 44},
+{"q": "What are the objectives of the IMF?", "marks": 2, "answer": "To promote monetary cooperation, financial stability, international trade, high employment and sustainable growth, and to reduce poverty.", "page": 44},
+{"q": "Analyse the effects of World War II.", "marks": 5, "answer": "1. The world split into two blocs.\n2. A nuclear arms race began.\n3. The UN, World Bank and IMF were formed.\n4. Colonies gained freedom, with India among the first.\n5. Europe was divided into Communist and non-Communist parts.", "page": 44},
+{"q": "Assess the structure and activities of the UN.", "marks": 5, "answer": "1. General Assembly: every member is represented.\n2. Security Council: 15 members, 5 permanent with veto.\n3. Secretariat: headed by the Secretary General.\n4. International Court of Justice and ECOSOC.\n5. Agencies such as FAO, WHO, UNESCO and UNICEF.\n6. Work includes peacekeeping, human rights, refugees and climate change.", "page": 44}
+]
+}

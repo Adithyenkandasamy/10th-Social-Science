@@ -22,7 +22,8 @@ interface RememberTabProps {
   words: LessonWord[];
   timeline: LessonTimelineItem[];
   theme: SubjectTheme;
-  onRememberProgress: (pct: number) => Promise<void>;
+  initialCompletedFlashcards: string[];
+  onFlashcardComplete: (word: string) => Promise<void>;
 }
 
 export function RememberTab({
@@ -32,12 +33,18 @@ export function RememberTab({
   words,
   timeline,
   theme,
-  onRememberProgress,
+  initialCompletedFlashcards,
+  onFlashcardComplete,
 }: RememberTabProps) {
   const [subTab, setSubTab] = React.useState<"people" | "flashcards" | "timeline">("people");
-  const [deck, setDeck] = React.useState<LessonWord[]>(words);
+  const [knownWords, setKnownWords] = React.useState<Set<string>>(
+    () => new Set(initialCompletedFlashcards),
+  );
+  const [deck, setDeck] = React.useState<LessonWord[]>(() => {
+    const initialSet = new Set(initialCompletedFlashcards);
+    return words.filter((w) => !initialSet.has(w.word));
+  });
   const [flipped, setFlipped] = React.useState(false);
-  const [knownWords, setKnownWords] = React.useState<Set<string>>(() => new Set());
 
   const currentCard = deck[0];
 
@@ -48,8 +55,7 @@ export function RememberTab({
     setKnownWords(nextKnown);
     setFlipped(false);
     setDeck((prev) => prev.slice(1));
-    const pct = Math.min(100, Math.round((nextKnown.size / Math.max(1, words.length)) * 100));
-    await onRememberProgress(pct);
+    await onFlashcardComplete(currentCard.word);
   }
 
   function showAgainLater() {
@@ -60,7 +66,6 @@ export function RememberTab({
 
   function resetDeck() {
     setDeck(words);
-    setKnownWords(new Set());
     setFlipped(false);
   }
 
@@ -120,10 +125,7 @@ export function RememberTab({
                   </div>
                 )}
                 <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-semibold text-foreground">{person.name}</h3>
-                    <Badge>p.{person.page}</Badge>
-                  </div>
+                  <h3 className="font-semibold text-foreground">{person.name}</h3>
                   <p className="text-sm leading-relaxed text-muted-foreground">{person.role}</p>
                 </div>
               </CardContent>
@@ -148,7 +150,7 @@ export function RememberTab({
                 >
                   <CardHeader className="flex-row items-center justify-between">
                     <Badge className={theme.badgeClass}>
-                      {flipped ? "Meaning" : "Term"} · p.{currentCard.page}
+                      {flipped ? "Meaning" : "Term"}
                     </Badge>
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <RotateCw className="h-3.5 w-3.5" />
@@ -201,12 +203,9 @@ export function RememberTab({
                       theme.dotClass,
                     )}
                   />
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className={cn("text-sm font-bold tabular-nums", theme.textClass)}>
-                      {item.year}
-                    </span>
-                    <span className="text-xs text-muted-foreground">p.{item.page}</span>
-                  </div>
+                  <span className={cn("text-sm font-bold tabular-nums", theme.textClass)}>
+                    {item.year}
+                  </span>
                   <p className="mt-0.5 text-[15px] leading-relaxed text-foreground">{item.event}</p>
                 </li>
               ))}

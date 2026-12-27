@@ -22,8 +22,8 @@ export default function TimelinePage() {
             <CardTitle>Coming soon</CardTitle>
           </div>
           <CardDescription>
-            The global Timeline tab will appear here once lessons are verified and linked. For now,
-            use the Timeline inside each verified lesson&apos;s Remember tab.
+            The global Timeline tab will appear here once all lessons are linked. For now,
+            use the Timeline inside each lesson&apos;s Remember tab.
           </CardDescription>
         </CardHeader>
         <CardContent>
