@@ -60,6 +60,7 @@ def create_session_token(user: User) -> str:
     payload = {
         "sub": str(user.id),
         "role": user.role,
+        "sv": user.session_version,
         "iat": now,
         "exp": now + timedelta(days=settings.jwt_expire_days),
     }
@@ -85,11 +86,12 @@ def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User |
     try:
         payload = decode_session_token(token)
         user_id = int(payload["sub"])
-    except (HTTPException, KeyError, ValueError):
+        token_sv = int(payload["sv"])
+    except (HTTPException, KeyError, ValueError, TypeError):
         return None
 
     user = db.scalar(select(User).where(User.id == user_id))
-    if user is None or user.is_blocked:
+    if user is None or user.is_blocked or user.session_version != token_sv:
         return None
     return user
 
@@ -106,17 +108,18 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     payload = decode_session_token(token)
     try:
         user_id = int(payload["sub"])
-    except (KeyError, ValueError) as exc:
+        token_sv = int(payload["sv"])
+    except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid session",
         ) from exc
 
     user = db.scalar(select(User).where(User.id == user_id))
-    if user is None:
+    if user is None or user.session_version != token_sv:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+            detail="Session expired or signed out",
         )
     if user.is_blocked:
         raise HTTPException(

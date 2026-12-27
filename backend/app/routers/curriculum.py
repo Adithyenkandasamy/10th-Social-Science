@@ -1,10 +1,12 @@
 from datetime import datetime
 import json
+import logging
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_settings
@@ -42,6 +44,7 @@ def _read_lesson_json(subject_slug: str, lesson_number: int) -> dict | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
+        logging.getLogger(__name__).exception("Could not read lesson file %s", path)
         return None
 
 
@@ -444,7 +447,7 @@ def update_lesson_progress(
         select(LessonProgress).where(
             LessonProgress.user_id == current_user.id,
             LessonProgress.lesson_id == lesson_row.id,
-        )
+        ).with_for_update()
     )
     if progress is None:
         progress = LessonProgress(
@@ -568,7 +571,12 @@ def update_lesson_progress(
     progress.write_pct = write_pct
     progress.total_pct = total_pct
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another save created this row first: apply this one on top of it.
+        db.rollback()
+        return update_lesson_progress(subject_slug, lesson_number, body, db, current_user)
     db.refresh(progress)
 
     return LessonProgressOut(

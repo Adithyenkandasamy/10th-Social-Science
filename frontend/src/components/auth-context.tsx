@@ -4,6 +4,8 @@ import * as React from "react";
 import { fetchCurrentUser, logoutSession, type UserProfile } from "@/lib/api";
 import { signOutFirebase } from "@/lib/firebase";
 
+const LOGOUT_EVENT_KEY = "study-signed-out-at";
+
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
@@ -35,12 +37,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refreshUser();
   }, [refreshUser]);
 
+  React.useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void refreshUser();
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === LOGOUT_EVENT_KEY) {
+        setUser(null);
+        void signOutFirebase();
+      }
+    };
+    const handleFocus = () => {
+      void refreshUser();
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [refreshUser]);
+
   const logout = React.useCallback(async () => {
+    await logoutSession();
+    await signOutFirebase();
+    setUser(null);
     try {
-      await logoutSession();
-    } finally {
-      await signOutFirebase();
-      setUser(null);
+      window.localStorage.setItem(LOGOUT_EVENT_KEY, String(Date.now()));
+    } catch {
+      // Ignore storage access restrictions
     }
   }, []);
 

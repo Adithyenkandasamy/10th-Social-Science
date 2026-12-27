@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -6,7 +6,12 @@ from app.config import get_settings
 from app.database import get_db
 from app.models.user import User
 from app.schemas.auth import AuthResponse, GoogleLoginRequest, ProfileUpdateRequest, UserOut
-from app.security import create_session_token, get_current_user, verify_firebase_google_token
+from app.security import (
+    create_session_token,
+    decode_session_token,
+    get_current_user,
+    verify_firebase_google_token,
+)
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -74,7 +79,8 @@ def google_login(
 
 
 @router.get("/me", response_model=AuthResponse)
-def get_me(current_user: User = Depends(get_current_user)) -> AuthResponse:
+def get_me(response: Response, current_user: User = Depends(get_current_user)) -> AuthResponse:
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return AuthResponse(user=UserOut.model_validate(current_user))
 
 
@@ -93,13 +99,31 @@ def update_profile(
 
 
 @router.post("/logout")
-def logout(response: Response) -> dict[str, bool]:
+def logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
     settings = get_settings()
-    response.delete_cookie(
-        key=settings.cookie_name,
-        httponly=True,
-        samesite="lax",
-        secure=settings.cookie_secure,
-        path="/",
-    )
+    token = request.cookies.get(settings.cookie_name)
+    if token:
+        try:
+            payload = decode_session_token(token)
+            user_id = int(payload["sub"])
+            user = db.scalar(select(User).where(User.id == user_id))
+            if user is not None:
+                user.session_version = (user.session_version or 1) + 1
+                db.commit()
+        except (HTTPException, KeyError, ValueError):
+            pass
+
+    for cookie_path in ("/", "/backend"):
+        response.delete_cookie(
+            key=settings.cookie_name,
+            httponly=True,
+            samesite="lax",
+            secure=settings.cookie_secure,
+            path=cookie_path,
+        )
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return {"ok": True}

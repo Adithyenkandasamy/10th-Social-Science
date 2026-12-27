@@ -30,9 +30,9 @@ export async function signInWithGooglePopup(): Promise<string> {
 }
 
 export async function signOutFirebase(): Promise<void> {
-  if (getApps().length === 0) return;
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId) return;
   try {
-    await signOut(getAuth(getApp()));
+    await signOut(getFirebaseAuth());
   } catch {
     // Ignore Firebase client sign-out failures if session is already cleared
   }

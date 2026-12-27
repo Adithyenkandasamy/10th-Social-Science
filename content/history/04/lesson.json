@@ -1,0 +1,335 @@
+{
+  "verified": false,
+  "subject": "history",
+  "number": 4,
+  "title": "The World After World War II",
+  "page_range": {
+    "pdf_start": 46,
+    "pdf_end": 58,
+    "book_start": 40,
+    "book_end": 52
+  },
+  "sections": [
+    {
+      "title": "Introduction: New Era After World War II",
+      "page": 46,
+      "bullets": [
+        "European colonial empires began to decline, and colonies in Asia and Africa won independence.",
+        "World War II helped lead to the Communist Revolution in China.",
+        "The USA and the USSR emerged as rival superpowers, splitting the world into two blocs and starting the Cold War.",
+        "Cold War conflicts broke out in Korea, Cuba, Vietnam and West Asia.",
+        "Europe later moved toward unity from the Council of Europe to the European Union, and the Cold War ended with the fall of the Berlin Wall."
+      ]
+    },
+    {
+      "title": "China Before the Revolution",
+      "page": 46,
+      "note": "Historical note: The textbook gives 1832 and 1848 for the two Opium Wars, whereas historically the First Opium War took place in 1839-1842 and the Second in 1856-1860. Follow the textbook dates for school exams.",
+      "bullets": [
+        "The Manchu dynasty had ruled China since about 1650 through scholar-officials called mandarins from the landed gentry.",
+        "Most peasants were very poor and suffered from high rents, high taxes and shortage of land.",
+        "Major peasant revolts broke out, including the Taiping Rebellion (1850-64).",
+        "After defeats in the Opium Wars (1832 and 1848 in the textbook), China was forced to open its ports to Western powers.",
+        "In 1898 the young Emperor tried the Hundred Days of Reform, but Dowager-Empress Tzu Hsi imprisoned him and reversed them."
+      ]
+    },
+    {
+      "title": "The Chinese Revolution of 1911 and Sun Yat-sen",
+      "page": 47,
+      "image": "p47_21008.png",
+      "bullets": [
+        "After the Dowager-Empress died in 1908, a two-year-old emperor took the throne and provincial governors grew independent.",
+        "In October 1911 the local army mutinied and the revolt spread across China.",
+        "Dr. Sun Yat-sen, trained as a doctor in Hong Kong, had founded a party in Tokyo in 1905 that became the Kuomintang (National People's Party) in 1912.",
+        "His three principles were Nationalism, Democracy and People's Livelihood (with Socialism as the final goal).",
+        "Returning from the USA to Shanghai, Sun Yat-sen was elected provisional president of the new Chinese Republic."
+      ]
+    },
+    {
+      "title": "Yuan Shih-kai and the Rise of Communism",
+      "page": 47,
+      "image": "p47_21007.png",
+      "bullets": [
+        "China's unity under Yuan Shih-kai lasted four years until his death in 1916.",
+        "Afterward, China had a weak central government only in name.",
+        "After the 1917 Russian Revolution, Marxist and Leninist ideas spread among Chinese intellectuals.",
+        "In 1918 a Society for the Study of Marxism was formed at Peking University, attended by Mao Tse-tung.",
+        "Mao, born in Hunan, had briefly joined the 1911 revolutionary army before studying at Changsha and becoming a staunch Communist."
+      ]
+    },
+    {
+      "title": "Kuomintang, Chiang Kai-shek and Mao Among Peasants",
+      "page": 48,
+      "image": "p48_21018.png",
+      "bullets": [
+        "After Sun Yat-sen's death, Chiang Kai-shek led the Kuomintang, which backed landlords and capitalists.",
+        "Chiang Kai-shek removed Communists from top posts and captured Peking in 1928 to form a central government.",
+        "Meanwhile, Mao Tse-tung and Chou En-lai organized workers and peasants into the Communist army.",
+        "Mao saw the Kuomintang controlled towns, so he retreated with a few hundred Communists into the mountains for seven years.",
+        "Chiang Kai-shek's anti-Communist campaign was distracted by Japanese threats and warlord attacks."
+      ]
+    },
+    {
+      "title": "The Long March (1934)",
+      "page": 48,
+      "image": "p48_21020.png",
+      "bullets": [
+        "By 1933 Mao had full control of the Chinese Communist Party.",
+        "With Chiang Kai-shek encircling Hunan with fortified posts, Mao decided to move to safer territory.",
+        "In 1934 about 100,000 Communist soldiers set out on the Long March.",
+        "After crossing nearly 6,000 miles, only 20,000 reached northern Shensi late in 1935.",
+        "Other Communist armies joined them, and by 1937 Mao led over 10 million people."
+      ]
+    },
+    {
+      "title": "Japanese Threat and Communist Victory (1949)",
+      "page": 48,
+      "image": "p47_21010.png",
+      "bullets": [
+        "Japan occupied north Chinese provinces and used Manchuria as a military base.",
+        "Mao followed a practical policy to let Chiang Kai-shek hold the Kuomintang together against Japan, so civil fighting slowed.",
+        "After Japan surrendered in 1945, Kuomintang forces took cities, railways and Peking with heavy US military aid.",
+        "However, peasant soldiers grew unhappy, while Mao won middle-class backing by promising people's rule and an end to exploitation.",
+        "In September 1949 the People's Political Consultative Conference in Peking elected Mao Chairman of the People's Republic of China.",
+        "The United States refused to recognize the People's Republic of China in the UN for over two decades."
+      ]
+    },
+    {
+      "title": "Cold War: Containment and the Marshall Plan",
+      "page": 49,
+      "image": "p49_21028.png",
+      "bullets": [
+        "The Cold War was political, economic and ideological rivalry after World War II between the US and USSR blocs without direct warfare between them.",
+        "By 1948 the Soviets set up socialist governments across liberated Eastern Europe.",
+        "US President Truman adopted a policy of containment to stop the spread of Communism.",
+        "To prevent poverty from helping Communist parties in Western Europe, US Secretary of State George C. Marshall launched the Marshall Plan.",
+        "Sixteen European nations joined this US-funded recovery programme (administered by the ECA) until funding ended in 1951."
+      ]
+    },
+    {
+      "title": "Military Alliances: NATO, SEATO, Warsaw Pact and CENTO",
+      "page": 49,
+      "bullets": [
+        "NATO (1949) was formed by the US and Western allies (joined by Greece and Turkey in 1952, Germany in 1955) for North Atlantic security.",
+        "SEATO or the Manila Pact (1954) linked the US, UK, France, Australia, New Zealand, Thailand, the Philippines and Pakistan against Communism in Southeast Asia, without a joint standing army.",
+        "Warsaw Pact (May 14, 1955) was the Soviet-bloc military alliance of eight Eastern European nations with headquarters in Moscow; it dissolved in 1991.",
+        "CENTO started as the Baghdad Pact (1955: Turkey, Iraq, Britain, Pakistan, Iran); the US joined in 1958, and it dissolved in 1979."
+      ]
+    },
+    {
+      "title": "The Korean War (1950-1953) and the Third World",
+      "page": 50,
+      "bullets": [
+        "Korea was divided into North and South in 1945, and both sides wanted to unify the country.",
+        "In June 1950 North Korea under Kim II attacked South Korea (under Syngman Rhee) with Stalin's silent support.",
+        "The US intervened, turning the Cold War into hot fighting that lasted three years at huge human cost with no gain for the Korean people.",
+        "US-led capitalist countries were called the First World, Soviet-led communist states the Second World, and countries outside both the Third World."
+      ]
+    },
+    {
+      "title": "Non-Aligned Movement (NAM)",
+      "page": 50,
+      "bullets": [
+        "At the Bandung Conference in Indonesia (1955), newly independent Asian and African nations urged staying out of both superpower blocs and fighting colonialism.",
+        "NAM held its first summit in Belgrade in 1961 under Tito (Yugoslavia), Nasser (Egypt), Nehru (India), Nkrumah (Ghana) and Sukarno (Indonesia).",
+        "Its core principles were peaceful coexistence, peace and security, no military alliance with superpowers, and no foreign military bases.",
+        "After the Soviet Union collapsed, non-alignment lost much of its old relevance."
+      ]
+    },
+    {
+      "title": "Cuban Revolution and Missile Crisis",
+      "page": 50,
+      "image": "p50_21036.png",
+      "bullets": [
+        "After Fidel Castro took power in Cuba, US-owned oil refineries refused to process Russian oil, so Castro nationalized them.",
+        "The US stopped buying Cuban sugar, and Castro nationalized US sugar firms and ended US electricity and telephone monopolies.",
+        "In April 1961 the US backed an invasion of Cuban exiles at the Bay of Pigs and bombed Cuban airfields.",
+        "When the Kennedy government learned the USSR was secretly placing nuclear missiles in Cuba, US warships surrounded Cuba.",
+        "The crisis was defused when Soviet leader Khrushchev agreed to remove the missiles and the US promised never to invade Cuba again."
+      ]
+    },
+    {
+      "title": "Palestine Mandate, Zionism and Creation of Israel",
+      "page": 51,
+      "bullets": [
+        "After World War I, the Treaty of Versailles gave Britain mandates over Iraq, Palestine and Jordan, and France over Syria and Lebanon.",
+        "The Zionist movement, founded by Theodor Herzl (1896 pamphlet, 1897 World Zionist Organisation), sought a Jewish homeland in Palestine.",
+        "Arabs resented Jewish immigration and land purchases that evicted local peasant families.",
+        "After violent attacks by Zionist underground groups (Irgun and Stern Gang) from 1945, Britain took the dispute to the UN.",
+        "On 29 November 1947 the UN voted to partition Palestine; in 1948 fighting Israel took control while many Arabs became refugees (called the Nakbah or Catastrophe)."
+      ]
+    },
+    {
+      "title": "Suez Canal Crisis (1956)",
+      "page": 51,
+      "image": "p52_21050.png",
+      "bullets": [
+        "Colonel Nasser became President of Egypt in 1952 and nationalized the Suez Canal in 1956, hurting British interests.",
+        "On 29 October 1956 Israel invaded Egypt to open the Gulf of Aqaba and stop border raids.",
+        "On 31 October Britain and France bombed Egyptian airfields and the canal zone after Egypt refused foreign troops.",
+        "World pressure forced Britain and France to halt fighting on 6 November; Nehru of India played an important mediating role."
+      ]
+    },
+    {
+      "title": "Arab-Israeli Wars of 1967 and 1973",
+      "page": 52,
+      "image": "p52_21051.png",
+      "bullets": [
+        "Formed in 1964, the Palestine Liberation Organization (PLO) had Yasser Arafat as its chairman from 1969 and united Palestinian groups.",
+        "In May 1967 Nasser removed UN forces from Sinai and closed the Gulf of Aqaba, forming an alliance with Jordan and Iraq.",
+        "On 5 June 1967 Israel launched a sudden air strike destroying Egypt's and Syria's air forces and captured Gaza and the Sinai Peninsula in three days.",
+        "In October 1973 (Yom Kippur), Egypt (Anwar Sadat) and Syria (Hafez al-Assad) launched a surprise attack after Israel rejected a Sinai peace offer.",
+        "Israel pushed back the Arab forces; through US mediation, America strengthened its influence over West Asian oil politics."
+      ]
+    },
+    {
+      "title": "The Vietnam War (1945-1976)",
+      "page": 53,
+      "image": "p53_21060.png",
+      "bullets": [
+        "Led by Ho Chi Minh, the Viet Minh declared a republic in Hanoi after World War II and fought French colonial rule.",
+        "After the French defeat, the Geneva Conference (1954) temporarily split Vietnam into Communist North (Ho Chi Minh) and South (Bao Dai, then Ngo Dinh Diem).",
+        "By 1965 the US sent 210,000 troops and heavily bombed Vietnam, using napalm and Agent Orange.",
+        "North Vietnamese armies and the National Liberation Front resisted using guerrilla warfare and pushed South Vietnamese forces back.",
+        "All US troops left by 30 April 1975 when Saigon fell; Vietnam unified in 1976 and Saigon was renamed Ho Chi Minh City."
+      ]
+    },
+    {
+      "title": "Steps Towards the European Union",
+      "page": 54,
+      "bullets": [
+        "Western European countries sought unity to stop Franco-German wars, resist Soviet threats and build economic strength.",
+        "In May 1949 ten nations formed the Council of Europe in London with headquarters at Strasbourg.",
+        "Six nations formed the European Coal and Steel Community (ECSC) and signed the Treaty of Rome (creating the EEC / Common Market in Brussels).",
+        "The Single European Act (1 July 1987) gave foreign policy meetings a legal basis and population-weighted voting.",
+        "The Maastricht Treaty (7 February 1992) created the European Union (EU) and planned the common currency, the euro, based in Brussels."
+      ]
+    },
+    {
+      "title": "Fall of the Berlin Wall (1989) and German Reunification",
+      "page": 54,
+      "image": "p55_21075.png",
+      "bullets": [
+        "West Berlin prospered under Marshall Plan aid while East Berlin lacked prosperity and democracy, causing many Easterners to flee West.",
+        "In 1961 East Germany built the guarded Berlin Wall cutting off West Berlin from East Berlin.",
+        "As Soviet control weakened in the late 1980s, crowds gathered on 9 November 1989 and tore down the Berlin Wall.",
+        "West German Chancellor Helmut Kohl helped unite East and West Germany on 3 October 1990 and backed the Maastricht Treaty with French President Mitterrand."
+      ]
+    },
+    {
+      "title": "Disintegration of the Soviet Union (1991)",
+      "page": 55,
+      "image": "p56_21082.png",
+      "bullets": [
+        "In 1985 Mikhail Gorbachev became USSR leader and introduced Glasnost (openness) and Perestroika (economic and political restructuring).",
+        "Heavy military spending (about one-third of GDP, strained by Reagan's Star Wars programme), the 1986 Chernobyl disaster and miners' strikes weakened the USSR.",
+        "Protests broke out in Eastern Europe in 1989: regimes fell in Poland, Hungary, Czechoslovakia, Bulgaria and Romania (where Ceausescu was executed).",
+        "In August 1991 hardliners staged a coup against Gorbachev, which collapsed as reformer Boris Yeltsin rose to power in Russia.",
+        "Baltic states and 11 republics seceded (forming the CIS); Gorbachev resigned on 25 December 1991 and the USSR dissolved on 31 December 1991."
+      ]
+    }
+  ],
+  "words": [
+    {"word": "Antagonistic", "meaning": "Acting against or showing hostility", "page": 57},
+    {"word": "Wriggle out", "meaning": "To avoid doing something", "page": 57},
+    {"word": "Ascension", "meaning": "The act of rising to an important position or higher level", "page": 57},
+    {"word": "Disillusioned", "meaning": "Disappointed after finding something is not as good as hoped", "page": 57},
+    {"word": "Abstaining", "meaning": "Hold oneself back from doing something", "page": 57},
+    {"word": "Embitter", "meaning": "Make someone feel bitter or hateful", "page": 57},
+    {"word": "Incapacitated", "meaning": "Deprived of strength or ability to act", "page": 57},
+    {"word": "Bacteriological weapons", "meaning": "Harmful bacteria used as weapons of war", "page": 57},
+    {"word": "Mandarins", "meaning": "Scholar-officials from the Chinese landed gentry who ran the administration", "page": 46},
+    {"word": "Cold War", "meaning": "Post-World War II political, economic and ideological rivalry between the US and USSR without direct war", "page": 49},
+    {"word": "Glasnost", "meaning": "Gorbachev's policy of political openness and freer criticism in the USSR", "page": 55},
+    {"word": "Perestroika", "meaning": "Gorbachev's programme to restructure the Soviet economic and political system", "page": 55}
+  ],
+  "people": [
+    {"name": "Dr. Sun Yat-sen", "role": "Father of modern China; founded Kuomintang and became provisional president in 1911", "image": "p47_21008.png", "page": 47},
+    {"name": "Yuan Shih-kai", "role": "Led China's central government for four years after 1911 until his death in 1916", "image": "p47_21007.png", "page": 47},
+    {"name": "Mao Tse-tung", "role": "Chinese Communist leader who led the Long March and founded the People's Republic of China in 1949", "image": "p47_21010.png", "page": 47},
+    {"name": "Chiang Kai-shek", "role": "Leader of the Kuomintang after Sun Yat-sen who fought the Communists and captured Peking in 1928", "image": "p48_21018.png", "page": 48},
+    {"name": "Chou En-lai", "role": "Prominent Chinese Communist leader alongside Mao Tse-tung", "image": "p48_21019.png", "page": 48},
+    {"name": "Harry S. Truman", "role": "US President who followed the policy of containment of Communism", "image": "p49_21028.png", "page": 49},
+    {"name": "George C. Marshall", "role": "US Secretary of State who proposed the Marshall Plan to rebuild Western Europe", "image": "p49_21027.png", "page": 49},
+    {"name": "Fidel Castro", "role": "Cuban leader who nationalized US oil and sugar firms in Cuba", "image": "p50_21036.png", "page": 50},
+    {"name": "Yasser Arafat", "role": "Chairman of the PLO Executive Committee from 1969 and first President of Palestine in 1989", "image": "p52_21051.png", "page": 52},
+    {"name": "Anwar Sadat", "role": "President of Egypt who allied with Syria in the 1973 Arab-Israeli War", "image": "p52_21053.png", "page": 52},
+    {"name": "Hafez al-Assad", "role": "President of Syria who jointly commanded forces with Egypt in the 1973 war", "image": "p52_21052.png", "page": 52},
+    {"name": "Ho Chi Minh", "role": "Leader of the Viet Minh and President of North Vietnam", "image": "p53_21061.png", "page": 53},
+    {"name": "Mikhail Gorbachev", "role": "Last leader of the USSR who introduced Glasnost and Perestroika", "image": "p56_21082.png", "page": 56},
+    {"name": "Boris Yeltsin", "role": "President of Russia who rose to power after the failed 1991 Soviet coup", "image": "p56_21083.png", "page": 56}
+  ],
+  "timeline": [
+    {"year": "1911", "event": "Chinese Revolution breaks out; Dr. Sun Yat-sen becomes provisional president", "page": 47},
+    {"year": "1934", "event": "Mao Tse-tung starts the Long March", "page": 48},
+    {"year": "1947", "event": "UN votes to partition Palestine (29 November)", "page": 51},
+    {"year": "1949", "event": "People's Republic of China established; NATO and Council of Europe formed", "page": 49},
+    {"year": "1950", "event": "Korean War begins (June)", "page": 50},
+    {"year": "1954", "event": "SEATO (Manila Pact) signed; Geneva Conference on Vietnam", "page": 49},
+    {"year": "1955", "event": "Warsaw Pact (14 May), Baghdad Pact, and Bandung Conference", "page": 50},
+    {"year": "1956", "event": "Suez Canal Crisis", "page": 51},
+    {"year": "1961", "event": "First NAM Summit at Belgrade; Berlin Wall built", "page": 50},
+    {"year": "1967", "event": "Six-Day Arab-Israeli War (June)", "page": 52},
+    {"year": "1973", "event": "Yom Kippur Arab-Israeli War (October)", "page": 52},
+    {"year": "1976", "event": "North and South Vietnam formally united", "page": 53},
+    {"year": "1989", "event": "Fall of the Berlin Wall (9 November)", "page": 55},
+    {"year": "1991", "event": "Warsaw Pact dissolved; USSR formally dissolved (31 December)", "page": 56},
+    {"year": "1992", "event": "Maastricht Treaty creates the European Union (7 February)", "page": 54}
+  ],
+  "mcq": [
+    {"q": "Which American President followed the policy of containment of Communism?", "options": ["Woodrow Wilson", "Truman", "Theodore Roosevelt", "Franklin Roosevelt"], "answer": "Truman", "page": 57},
+    {"q": "When was People's Political Consultative Conference held in China?", "options": ["September 1959", "September 1948", "September 1954", "September 1949"], "answer": "September 1949", "page": 57},
+    {"q": "The United States and European allies formed _______ to resist any Soviet aggression in Europe.", "options": ["SEATO", "NATO", "SENTO", "Warsaw Pact"], "answer": "NATO", "page": 57},
+    {"q": "Who became the Chairman of the PLO's Executive Committee in 1969?", "options": ["Hafez al-Assad", "Yasser Arafat", "Nasser", "Saddam Hussein"], "answer": "Yasser Arafat", "page": 57},
+    {"q": "When was North and South Vietnam united?", "options": ["1975", "1976", "1973", "1974"], "answer": "1976", "page": 57},
+    {"q": "When was the Warsaw Pact dissolved?", "options": ["1979", "1989", "1990", "1991"], "answer": "1991", "page": 57}
+  ],
+  "fill": [
+    {"q": "_______ was known as the \"Father of modern China\".", "answer": "Dr. Sun Yat-sen", "accepted": ["Dr. Sun Yat-sen", "Sun Yat-sen", "Sun Yat Sen", "Dr. Sun Yat Sen"], "page": 57},
+    {"q": "In 1918, the society for the study of Marxism was formed in _______ University.", "answer": "Peking", "accepted": ["Peking", "Peking University"], "page": 57},
+    {"q": "After the death of Dr. Sun Yat Sen, the leader of the Kuomintang party was _______.", "answer": "Chiang Kai-shek", "accepted": ["Chiang Kai-shek", "Chiang Kai Shek"], "page": 57},
+    {"q": "_______ treaty is open to any Arab nation desiring peace and security in the region.", "answer": "CENTO", "accepted": ["CENTO", "Central Treaty Organization", "Baghdad Pact"], "check": true, "page": 57},
+    {"q": "The treaty of _______ provided for mandates in Turkish-Arab Empire.", "answer": "Versailles", "accepted": ["Versailles", "Treaty of Versailles"], "page": 57},
+    {"q": "Germany joined the NATO in _______.", "answer": "1955", "accepted": ["1955"], "page": 57},
+    {"q": "_______ was the Headquarters of the Council of Europe.", "answer": "Strasbourg", "accepted": ["Strasbourg"], "page": 57},
+    {"q": "_______ treaty signed on February 7, 1992 created the European Union.", "answer": "Maastricht", "accepted": ["Maastricht", "Maastricht Treaty"], "page": 57}
+  ],
+  "statements": [
+    {
+      "q": "Choose the correct statement/statements:",
+      "items": [
+        "i) In 1948 the Soviets had established socialist governments in the countries of eastern Europe that had been liberated from the Nazis by the Soviet Army.",
+        "ii) The chief objective of NATO was to preserve peace and security in the North Atlantic region.",
+        "iii) The member countries of SEATO were committed to prevent democracy from gaining ground in the region."
+      ],
+      "options": ["(ii) and (iii) are correct", "(i) and (ii) are correct", "(i) and (iii) are correct", "(i), (ii) and (iii) are correct"],
+      "answer": "(i) and (ii) are correct",
+      "page": 58
+    },
+    {
+      "q": "Assertion (A): America's Marshall Plan was for reconstruction of the war-ravaged Europe.\nReason (R): The US conceived the Marshall Plan to bring the countries in the Western Europe under its influence.",
+      "items": [],
+      "options": ["Both (A) and (R) are correct, but R is not the correct explanation of A", "Both (A) and (R) are wrong", "Both (A) and (R) are correct and R is the correct explanation of A", "(A) is wrong and (R) is correct"],
+      "answer": "Both (A) and (R) are correct and R is the correct explanation of A",
+      "check": true,
+      "page": 58
+    }
+  ],
+  "match": [
+    {"left": "Dr. Sun Yat-Sen", "right": "Kuomintung", "page": 58},
+    {"left": "Syngman Rhee", "right": "South Korea", "page": 58},
+    {"left": "Anwar Sadat", "right": "Egypt", "page": 58},
+    {"left": "Ho-Chi Minh", "right": "North Vietnam", "page": 58},
+    {"left": "Ngo Dinh Diem", "right": "South Vietnam", "page": 58}
+  ],
+  "written": [
+    {"q": "Write any three causes for the Chinese Revolution of 1911.", "marks": 2, "answer": "1. Peasant poverty due to high rents, high taxes and land shortage under Manchu rule.\n2. Humiliation and economic exploitation after defeats in the Opium Wars.\n3. Disintegration after the death of Dowager-Empress Tzu Hsi (1908), leading to the October 1911 army mutiny.", "page": 58},
+    {"q": "Write a note on Mao's Long March.", "marks": 2, "answer": "In 1934, when Chiang Kai-shek encircled Communist posts in Hunan, Mao led about 100,000 Communist soldiers on the Long March. After crossing nearly 6,000 miles, only 20,000 reached northern Shensi late in 1935, later becoming the base for Communist victory.", "page": 58},
+    {"q": "What do you know of Baghdad Pact?", "marks": 2, "answer": "Signed in 1955 by Turkey, Iraq, Great Britain, Pakistan and Iran for regional security. When the USA joined in 1958, it became known as CENTO (Central Treaty Organization). It was open to Arab nations and dissolved in 1979.", "page": 58},
+    {"q": "What was Marshall Plan?", "marks": 2, "answer": "Proposed by US Secretary of State George C. Marshall to rebuild war-torn Western Europe with American dollars (via ECA until 1951). Sixteen nations joined to restore their economies and prevent the spread of communism.", "page": 58},
+    {"q": "Write a note on Third World Countries.", "marks": 2, "answer": "After World War II, US-led capitalist nations were called the First World and Soviet-led communist states the Second World. Newly independent and non-aligned nations outside these two power blocs were known as Third World countries.", "page": 58},
+    {"q": "How was the Cuban missile crisis defused?", "marks": 2, "answer": "When US intelligence found Soviet nuclear missiles in Cuba, US warships surrounded the island. The crisis was peacefully defused when Soviet President Khrushchev agreed to withdraw the missiles on the understanding that the US would never invade Cuba again.", "page": 58},
+    {"q": "Estimate the role of Mao Tse tung in making China a communist country.", "marks": 5, "answer": "1. Joined the Marxist Study Society at Peking University in 1918 and became a staunch Communist.\n2. Organized the peasantry in rural mountains for seven years when Kuomintang held the cities.\n3. Gained party control by 1933 and led the legendary Long March (1934-35) to northern Shensi, leading over 10 million people by 1937.\n4. Adopted a practical front against Japan while winning support from peasants and the middle class.\n5. After Japan's defeat (1945) and civil war victory, established the People's Republic of China as Chairman in September 1949.", "page": 58},
+    {"q": "Narrate the history of transformation of Council of Europe into an European Union.", "marks": 5, "answer": "1. In May 1949, ten European states signed the Council of Europe in London (headquarters at Strasbourg) to prevent war and unite Western Europe.\n2. Countries formed the European Coal and Steel Community (ECSC).\n3. Six ECSC members signed the Treaty of Rome creating the European Economic Community (EEC / Common Market) in Brussels to remove trade and labour barriers.\n4. The Single European Act (1 July 1987) expanded EEC coordination and weighted voting.\n5. The Maastricht Treaty (7 February 1992) established the European Union (EU) with common monetary policy and the euro currency.", "page": 58}
+  ]
+}

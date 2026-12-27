@@ -58,14 +58,22 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const { user, logout } = useAuth();
-  const router = useRouter();
+  const [signingOut, setSigningOut] = React.useState(false);
+  const [logoutError, setLogoutError] = React.useState<string | null>(null);
   const isAdmin = user?.role === "admin";
   const inAdminWorkspace = isAdmin && pathname.startsWith("/admin");
 
   async function handleLogout() {
-    await logout();
-    onNavigate?.();
-    router.replace("/");
+    setLogoutError(null);
+    setSigningOut(true);
+    try {
+      await logout();
+      onNavigate?.();
+      window.location.replace("/");
+    } catch {
+      setLogoutError("Could not sign out. Check that the backend server is running and try again.");
+      setSigningOut(false);
+    }
   }
 
   const renderItem = (item: NavItem) => {
@@ -126,10 +134,10 @@ function SidebarContent({
             </span>
             <div className="leading-tight">
               <p className="text-[15px] font-bold tracking-tight">
-                {inAdminWorkspace ? "Admin Panel" : "Social Science"}
+                {inAdminWorkspace ? "Student Overview" : "Social Science"}
               </p>
               <p className="text-xs text-muted-foreground">
-                {inAdminWorkspace ? "10th TN · Manager" : "Class 10 · TN"}
+                {inAdminWorkspace ? "10th TN · View only" : "Class 10 · TN"}
               </p>
             </div>
           </Link>
@@ -142,7 +150,7 @@ function SidebarContent({
           <nav aria-label="Admin navigation" className="space-y-5">
             <div className="space-y-1">
               <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Management
+                Overview
               </p>
               {renderItem({
                 label: "Dashboard",
@@ -191,7 +199,7 @@ function SidebarContent({
                 <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Admin
                 </p>
-                {renderItem({ label: "Back to Admin Panel", href: "/admin", icon: ShieldCheck })}
+                {renderItem({ label: "Student Overview", href: "/admin", icon: ShieldCheck })}
               </div>
             )}
           </nav>
@@ -206,14 +214,20 @@ function SidebarContent({
               {isAdmin ? user.email : user.school || "Student"}
             </p>
           </div>
+          {logoutError && (
+            <p role="alert" className="px-2 text-xs font-medium text-red-600 dark:text-red-400">
+              {logoutError}
+            </p>
+          )}
           <Button
             variant="ghost"
             size="sm"
+            disabled={signingOut}
             onClick={handleLogout}
             className="w-full justify-start gap-2.5 px-3.5 text-muted-foreground hover:text-foreground"
           >
             <LogOut className="h-4 w-4" />
-            Sign out
+            {signingOut ? "Signing out…" : "Sign out"}
           </Button>
         </div>
       )}
@@ -278,7 +292,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </Sheet>
             <span className="text-[15px] font-bold tracking-tight">
               {user.role === "admin" && pathname.startsWith("/admin")
-                ? "Admin Panel"
+                ? "Student Overview"
                 : "10th Social Science"}
             </span>
           </div>

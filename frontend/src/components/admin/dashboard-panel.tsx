@@ -95,7 +95,7 @@ export function DashboardPanel() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admin Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Student Overview</h1>
           <p className="text-sm text-muted-foreground">
             Read-only overview of registered students, today&apos;s study activity, and hardest lessons.
           </p>

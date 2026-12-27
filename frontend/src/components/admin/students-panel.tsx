@@ -59,6 +59,7 @@ export function StudentsPanel() {
       return;
     }
     let active = true;
+    setError(null);
     setLoadingDetail(true);
     fetchAdminStudentDetail(selectedId)
       .then((res) => {
@@ -110,7 +111,11 @@ export function StudentsPanel() {
         </Button>
 
         {loadingDetail || !detail || !s ? (
-          <div className="h-56 animate-pulse rounded-2xl bg-muted/70" />
+          error && !loadingDetail ? (
+            <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>
+          ) : (
+            <div className="h-56 animate-pulse rounded-2xl bg-muted/70" />
+          )
         ) : (
           <>
             <Card>
@@ -334,7 +339,7 @@ export function StudentsPanel() {
                       ) : (
                         <Badge className="gap-1 border-emerald-500/30 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300">
                           <CheckCircle2 className="h-3 w-3" />
-                          Active
+                          {student.last_active_date ? "Active" : "Not started"}
                         </Badge>
                       )}
                     </div>
