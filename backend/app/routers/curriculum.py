@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.cache import cache_get_json, cache_set_json, invalidate_user_cache
 from app.database import get_db
 from app.models.curriculum import Lesson, LessonProgress, Subject
 from app.models.tracking import ActivityLog, DailySummary
@@ -58,10 +59,17 @@ def _lesson_json_path(subject_slug: str, lesson_number: int) -> Path:
 
 def _read_lesson_json(subject_slug: str, lesson_number: int) -> dict | None:
     path = _lesson_json_path(subject_slug, lesson_number)
+    cache_key = f"lesson:json:{path}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict):
+        return cached
     if not path.is_file():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            cache_set_json(cache_key, data, ttl_seconds=3600)
+        return data
     except (OSError, json.JSONDecodeError):
         return None
 
@@ -528,12 +536,18 @@ def list_subjects(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_optional_user),
 ) -> list[SubjectOut]:
+    uid_key = str(current_user.id) if current_user else "anon"
+    cache_key = f"subjects:{uid_key}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, list) and current_user is not None:
+        return [SubjectOut(**item) for item in cached]
+
     subjects = db.scalars(
         select(Subject).options(selectinload(Subject.lessons)).order_by(Subject.display_order)
     ).all()
     progress_map = _progress_map_for_user(db, current_user)
 
-    return [
+    out = [
         SubjectOut(
             id=subject.id,
             slug=subject.slug,
@@ -546,6 +560,9 @@ def list_subjects(
         )
         for subject in subjects
     ]
+    if current_user is not None:
+        cache_set_json(cache_key, [item.model_dump() for item in out], ttl_seconds=120)
+    return out
 
 
 @router.get("/subjects/{slug}", response_model=SubjectDetailOut)
@@ -554,10 +571,17 @@ def get_subject(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_optional_user),
 ) -> SubjectDetailOut:
+    clean_slug = slug.strip().lower()
+    uid_key = str(current_user.id) if current_user else "anon"
+    cache_key = f"subject:{uid_key}:{clean_slug}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict) and current_user is not None:
+        return SubjectDetailOut(**cached)
+
     subject = db.scalar(
         select(Subject)
         .options(selectinload(Subject.lessons))
-        .where(Subject.slug == slug.strip().lower())
+        .where(Subject.slug == clean_slug)
     )
     if subject is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
@@ -565,7 +589,7 @@ def get_subject(
     progress_map = _progress_map_for_user(db, current_user)
     ordered_lessons = sorted(subject.lessons, key=lambda item: item.lesson_number)
 
-    return SubjectDetailOut(
+    out = SubjectDetailOut(
         id=subject.id,
         slug=subject.slug,
         name=subject.name,
@@ -579,6 +603,9 @@ def get_subject(
             for lesson in ordered_lessons
         ],
     )
+    if current_user is not None:
+        cache_set_json(cache_key, out.model_dump(), ttl_seconds=120)
+    return out
 
 
 @router.get("/lessons", response_model=list[LessonSummaryOut])
@@ -1214,6 +1241,7 @@ def update_lesson_progress(
     db.commit()
     db.refresh(progress)
     db.refresh(current_user)
+    invalidate_user_cache(current_user.id, slug)
 
     return LessonProgressOut(
         lesson_id=progress.lesson_id,
@@ -1231,6 +1259,11 @@ def get_home_overview(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> HomeOut:
+    cache_key = f"home:{current_user.id}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict):
+        return HomeOut(**cached)
+
     today = today_ist()
     subjects = db.scalars(
         select(Subject).options(selectinload(Subject.lessons)).order_by(Subject.display_order)
@@ -1320,7 +1353,7 @@ def get_home_overview(
         for subject in subjects
     ]
 
-    return HomeOut(
+    out = HomeOut(
         points=int(current_user.points or 0),
         streak_days=streak_days,
         active_dates=active_dates,
@@ -1331,6 +1364,8 @@ def get_home_overview(
         recently_studied=recently_studied,
         subjects=subject_list,
     )
+    cache_set_json(cache_key, out.model_dump(), ttl_seconds=120)
+    return out
 
 
 def _build_mixed_test(lesson_data: dict) -> tuple[list[TestQuestionOut], dict[str, tuple[str, str]]]:
@@ -1524,6 +1559,7 @@ def submit_lesson_test(
     progress.five_mark_state = json.dumps(five_mark_state)
     db.commit()
     db.refresh(current_user)
+    invalidate_user_cache(current_user.id, slug)
 
     total = len(questions)
     return TestSubmitResultOut(

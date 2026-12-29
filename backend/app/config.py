@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str
+    redis_url: str = "redis://127.0.0.1:6379/0"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     jwt_secret: str
     firebase_project_id: str

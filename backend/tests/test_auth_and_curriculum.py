@@ -10,6 +10,7 @@ from unittest.mock import patch
 _TEST_DB_FILE = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 _TEST_DB_FILE.close()
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_FILE.name}"
+os.environ["REDIS_URL"] = ""
 os.environ["JWT_SECRET"] = "test-only-jwt-secret-key-at-least-32-bytes"
 os.environ["FIREBASE_PROJECT_ID"] = "test-project-id"
 os.environ["ADMIN_EMAIL"] = "admin@example.edu"
@@ -20,6 +21,7 @@ import pytest  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
+import app.cache as app_cache  # noqa: E402
 import app.routers.curriculum as curriculum_router  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
@@ -35,6 +37,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 
 @pytest.fixture()
 def client(tmp_path: Path, monkeypatch):
+    app_cache.reset_cache_client()
     temp_content = tmp_path / "content"
     shutil.copytree(curriculum_router.CONTENT_ROOT, temp_content)
     monkeypatch.setattr(curriculum_router, "CONTENT_ROOT", temp_content)
@@ -792,3 +795,83 @@ def test_points_first_try_retry_no_minus_home_test_and_four_maps(client: TestCli
     assert home_data["streak_days"] >= 1
     assert len(home_data["today_tasks"]) == 3
     assert len(home_data["recently_studied"]) >= 1
+
+
+def test_redis_caching_hit_and_invalidation(client: TestClient):
+    class FakeRedis:
+        def __init__(self):
+            self.store: dict[str, str] = {}
+            self.gets = 0
+            self.sets = 0
+            self.deletes = 0
+
+        def ping(self):
+            return True
+
+        def get(self, key: str):
+            self.gets += 1
+            return self.store.get(key)
+
+        def set(self, key: str, value: str, ex: int | None = None):
+            self.sets += 1
+            self.store[key] = value
+            return True
+
+        def delete(self, *keys: str):
+            self.deletes += 1
+            for k in keys:
+                self.store.pop(k, None)
+            return len(keys)
+
+    fake = FakeRedis()
+    app_cache.set_cache_client_for_tests(fake)
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["redis"] == "connected"
+
+    login_res = _login(client, "firebase-cache-1", "cache@example.edu", "Cache User")
+    uid = login_res.json()["user"]["id"]
+
+    # First /home populates cache
+    h1 = client.get("/home")
+    assert h1.status_code == 200
+    assert h1.json()["points"] == 0
+    assert f"home:{uid}" in fake.store
+
+    # Second /home hits cache directly
+    sets_before = fake.sets
+    h2 = client.get("/home")
+    assert h2.status_code == 200
+    assert fake.sets == sets_before
+
+    # Earning points via Lesson 1 progress invalidates home:{uid}
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+    mcq0 = l1["mcq"][0]
+    p_res = client.post(
+        "/lessons/history/1/progress",
+        json={"practice_answer": {"question_id": mcq0["id"], "kind": "mcq", "answer": mcq0["answer"]}},
+    )
+    assert p_res.status_code == 200
+    assert p_res.json()["points_delta"] == 10
+    assert f"home:{uid}" not in fake.store
+
+    # Next /home gets fresh 10 points from DB and re-caches
+    h3 = client.get("/home")
+    assert h3.status_code == 200
+    assert h3.json()["points"] == 10
+    assert f"home:{uid}" in fake.store
+
+    # Same cache invalidation behavior for maps
+    m1 = client.get("/maps")
+    assert m1.status_code == 200
+    assert f"maps:list:{uid}" in fake.store
+
+    tn = client.get("/maps/tamil_nadu").json()
+    first_place = tn["places"][0]["id"]
+    client.post("/maps/tamil_nadu/check", json={"action": "test", "place_id": first_place, "tapped_id": first_place})
+    assert f"maps:list:{uid}" not in fake.store
+
+    app_cache.reset_cache_client()

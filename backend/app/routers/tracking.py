@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.cache import invalidate_user_cache
 from app.database import get_db
 from app.models.curriculum import Lesson, Subject
 from app.models.tracking import ActivityLog, DailySummary
@@ -182,5 +183,6 @@ def record_activity(
 
     summary.streak_qualified = (summary.sections_completed >= 1) or (summary.questions_answered >= 10)
     db.commit()
+    invalidate_user_cache(current_user.id, body.subject.strip().lower() if body.subject else None)
 
     return _build_summary_out(db, current_user.id, today)

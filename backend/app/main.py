@@ -7,6 +7,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.cache import redis_status
 from app.config import get_settings
 from app.database import SessionLocal, get_db
 from app.routers.admin import router as admin_router
@@ -82,6 +83,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_router, prefix="/api", include_in_schema=False)
     app.include_router(auth_router, prefix="/api", include_in_schema=False)
     app.include_router(curriculum_router, prefix="/api", include_in_schema=False)
+    app.include_router(maps_router, prefix="/api", include_in_schema=False)
     app.include_router(tracking_router, prefix="/api", include_in_schema=False)
 
     @app.get("/health")
@@ -100,7 +102,7 @@ def create_app() -> FastAPI:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Database tables missing; run: uv run alembic upgrade head",
             )
-        return {"status": "ok", "database": "connected"}
+        return {"status": "ok", "database": "connected", "redis": redis_status()}
 
     return app
 

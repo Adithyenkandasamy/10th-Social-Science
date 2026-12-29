@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.cache import cache_get_json, cache_set_json, invalidate_map_cache
 from app.database import get_db
 from app.models.user import User
 from app.points import award_points, record_daily_item
@@ -25,10 +26,16 @@ MAP_ORDER = ["world", "india_political", "india_rivers_lakes", "tamil_nadu"]
 def _read_map_json(map_id: str) -> dict:
     if map_id not in MAP_ORDER:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Map not found")
+    cache_key = f"map:static:{map_id}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict):
+        return cached
     path = MAPS_ROOT / f"{map_id}.json"
     if not path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Map data missing")
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    cache_set_json(cache_key, data, ttl_seconds=3600)
+    return data
 
 
 def _parse_user_maps(raw: str | None) -> dict[str, dict]:
@@ -55,6 +62,11 @@ def _map_progress_for(state: dict[str, dict], map_id: str) -> dict:
 
 @router.get("", response_model=list[MapSummaryOut])
 def list_maps(current_user: User = Depends(get_current_user)) -> list[MapSummaryOut]:
+    cache_key = f"maps:list:{current_user.id}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, list):
+        return [MapSummaryOut(**item) for item in cached]
+
     user_maps = _parse_user_maps(current_user.global_map_state)
     out: list[MapSummaryOut] = []
     for map_id in MAP_ORDER:
@@ -72,6 +84,7 @@ def list_maps(current_user: User = Depends(get_current_user)) -> list[MapSummary
                 tested_count=len(set(prog["correct_ids"])),
             )
         )
+    cache_set_json(cache_key, [item.model_dump() for item in out], ttl_seconds=120)
     return out
 
 
@@ -80,10 +93,15 @@ def get_map_detail(
     map_id: str,
     current_user: User = Depends(get_current_user),
 ) -> MapDetailOut:
+    cache_key = f"map:detail:{current_user.id}:{map_id}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict):
+        return MapDetailOut(**cached)
+
     data = _read_map_json(map_id)
     user_maps = _parse_user_maps(current_user.global_map_state)
     prog = _map_progress_for(user_maps, map_id)
-    return MapDetailOut(
+    res = MapDetailOut(
         id=data["id"],
         title=data["title"],
         subtitle=data.get("subtitle", ""),
@@ -97,6 +115,8 @@ def get_map_detail(
             attempts=prog["attempts"],
         ),
     )
+    cache_set_json(cache_key, res.model_dump(), ttl_seconds=120)
+    return res
 
 
 @router.post("/{map_id}/check", response_model=MapCheckResponse)
@@ -147,6 +167,7 @@ def check_map_place(
     current_user.global_map_state = json.dumps(user_maps)
     db.commit()
     db.refresh(current_user)
+    invalidate_map_cache(current_user.id, map_id)
 
     return MapCheckResponse(
         map_id=map_id,

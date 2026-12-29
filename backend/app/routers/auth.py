@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.cache import invalidate_user_cache
 from app.config import get_settings
 from app.database import get_db
 from app.models.user import User
@@ -84,6 +85,7 @@ def get_me(response: Response, current_user: User = Depends(get_current_user)) -
     return AuthResponse(user=UserOut.model_validate(current_user))
 
 
+@router.post("/onboarding", response_model=AuthResponse)
 @router.patch("/profile", response_model=AuthResponse)
 def update_profile(
     body: ProfileUpdateRequest,
@@ -95,6 +97,7 @@ def update_profile(
     current_user.onboarding_completed = True
     db.commit()
     db.refresh(current_user)
+    invalidate_user_cache(current_user.id)
     return AuthResponse(user=UserOut.model_validate(current_user))
 
 
