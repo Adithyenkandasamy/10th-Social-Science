@@ -51,6 +51,10 @@ class LessonProgress(Base):
     written_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     remember_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     map_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    points_awarded: Mapped[str] = mapped_column(Text, nullable=False, default="{}", server_default="{}")
+    one_mark_studied: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    two_mark_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}", server_default="{}")
+    five_mark_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}", server_default="{}")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

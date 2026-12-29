@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,9 +9,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.models.curriculum import Lesson, LessonProgress, Subject
-from app.models.tracking import ActivityLog
+from app.models.tracking import ActivityLog, DailySummary
 from app.models.user import User
+from app.points import award_points, record_daily_item, today_ist
 from app.schemas.curriculum import (
+    FiveMarkStateOut,
+    HomeOut,
+    HomeRecentLessonOut,
+    HomeTaskOut,
     LessonProgressOut,
     LessonProgressUpdate,
     LessonSummaryOut,
@@ -23,6 +28,12 @@ from app.schemas.curriculum import (
     StarDetailsOut,
     SubjectDetailOut,
     SubjectOut,
+    TestPaperOut,
+    TestQuestionOut,
+    TestQuestionResultOut,
+    TestSubmitRequest,
+    TestSubmitResultOut,
+    TwoMarkStateOut,
     WrittenItemStateOut,
 )
 from app.security import get_current_user, get_optional_user
@@ -259,7 +270,12 @@ def _parse_written_state(raw: str | None, lesson_data: dict | None = None) -> di
 
 
 def _parse_remember_state(raw: str | None) -> dict:
-    state = {"timeline_explored": [], "timeline_order_done": False}
+    state = {
+        "timeline_explored": [],
+        "timeline_match_done": False,
+        "timeline_order_done": False,
+        "timeline_attempts": {},
+    }
     if not raw:
         return state
     try:
@@ -268,14 +284,18 @@ def _parse_remember_state(raw: str | None) -> dict:
             explored = parsed.get("timeline_explored", [])
             if isinstance(explored, list):
                 state["timeline_explored"] = sorted({str(x) for x in explored if isinstance(x, str) and x})
+            state["timeline_match_done"] = bool(parsed.get("timeline_match_done", False))
             state["timeline_order_done"] = bool(parsed.get("timeline_order_done", False))
+            attempts = parsed.get("timeline_attempts", {})
+            if isinstance(attempts, dict):
+                state["timeline_attempts"] = {str(k): int(v) for k, v in attempts.items()}
     except (json.JSONDecodeError, ValueError, TypeError):
         pass
     return state
 
 
 def _parse_map_state(raw: str | None) -> dict:
-    state = {"checked_ids": [], "correct_ids": [], "completed": False}
+    state = {"checked_ids": [], "correct_ids": [], "attempts": {}, "completed": False}
     if not raw:
         return state
     try:
@@ -285,10 +305,69 @@ def _parse_map_state(raw: str | None) -> dict:
                 vals = parsed.get(field, [])
                 if isinstance(vals, list):
                     state[field] = sorted({str(x) for x in vals if isinstance(x, str) and x})
+            attempts = parsed.get("attempts", {})
+            if isinstance(attempts, dict):
+                state["attempts"] = {str(k): int(v) for k, v in attempts.items()}
             state["completed"] = bool(parsed.get("completed", False))
     except (json.JSONDecodeError, ValueError, TypeError):
         pass
     return state
+
+
+def _parse_two_mark_state(raw: str | None) -> dict:
+    state = {"flashcards_known": [], "bowl_solved": [], "bowl_attempts": {}}
+    if not raw:
+        return state
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            for field in ("flashcards_known", "bowl_solved"):
+                vals = parsed.get(field, [])
+                if isinstance(vals, list):
+                    state[field] = sorted({str(x) for x in vals if isinstance(x, str) and x})
+            attempts = parsed.get("bowl_attempts", {})
+            if isinstance(attempts, dict):
+                state["bowl_attempts"] = {str(k): int(v) for k, v in attempts.items()}
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return state
+
+
+def _parse_five_mark_state(raw: str | None) -> dict:
+    state = {
+        "studied_ids": [],
+        "match_done": [],
+        "choose_done": [],
+        "arrange_done": [],
+        "attempts": {},
+    }
+    if not raw:
+        return state
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            for field in ("studied_ids", "match_done", "choose_done", "arrange_done"):
+                vals = parsed.get(field, [])
+                if isinstance(vals, list):
+                    state[field] = sorted({str(x) for x in vals if isinstance(x, str) and x})
+            attempts = parsed.get("attempts", {})
+            if isinstance(attempts, dict):
+                state["attempts"] = {str(k): int(v) for k, v in attempts.items()}
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return state
+
+
+def _parse_points_awarded(raw: str | None) -> dict[str, int]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            return {str(k): int(v) for k, v in parsed.items() if isinstance(k, str)}
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return {}
 
 
 def _extract_revision_ids(practice_state: dict, written_state: dict[str, dict]) -> list[str]:
@@ -527,13 +606,18 @@ def _serialize_progress_dict(
     lesson_data: dict,
     progress: LessonProgress | None,
     answered_keys_today: list[str] | None = None,
+    points_delta: int = 0,
+    user_points: int = 0,
 ) -> dict:
     done_sec = _parse_completed_sections(progress.completed_sections if progress else "[]", lesson_data)
     done_cards = _parse_completed_flashcards(progress.completed_flashcards if progress else "[]", lesson_data)
     practice_dict = _parse_practice_state(progress.practice_state if progress else None, lesson_data)
     written_dict = _parse_written_state(progress.written_state if progress else None, lesson_data)
+    two_mark_dict = _parse_two_mark_state(getattr(progress, "two_mark_state", None) if progress else None)
+    five_mark_dict = _parse_five_mark_state(getattr(progress, "five_mark_state", None) if progress else None)
     remember_dict = _parse_remember_state(progress.remember_state if progress else None)
     map_dict = _parse_map_state(progress.map_state if progress else None)
+    points_map = _parse_points_awarded(getattr(progress, "points_awarded", None) if progress else None)
 
     if progress is not None:
         learn_pct, remember_pct, practice_pct, write_pct, total_pct, stars, star_details = _compute_metrics(
@@ -559,14 +643,20 @@ def _serialize_progress_dict(
         "star_details": StarDetailsOut.model_validate(star_details).model_dump(),
         "completed_sections": done_sec,
         "completed_flashcards": done_cards,
+        "one_mark_studied": bool(getattr(progress, "one_mark_studied", False)) if progress else False,
         "practice_state": practice_out,
         "written_state": {
             k: WrittenItemStateOut.model_validate(v).model_dump()
             for k, v in written_dict.items()
         },
+        "two_mark_state": TwoMarkStateOut.model_validate(two_mark_dict).model_dump(),
+        "five_mark_state": FiveMarkStateOut.model_validate(five_mark_dict).model_dump(),
         "remember_state": RememberStateOut.model_validate(remember_dict).model_dump(),
         "map_state": MapStateOut.model_validate(map_dict).model_dump(),
         "revision_items": _extract_revision_ids(practice_dict, written_dict),
+        "points_awarded": points_map,
+        "points_delta": points_delta,
+        "user_points": user_points,
     }
     if answered_keys_today is not None:
         out["answered_keys_today"] = answered_keys_today
@@ -663,7 +753,12 @@ def get_lesson_content(
 
     return {
         **data,
-        "progress": _serialize_progress_dict(data, progress, answered_keys_today=answered_keys_today),
+        "progress": _serialize_progress_dict(
+            data,
+            progress,
+            answered_keys_today=answered_keys_today,
+            user_points=int(current_user.points or 0),
+        ),
     }
 
 
@@ -721,8 +816,15 @@ def update_lesson_progress(
             written_state="{}",
             remember_state="{}",
             map_state="{}",
+            points_awarded="{}",
+            one_mark_studied=False,
+            two_mark_state="{}",
+            five_mark_state="{}",
         )
         db.add(progress)
+
+    points_awarded = _parse_points_awarded(getattr(progress, "points_awarded", None))
+    points_delta = 0
 
     sections = lesson_data.get("sections", [])
     section_ids_ordered = [_item_id("sec", s, i) for i, s in enumerate(sections)]
@@ -732,12 +834,17 @@ def update_lesson_progress(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Section ID not found in lesson")
         if body.completed_section_id not in done_section_ids:
             done_section_ids.append(body.completed_section_id)
+        record_daily_item(db, current_user.id, lesson_row.id, "section", body.completed_section_id, True)
     elif body.completed_section_index is not None:
         if body.completed_section_index >= len(sections):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Section index out of range")
         sid = section_ids_ordered[body.completed_section_index]
         if sid not in done_section_ids:
             done_section_ids.append(sid)
+        record_daily_item(db, current_user.id, lesson_row.id, "section", sid, True)
+
+    if body.one_mark_studied is not None:
+        progress.one_mark_studied = bool(body.one_mark_studied)
 
     words = lesson_data.get("words", [])
     word_by_id = {_item_id("word", w, i): _item_id("word", w, i) for i, w in enumerate(words)}
@@ -786,11 +893,14 @@ def update_lesson_progress(
             is_correct = pa.answer == qitem.get("right")
 
         prev = practice_state["answers"].get(pa.question_id, {})
+        prior_attempts = int(prev.get("attempts", 0))
         practice_state["answers"][pa.question_id] = {
             "answer": pa.answer,
             "correct": is_correct,
-            "attempts": int(prev.get("attempts", 0)) + 1,
+            "attempts": prior_attempts + 1,
         }
+        points_delta += award_points(points_awarded, f"practice:{pa.question_id}", is_correct, prior_attempts)
+        record_daily_item(db, current_user.id, lesson_row.id, "question", f"p:{pa.question_id}", is_correct)
         # Mirror to legacy index maps cleanly for compatibility
         if pa.kind == "mcq":
             practice_state["mcq"][str(idx)] = pa.answer
@@ -945,6 +1055,63 @@ def update_lesson_progress(
             entry["completed"] = False
         written_state[qid] = entry
 
+    two_mark_state = _parse_two_mark_state(getattr(progress, "two_mark_state", None))
+    if body.two_mark_action is not None:
+        tm = body.two_mark_action
+        if tm.question_id not in written_by_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Written question ID not found")
+        if tm.mode == "flashcard":
+            if tm.question_id not in two_mark_state["flashcards_known"]:
+                two_mark_state["flashcards_known"].append(tm.question_id)
+        else:
+            prior = int(two_mark_state["bowl_attempts"].get(tm.question_id, 0))
+            two_mark_state["bowl_attempts"][tm.question_id] = prior + 1
+            points_delta += award_points(points_awarded, f"2m-bowl:{tm.question_id}", tm.is_correct, prior)
+            record_daily_item(db, current_user.id, lesson_row.id, "question", f"2m:{tm.question_id}", tm.is_correct)
+            if tm.is_correct:
+                if tm.question_id not in two_mark_state["bowl_solved"]:
+                    two_mark_state["bowl_solved"].append(tm.question_id)
+                entry = written_state.get(
+                    tm.question_id,
+                    {"revealed_points": [], "arranged": False, "trick_shown": False, "status": None, "completed": False, "draft": "", "revealed": False},
+                )
+                entry["completed"] = True
+                entry["status"] = "got_it"
+                written_state[tm.question_id] = entry
+
+    five_mark_state = _parse_five_mark_state(getattr(progress, "five_mark_state", None))
+    if body.five_mark_action is not None:
+        fm = body.five_mark_action
+        if fm.question_id not in written_by_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Written question ID not found")
+        if fm.step == "studied":
+            if fm.question_id not in five_mark_state["studied_ids"]:
+                five_mark_state["studied_ids"].append(fm.question_id)
+        else:
+            attempt_key = f"{fm.question_id}:{fm.step}"
+            prior = int(five_mark_state["attempts"].get(attempt_key, 0))
+            five_mark_state["attempts"][attempt_key] = prior + 1
+            points_delta += award_points(points_awarded, f"5m:{attempt_key}", fm.is_correct, prior)
+            record_daily_item(db, current_user.id, lesson_row.id, "question", f"5m:{attempt_key}", fm.is_correct)
+            if fm.is_correct:
+                target_list = five_mark_state[f"{fm.step}_done"]
+                if fm.question_id not in target_list:
+                    target_list.append(fm.question_id)
+                if (
+                    fm.question_id in five_mark_state["match_done"]
+                    and fm.question_id in five_mark_state["choose_done"]
+                    and fm.question_id in five_mark_state["arrange_done"]
+                ):
+                    entry = written_state.get(
+                        fm.question_id,
+                        {"revealed_points": [], "arranged": False, "trick_shown": False, "status": None, "completed": False, "draft": "", "revealed": False},
+                    )
+                    entry["arranged"] = True
+                    entry["trick_shown"] = True
+                    entry["completed"] = True
+                    entry["status"] = "got_it"
+                    written_state[fm.question_id] = entry
+
     remember_state = _parse_remember_state(progress.remember_state)
     timeline_list = lesson_data.get("timeline", [])
     valid_tl_ids = {_item_id("tl", t, i) for i, t in enumerate(timeline_list)}
@@ -953,8 +1120,22 @@ def update_lesson_progress(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Timeline ID not found")
         if body.timeline_explored_id not in remember_state["timeline_explored"]:
             remember_state["timeline_explored"].append(body.timeline_explored_id)
-    if body.timeline_order_done is True:
-        remember_state["timeline_order_done"] = True
+    if body.timeline_match_done is not None:
+        prior = int(remember_state["timeline_attempts"].get("match", 0))
+        remember_state["timeline_attempts"]["match"] = prior + 1
+        ok = body.timeline_match_correct if body.timeline_match_correct is not None else bool(body.timeline_match_done)
+        points_delta += award_points(points_awarded, "tl:match", ok, prior)
+        record_daily_item(db, current_user.id, lesson_row.id, "question", "tl:match", ok)
+        if body.timeline_match_done and ok:
+            remember_state["timeline_match_done"] = True
+    if body.timeline_order_done is not None:
+        prior = int(remember_state["timeline_attempts"].get("order", 0))
+        remember_state["timeline_attempts"]["order"] = prior + 1
+        ok = body.timeline_order_correct if body.timeline_order_correct is not None else bool(body.timeline_order_done)
+        points_delta += award_points(points_awarded, "tl:order", ok, prior)
+        record_daily_item(db, current_user.id, lesson_row.id, "question", "tl:order", ok)
+        if body.timeline_order_done and ok:
+            remember_state["timeline_order_done"] = True
 
     map_state = _parse_map_state(progress.map_state)
     map_locations = (lesson_data.get("map") or {}).get("locations", []) if isinstance(lesson_data.get("map"), dict) else []
@@ -962,12 +1143,15 @@ def update_lesson_progress(
     if body.map_check is not None:
         if body.map_check.location_id not in valid_map_ids:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Map location ID not found")
+        prior_map_attempts = int(map_state["attempts"].get(body.map_check.location_id, 0))
+        map_state["attempts"][body.map_check.location_id] = prior_map_attempts + 1
+        map_ok = body.map_check.tapped_id == body.map_check.location_id
+        points_delta += award_points(points_awarded, f"lmap:{body.map_check.location_id}", map_ok, prior_map_attempts)
+        record_daily_item(db, current_user.id, lesson_row.id, "question", f"lmap:{body.map_check.location_id}", map_ok)
+
         if body.map_check.location_id not in map_state["checked_ids"]:
             map_state["checked_ids"].append(body.map_check.location_id)
-        if (
-            body.map_check.tapped_id == body.map_check.location_id
-            and body.map_check.location_id not in map_state["correct_ids"]
-        ):
+        if map_ok and body.map_check.location_id not in map_state["correct_ids"]:
             map_state["correct_ids"].append(body.map_check.location_id)
         if valid_map_ids and valid_map_ids.issubset(set(map_state["checked_ids"])):
             map_state["completed"] = True
@@ -1009,12 +1193,18 @@ def update_lesson_progress(
         map_state,
     )
 
+    if points_delta > 0:
+        current_user.points = int(current_user.points or 0) + points_delta
+
     progress.completed_sections = json.dumps(done_section_ids)
     progress.completed_flashcards = json.dumps(done_flashcard_ids)
     progress.practice_state = json.dumps(practice_state)
     progress.written_state = json.dumps(written_state)
+    progress.two_mark_state = json.dumps(two_mark_state)
+    progress.five_mark_state = json.dumps(five_mark_state)
     progress.remember_state = json.dumps(remember_state)
     progress.map_state = json.dumps(map_state)
+    progress.points_awarded = json.dumps(points_awarded)
     progress.learn_pct = learn_pct
     progress.remember_pct = remember_pct
     progress.practice_pct = practice_pct
@@ -1023,8 +1213,324 @@ def update_lesson_progress(
 
     db.commit()
     db.refresh(progress)
+    db.refresh(current_user)
 
     return LessonProgressOut(
         lesson_id=progress.lesson_id,
-        **_serialize_progress_dict(lesson_data, progress),
+        **_serialize_progress_dict(
+            lesson_data,
+            progress,
+            points_delta=points_delta,
+            user_points=int(current_user.points or 0),
+        ),
+    )
+
+
+@router.get("/home", response_model=HomeOut)
+def get_home_overview(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> HomeOut:
+    today = today_ist()
+    subjects = db.scalars(
+        select(Subject).options(selectinload(Subject.lessons)).order_by(Subject.display_order)
+    ).all()
+    progress_rows = db.scalars(
+        select(LessonProgress)
+        .options(selectinload(LessonProgress.lesson).selectinload(Lesson.subject))
+        .where(LessonProgress.user_id == current_user.id)
+        .order_by(LessonProgress.updated_at.desc())
+    ).all()
+    progress_map = {row.lesson_id: row for row in progress_rows}
+
+    summary_rows = db.scalars(
+        select(DailySummary)
+        .where(DailySummary.user_id == current_user.id)
+        .order_by(DailySummary.study_date.desc())
+    ).all()
+    by_date = {row.study_date: row for row in summary_rows}
+    today_row = by_date.get(today)
+
+    streak_days = 0
+    cursor = today if (today_row and today_row.streak_qualified) else today - timedelta(days=1)
+    while cursor in by_date and by_date[cursor].streak_qualified:
+        streak_days += 1
+        cursor -= timedelta(days=1)
+
+    active_dates = sorted(
+        row.study_date.isoformat()
+        for row in summary_rows
+        if row.streak_qualified and row.study_date.year == today.year and row.study_date.month == today.month
+    )
+
+    today_secs = today_row.sections_completed if today_row else 0
+    today_qs = today_row.questions_answered if today_row else 0
+    today_mins = today_row.minutes_spent if today_row else 0
+
+    today_tasks = [
+        HomeTaskOut(
+            id="task-learn",
+            title="Read 2 Learn sections",
+            done=today_secs >= 2,
+            progress_text=f"{min(today_secs, 2)}/2 sections",
+        ),
+        HomeTaskOut(
+            id="task-questions",
+            title="Answer 5 practice or map questions",
+            done=today_qs >= 5,
+            progress_text=f"{min(today_qs, 5)}/5 questions",
+        ),
+        HomeTaskOut(
+            id="task-streak",
+            title="Keep today's study streak active",
+            done=bool(today_row and today_row.streak_qualified),
+            progress_text="Done" if (today_row and today_row.streak_qualified) else "1 section or 3 questions",
+        ),
+    ]
+
+    recently_studied: list[HomeRecentLessonOut] = []
+    for row in progress_rows[:4]:
+        lesson = row.lesson
+        subj = lesson.subject
+        data = _read_lesson_json(subj.slug, lesson.lesson_number)
+        if not data:
+            continue
+        recently_studied.append(
+            HomeRecentLessonOut(
+                subject=subj.slug,
+                subject_name=subj.name,
+                lesson_number=lesson.lesson_number,
+                title=lesson.title,
+                total_pct=row.total_pct,
+                stars=_compute_stars_for_row(data, row),
+            )
+        )
+
+    subject_list = [
+        SubjectOut(
+            id=subject.id,
+            slug=subject.slug,
+            name=subject.name,
+            color_token=subject.color_token,
+            display_order=subject.display_order,
+            lesson_count=len(subject.lessons),
+            published_count=_count_available(subject.slug, subject.lessons),
+            completion_pct=_compute_subject_completion(subject.lessons, progress_map),
+        )
+        for subject in subjects
+    ]
+
+    return HomeOut(
+        points=int(current_user.points or 0),
+        streak_days=streak_days,
+        active_dates=active_dates,
+        today_minutes=today_mins,
+        today_sections=today_secs,
+        today_questions=today_qs,
+        today_tasks=today_tasks,
+        recently_studied=recently_studied,
+        subjects=subject_list,
+    )
+
+
+def _build_mixed_test(lesson_data: dict) -> tuple[list[TestQuestionOut], dict[str, tuple[str, str]]]:
+    questions: list[TestQuestionOut] = []
+    answer_key: dict[str, tuple[str, str]] = {}
+
+    for i, item in enumerate(lesson_data.get("mcq", [])[:6]):
+        qid = _item_id("mcq", item, i)
+        questions.append(
+            TestQuestionOut(
+                id=qid,
+                kind="mcq",
+                prompt=item["q"],
+                options=list(item.get("options", [])),
+                page=int(item.get("page", 0)),
+            )
+        )
+        answer_key[qid] = (item["answer"], item.get("explanation", ""))
+
+    for i, item in enumerate(lesson_data.get("fill", [])[:5]):
+        opts = list(item.get("options") or [])
+        if not opts:
+            continue
+        qid = _item_id("fill", item, i)
+        questions.append(
+            TestQuestionOut(
+                id=qid,
+                kind="fill",
+                prompt=item["q"],
+                options=opts,
+                page=int(item.get("page", 0)),
+            )
+        )
+        answer_key[qid] = (item["answer"], item.get("explanation", ""))
+
+    for i, item in enumerate(lesson_data.get("statements", [])[:2]):
+        qid = _item_id("stmt", item, i)
+        questions.append(
+            TestQuestionOut(
+                id=qid,
+                kind="stmt",
+                prompt=item["q"],
+                items=list(item.get("items", [])),
+                options=list(item.get("options", [])),
+                page=int(item.get("page", 0)),
+            )
+        )
+        answer_key[qid] = (item["answer"], item.get("explanation", ""))
+
+    match_list = lesson_data.get("match", [])
+    if len(match_list) >= 3:
+        all_rights = [m["right"] for m in match_list]
+        for i, m in enumerate(match_list[:4]):
+            qid = _item_id("match", m, i)
+            opts = [m["right"]] + [r for r in all_rights if r != m["right"]][:3]
+            questions.append(
+                TestQuestionOut(
+                    id=qid,
+                    kind="match",
+                    prompt=f"Match: {m['left']}",
+                    options=sorted(opts),
+                    page=int(m.get("page", 0)),
+                )
+            )
+            answer_key[qid] = (m["right"], m.get("explanation", ""))
+
+    tl_list = lesson_data.get("timeline", [])
+    distinct_years: list[dict] = []
+    seen_y: set[str] = set()
+    for t in tl_list:
+        yr = str(t.get("year", "")).strip()
+        if yr and yr not in seen_y:
+            seen_y.add(yr)
+            distinct_years.append(t)
+    if len(distinct_years) >= 4:
+        all_yrs = [t["year"] for t in distinct_years[:8]]
+        for i, t in enumerate(distinct_years[:3]):
+            qid = _item_id("tl", t, i)
+            opts = [t["year"]] + [y for y in all_yrs if y != t["year"]][:3]
+            questions.append(
+                TestQuestionOut(
+                    id=qid,
+                    kind="timeline",
+                    prompt=f"Which year fits this event? \"{t['event']}\"",
+                    options=sorted(opts),
+                    page=int(t.get("page", 0)),
+                )
+            )
+            answer_key[qid] = (t["year"], f"{t['year']}: {t['event']}")
+
+    return questions, answer_key
+
+
+@router.get("/test/{subject_slug}/{lesson_number}", response_model=TestPaperOut)
+def get_lesson_test(
+    subject_slug: str,
+    lesson_number: int,
+    current_user: User = Depends(get_current_user),
+) -> TestPaperOut:
+    slug = subject_slug.strip().lower()
+    data = _require_lesson_data(slug, lesson_number)
+    questions, _ = _build_mixed_test(data)
+    return TestPaperOut(
+        subject=slug,
+        lesson_number=lesson_number,
+        lesson_title=data.get("title", f"Lesson {lesson_number}"),
+        questions=questions,
+    )
+
+
+@router.post("/test/{subject_slug}/{lesson_number}/submit", response_model=TestSubmitResultOut)
+def submit_lesson_test(
+    subject_slug: str,
+    lesson_number: int,
+    body: TestSubmitRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TestSubmitResultOut:
+    slug = subject_slug.strip().lower()
+    data = _require_lesson_data(slug, lesson_number)
+    questions, answer_key = _build_mixed_test(data)
+
+    lesson_row = db.scalar(
+        select(Lesson)
+        .join(Subject)
+        .where(Subject.slug == slug, Lesson.lesson_number == lesson_number)
+    )
+    if lesson_row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson record not found")
+
+    progress = db.scalar(
+        select(LessonProgress).where(
+            LessonProgress.user_id == current_user.id,
+            LessonProgress.lesson_id == lesson_row.id,
+        )
+    )
+    if progress is None:
+        progress = LessonProgress(
+            user_id=current_user.id,
+            lesson_id=lesson_row.id,
+            completed_sections="[]",
+            completed_flashcards="[]",
+            practice_state="{}",
+            written_state="{}",
+            remember_state="{}",
+            map_state="{}",
+            points_awarded="{}",
+            one_mark_studied=False,
+            two_mark_state="{}",
+            five_mark_state="{}",
+        )
+        db.add(progress)
+
+    points_awarded = _parse_points_awarded(getattr(progress, "points_awarded", None))
+    five_mark_state = _parse_five_mark_state(getattr(progress, "five_mark_state", None))
+    test_attempts: dict = five_mark_state["attempts"]
+    chosen_map = {a.id: a.answer for a in body.answers}
+
+    results: list[TestQuestionResultOut] = []
+    score = 0
+    total_delta = 0
+
+    for q in questions:
+        correct_ans, expl = answer_key[q.id]
+        chosen = chosen_map.get(q.id, "")
+        is_ok = chosen == correct_ans
+        if is_ok:
+            score += 1
+        tkey = f"test:{q.id}"
+        prior = int(test_attempts.get(tkey, 0))
+        test_attempts[tkey] = prior + 1
+        pts = award_points(points_awarded, tkey, is_ok, prior)
+        total_delta += pts
+        record_daily_item(db, current_user.id, lesson_row.id, "question", tkey, is_ok)
+        results.append(
+            TestQuestionResultOut(
+                id=q.id,
+                prompt=q.prompt,
+                chosen=chosen,
+                correct_answer=correct_ans,
+                is_correct=is_ok,
+                explanation=expl,
+                points_earned=pts,
+            )
+        )
+
+    if total_delta > 0:
+        current_user.points = int(current_user.points or 0) + total_delta
+
+    progress.points_awarded = json.dumps(points_awarded)
+    progress.five_mark_state = json.dumps(five_mark_state)
+    db.commit()
+    db.refresh(current_user)
+
+    total = len(questions)
+    return TestSubmitResultOut(
+        score=score,
+        total=total,
+        pct=round((score / total) * 100) if total > 0 else 0,
+        points_delta=total_delta,
+        user_points=int(current_user.points or 0),
+        results=results,
     )

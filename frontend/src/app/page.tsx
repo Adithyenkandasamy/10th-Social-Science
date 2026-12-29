@@ -2,183 +2,149 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { BookOpen, CalendarClock, CheckCircle2, MapPinned, Sparkles } from "lucide-react";
+import { BookOpen, CalendarClock, CheckCircle2, Compass, Globe2, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-context";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { loginWithGoogleToken } from "@/lib/api";
-import { signInWithGooglePopup } from "@/lib/firebase";
 
-const SUBJECT_PILLS = [
-  { name: "History", dot: "bg-amber-500", tint: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25" },
-  { name: "Geography", dot: "bg-emerald-500", tint: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25" },
-  { name: "Civics", dot: "bg-blue-500", tint: "bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/25" },
-  { name: "Economics", dot: "bg-purple-500", tint: "bg-purple-500/10 text-purple-800 dark:text-purple-300 border-purple-500/25" },
-];
-
-export default function IntroPage() {
+export default function LandingPage() {
   const router = useRouter();
-  const { user, loading, setUser } = useAuth();
+  const { user, loading, signInWithGoogle } = useAuth();
   const [signingIn, setSigningIn] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (loading || !user) return;
-    if (user.role === "admin") {
-      router.replace("/admin");
-      return;
-    }
-    router.replace(user.onboarding_completed ? "/overview" : "/onboarding");
+    router.replace(user.onboarding_completed ? "/home" : "/onboarding");
   }, [loading, user, router]);
 
   async function handleGoogleLogin() {
     setError(null);
     setSigningIn(true);
     try {
-      const idToken = await signInWithGooglePopup();
-      const loggedInUser = await loginWithGoogleToken(idToken);
-      setUser(loggedInUser);
-      if (loggedInUser.role === "admin") {
-        router.replace("/admin");
-      } else {
-        router.replace(loggedInUser.onboarding_completed ? "/overview" : "/onboarding");
-      }
+      const profile = await signInWithGoogle();
+      router.replace(profile.onboarding_completed ? "/home" : "/onboarding");
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Could not sign in with Google. Please try again.";
-      setError(message);
+      setError(err instanceof Error ? err.message : "Could not sign in with Google.");
     } finally {
       setSigningIn(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card">
-            <BookOpen className="h-4 w-4" />
+    <div className="min-h-screen bg-[#F7F8FC] text-[#1E2A4A]">
+      <header className="border-b border-[#E2E7F3] bg-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#4F46E5] text-white">
+              <Compass className="h-5 w-5" />
+            </div>
+            <span className="text-base font-bold tracking-tight">10th Social Science</span>
+          </div>
+          <span className="rounded-full bg-[#EEF0FA] px-3.5 py-1 text-xs font-semibold text-[#4F46E5]">
+            Tamil Nadu State Board · Class 10
           </span>
-          <span className="text-[15px] font-bold tracking-tight">10th Social Science</span>
         </div>
-        <ThemeToggle />
       </header>
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-10 px-5 pb-16 pt-6 sm:px-8 sm:pt-12">
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.9fr]"
-        >
-          <div className="space-y-6">
-            <Badge className="w-fit border border-border bg-card text-foreground">
-              Tamil Nadu State Board · Class 10 · English Medium
-            </Badge>
-
-            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl sm:leading-[1.12]">
-              Social Science, structured so you never feel lost.
-            </h1>
-
-            <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
-              Everything you need to understand, remember, and practice History, Geography, Civics,
-              and Economics in one calm workspace without flipping through heavy pages.
-            </p>
-
-            <div className="flex flex-wrap gap-2.5">
-              {SUBJECT_PILLS.map((pill) => (
-                <span
-                  key={pill.name}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium ${pill.tint}`}
-                >
-                  <span className={`h-2 w-2 rounded-full ${pill.dot}`} aria-hidden="true" />
-                  {pill.name}
-                </span>
-              ))}
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <Button
-                size="lg"
-                onClick={handleGoogleLogin}
-                disabled={signingIn || loading}
-                className="w-full gap-3 sm:w-auto"
-              >
-                <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="currentColor"
-                    d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
-                  />
-                </svg>
-                {signingIn ? "Signing you in…" : "Continue with Google"}
-              </Button>
-
-              {error && (
-                <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
-                  {error}
-                </p>
-              )}
-
-              <p className="text-sm text-muted-foreground">
-                All lessons stay open. Your progress, daily streak, and revision schedule are saved
-                automatically.
-              </p>
-            </div>
+      <main className="mx-auto grid max-w-6xl grid-cols-12 items-center gap-12 px-8 py-16">
+        <section className="col-span-7 space-y-6">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E7F3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#4F46E5]">
+            <Sparkles className="h-3.5 w-3.5" />
+            Made for students who want simple, clear steps
           </div>
 
-          <Card className="p-2">
-            <CardContent className="space-y-5 p-5 sm:p-6">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Inside your study space
-                </p>
-                <h2 className="text-xl font-semibold">Built for clear daily progress</h2>
-              </div>
+          <h1 className="text-5xl font-bold leading-tight tracking-tight text-[#1E2A4A]">
+            Learn 10th Social Science in small, easy pieces.
+          </h1>
 
-              <ul className="space-y-4">
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <div>
-                    <p className="font-medium">Learn step by step</p>
-                    <p className="text-sm text-muted-foreground">
-                      Short sections, word meanings, story flow, and quick checks after each part.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <div>
-                    <p className="font-medium">Remember & practice</p>
-                    <p className="text-sm text-muted-foreground">
-                      Flashcards, 2-mark and 5-mark answer guides, and spaced revision for weak areas.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" />
-                  <div>
-                    <p className="font-medium">Timelines & map practice</p>
-                    <p className="text-sm text-muted-foreground">
-                      Dedicated Timeline, Maps, and Old Questions tabs ready when you need them.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <MapPinned className="mt-0.5 h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
-                  <div>
-                    <p className="font-medium">Works on phone and laptop</p>
-                    <p className="text-sm text-muted-foreground">
-                      Calm light and dark modes with crisp, readable text.
-                    </p>
-                  </div>
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-        </motion.section>
+          <p className="max-w-xl text-lg leading-relaxed text-[#5B6785]">
+            No heavy walls of textbook text. Study short bullet points with audio, learn 1-mark,
+            2-mark, and 5-mark answers step by step, practice timelines by ordering events, and
+            explore India and Tamil Nadu maps interactively.
+          </p>
+
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <span className="rounded-full bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-bold text-[#B45309]">
+              History
+            </span>
+            <span className="rounded-full bg-[#CCFBF1] px-3.5 py-1.5 text-xs font-bold text-[#0F766E]">
+              Geography
+            </span>
+            <span className="rounded-full bg-[#DBEAFE] px-3.5 py-1.5 text-xs font-bold text-[#2563EB]">
+              Civics
+            </span>
+            <span className="rounded-full bg-[#EDE9FE] px-3.5 py-1.5 text-xs font-bold text-[#7C3AED]">
+              Economics
+            </span>
+          </div>
+
+          <div className="space-y-3 pt-2">
+            <button
+              type="button"
+              disabled={signingIn || loading}
+              onClick={handleGoogleLogin}
+              className="inline-flex h-12 cursor-pointer items-center gap-3 rounded-xl bg-[#4F46E5] px-7 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#4338CA] disabled:opacity-60"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#FFFFFF"
+                  d="M21.35 11.1h-9.17v2.98h5.27c-.23 1.49-1.71 4.37-5.27 4.37-3.17 0-5.76-2.62-5.76-5.85s2.59-5.85 5.76-5.85c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.8 4.23 14.7 3.3 12.18 3.3 7.11 3.3 3 7.41 3 12.5s4.11 9.2 9.18 9.2c5.3 0 8.82-3.73 8.82-8.98 0-.6-.06-1.06-.15-1.62z"
+                />
+              </svg>
+              <span>{signingIn ? "Signing in..." : "Continue with Google"}</span>
+            </button>
+            {error && (
+              <p role="alert" className="text-sm font-medium text-[#E5484D]">
+                {error}
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section className="col-span-5 space-y-4 rounded-2xl border border-[#E2E7F3] bg-white p-7 shadow-sm">
+          <h2 className="text-lg font-bold text-[#1E2A4A]">How every lesson works</h2>
+
+          <div className="space-y-4">
+            <div className="flex items-start gap-3.5 rounded-xl bg-[#F7F8FC] p-4">
+              <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-[#4F46E5]" />
+              <div>
+                <p className="text-sm font-bold text-[#1E2A4A]">1. Learn &amp; Listen</p>
+                <p className="mt-0.5 text-sm text-[#5B6785]">
+                  Short bullet points, glossary words, and a Listen button on every point.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 rounded-xl bg-[#F7F8FC] p-4">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" />
+              <div>
+                <p className="text-sm font-bold text-[#1E2A4A]">2. 1-Mark, 2-Mark &amp; 5-Mark Steps</p>
+                <p className="mt-0.5 text-sm text-[#5B6785]">
+                  Study answers first, fill missing words from a bowl, and match or arrange key points.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 rounded-xl bg-[#F7F8FC] p-4">
+              <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-[#B45309]" />
+              <div>
+                <p className="text-sm font-bold text-[#1E2A4A]">3. Timelines, Tests &amp; Maps</p>
+                <p className="mt-0.5 text-sm text-[#5B6785]">
+                  Practice World, India, Rivers, and Tamil Nadu maps and earn 10 points per question.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 rounded-xl bg-[#FFFBEB] p-4">
+              <Globe2 className="mt-0.5 h-5 w-5 shrink-0 text-[#F59E0B]" />
+              <div>
+                <p className="text-sm font-bold text-[#1E2A4A]">Points Without Stress</p>
+                <p className="mt-0.5 text-sm text-[#5B6785]">
+                  +10 on first try, +5 after retry, never negative points, and a daily streak calendar.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );

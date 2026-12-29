@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -17,6 +17,8 @@ class User(Base):
     is_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     onboarding_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     session_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    points: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    global_map_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}", server_default="{}")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -5,7 +5,19 @@ export interface UserProfile {
   school: string | null;
   role: "student" | "admin" | string;
   onboarding_completed: boolean;
+  points: number;
   created_at: string;
+}
+
+export interface SubjectSummary {
+  id: number;
+  slug: string;
+  name: string;
+  color_token: string;
+  display_order: number;
+  lesson_count: number;
+  published_count: number;
+  completion_pct: number;
 }
 
 export interface LessonSummary {
@@ -22,18 +34,7 @@ export interface LessonSummary {
   practice_pct: number;
   write_pct: number;
   total_pct: number;
-  stars?: number;
-}
-
-export interface SubjectSummary {
-  id: number;
-  slug: string;
-  name: string;
-  color_token: "amber" | "green" | "blue" | "purple" | string;
-  display_order: number;
-  lesson_count: number;
-  published_count: number;
-  completion_pct: number;
+  stars: number;
 }
 
 export interface SubjectDetail extends SubjectSummary {
@@ -47,7 +48,6 @@ export interface LessonSection {
   note?: string;
   image?: string | null;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonWord {
@@ -55,7 +55,6 @@ export interface LessonWord {
   word: string;
   meaning: string;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonPerson {
@@ -64,7 +63,6 @@ export interface LessonPerson {
   role: string;
   image: string | null;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonTimelineItem {
@@ -73,7 +71,6 @@ export interface LessonTimelineItem {
   event: string;
   order?: number;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonMcq {
@@ -83,7 +80,6 @@ export interface LessonMcq {
   answer: string;
   explanation?: string;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonFill {
@@ -94,7 +90,6 @@ export interface LessonFill {
   accepted?: string[];
   explanation?: string;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonStatement {
@@ -105,7 +100,6 @@ export interface LessonStatement {
   answer: string;
   explanation?: string;
   page: number;
-  check?: boolean;
   note?: string;
 }
 
@@ -115,7 +109,6 @@ export interface LessonMatch {
   right: string;
   explanation?: string;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonWrittenPoint {
@@ -131,7 +124,6 @@ export interface LessonWritten {
   points?: LessonWrittenPoint[];
   memory_trick?: string;
   page: number;
-  check?: boolean;
 }
 
 export interface LessonMapLocation {
@@ -150,11 +142,6 @@ export interface LessonMapData {
   locations: LessonMapLocation[];
 }
 
-export interface PracticeFillEntry {
-  text: string;
-  checked: boolean;
-}
-
 export interface PracticeAnswerEntry {
   answer: string;
   correct: boolean;
@@ -162,35 +149,35 @@ export interface PracticeAnswerEntry {
 }
 
 export interface PracticeState {
-  answers?: Record<string, PracticeAnswerEntry>;
-  need_again?: string[];
-  mcq: Record<string, string>;
-  fill: Record<string, PracticeFillEntry>;
-  stmt: Record<string, string>;
-  match: Record<string, string>;
-  match_checked: boolean;
+  answers: Record<string, PracticeAnswerEntry>;
+  need_again: string[];
 }
 
-export interface WrittenItemState {
-  revealed_points?: string[];
-  arranged?: boolean;
-  trick_shown?: boolean;
-  status?: "got_it" | "need_again" | null;
-  completed: boolean;
-  draft: string;
-  revealed: boolean;
+export interface TwoMarkState {
+  flashcards_known: string[];
+  bowl_solved: string[];
+  bowl_attempts: Record<string, number>;
 }
 
-export type WrittenStateMap = Record<string, WrittenItemState>;
+export interface FiveMarkState {
+  studied_ids: string[];
+  match_done: string[];
+  choose_done: string[];
+  arrange_done: string[];
+  attempts: Record<string, number>;
+}
 
 export interface RememberState {
   timeline_explored: string[];
+  timeline_match_done: boolean;
   timeline_order_done: boolean;
+  timeline_attempts: Record<string, number>;
 }
 
 export interface MapState {
   checked_ids: string[];
   correct_ids: string[];
+  attempts: Record<string, number>;
   completed: boolean;
 }
 
@@ -200,74 +187,28 @@ export interface StarDetails {
   timeline_map: boolean;
 }
 
-export interface PracticeItemUpdatePayload {
-  kind: "mcq" | "fill" | "stmt" | "match";
-  index: number;
-  answer: string;
-  checked?: boolean;
-}
-
-export interface WrittenItemUpdatePayload {
-  index: number;
-  draft?: string;
-  revealed?: boolean;
-  completed?: boolean;
-}
-
-export interface LessonProgressUpdatePayload {
-  completed_section_id?: string;
-  completed_section_index?: number;
-  completed_flashcard_id?: string;
-  completed_flashcard?: string;
-  practice_answer?: {
-    question_id: string;
-    kind: "mcq" | "fill" | "stmt" | "match";
-    answer: string;
-    is_correct?: boolean;
-    need_again?: boolean;
-  };
-  practice_items?: PracticeItemUpdatePayload[];
-  match_checked?: boolean;
-  written_progress?: {
-    question_id: string;
-    revealed_point_id?: string;
-    arranged?: boolean;
-    trick_shown?: boolean;
-    status?: "got_it" | "need_again";
-  };
-  written_item?: WrittenItemUpdatePayload;
-  timeline_explored_id?: string;
-  timeline_order_done?: boolean;
-  map_check?: {
-    location_id: string;
-    tapped_id: string;
-  };
-  need_again_update?: {
-    item_id: string;
-    need_again: boolean;
-  };
-}
-
 export interface LessonProgressState {
   learn_pct: number;
   remember_pct: number;
   practice_pct: number;
   write_pct: number;
   total_pct: number;
-  stars?: number;
-  star_details?: StarDetails;
-  completed_sections?: string[];
-  completed_flashcards?: string[];
-  practice_state?: PracticeState;
-  written_state?: WrittenStateMap;
-  remember_state?: RememberState;
-  map_state?: MapState;
-  revision_items?: string[];
-  answered_keys_today?: string[];
+  stars: number;
+  star_details: StarDetails;
+  completed_sections: string[];
+  completed_flashcards: string[];
+  one_mark_studied: boolean;
+  practice_state: PracticeState;
+  two_mark_state: TwoMarkState;
+  five_mark_state: FiveMarkState;
+  remember_state: RememberState;
+  map_state: MapState;
+  points_awarded: Record<string, number>;
+  points_delta: number;
+  user_points: number;
 }
 
 export interface LessonDetail {
-  verified?: boolean;
   subject: string;
   number: number;
   title: string;
@@ -285,179 +226,122 @@ export interface LessonDetail {
   progress: LessonProgressState;
 }
 
-export interface RevisionItem {
+export interface HomeTask {
+  id: string;
+  title: string;
+  done: boolean;
+  progress_text: string;
+}
+
+export interface HomeRecentLesson {
   subject: string;
   subject_name: string;
   lesson_number: number;
-  lesson_title: string;
-  item_id: string;
-  item_type: "practice" | "written";
-  label: string;
+  title: string;
+  total_pct: number;
+  stars: number;
 }
 
-export interface DailySummary {
-  study_date: string;
-  minutes_spent: number;
-  sections_completed: number;
-  questions_answered: number;
-  questions_correct: number;
-  score_pct: number | null;
-  streak_qualified: boolean;
+export interface HomeOverview {
+  points: number;
   streak_days: number;
   active_dates: string[];
+  today_minutes: number;
+  today_sections: number;
+  today_questions: number;
+  today_tasks: HomeTask[];
+  recently_studied: HomeRecentLesson[];
+  subjects: SubjectSummary[];
 }
 
-function resolveApiBase(): string {
-  // In the browser, use Next.js same-origin rewrite (/backend -> FastAPI) so httpOnly cookies
-  // and requests never break across localhost vs 127.0.0.1 or CORS preflights.
-  if (typeof window !== "undefined") {
-    return "/backend";
-  }
-  const configured = process.env.NEXT_PUBLIC_API_URL?.trim() || "http://127.0.0.1:8000";
-  return configured.replace(/\/+$/, "");
+export type MapId = "world" | "india_political" | "india_rivers_lakes" | "tamil_nadu";
+
+export interface MapPlace {
+  id: string;
+  name: string;
+  category: string;
+  lessons: string[];
+  lat: number;
+  lon: number;
+  x: number;
+  y: number;
+  fact: string;
+  page: number;
 }
 
-export function lessonImageUrl(subject: string, number: number, filename: string): string {
-  return `${resolveApiBase()}/lessons/${encodeURIComponent(subject)}/${number}/images/${encodeURIComponent(filename)}`;
+export interface MapSummary {
+  id: MapId;
+  title: string;
+  subtitle: string;
+  source: string;
+  place_count: number;
+  learned_count: number;
+  tested_count: number;
 }
 
-export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
+export interface MapDetail {
+  id: MapId;
+  title: string;
+  subtitle: string;
+  source: string;
+  viewBox: { width: number; height: number };
+  bounds: { lonMin: number; lonMax: number; latMin: number; latMax: number };
+  places: MapPlace[];
+  progress: {
+    learned_ids: string[];
+    correct_ids: string[];
+    attempts: Record<string, number>;
+  };
 }
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const base = resolveApiBase();
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const res = await fetch(`${base}${normalizedPath}`, {
-    ...init,
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-  });
-
-  if (!res.ok) {
-    let message = `Request failed (${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") {
-        message = data.detail;
-      }
-    } catch {
-      // Ignore JSON parse errors on error responses
-    }
-    throw new ApiError(message, res.status);
-  }
-
-  return res.json() as Promise<T>;
+export interface MapCheckResponse {
+  map_id: string;
+  action: "learn" | "test";
+  place_id: string;
+  tapped_id: string | null;
+  correct: boolean;
+  points_delta: number;
+  user_points: number;
+  progress: {
+    learned_ids: string[];
+    correct_ids: string[];
+    attempts: Record<string, number>;
+  };
 }
 
-export async function loginWithGoogleToken(idToken: string): Promise<UserProfile> {
-  const data = await apiFetch<{ user: UserProfile }>("/auth/google", {
-    method: "POST",
-    body: JSON.stringify({ id_token: idToken }),
-  });
-  return data.user;
+export interface TestQuestion {
+  id: string;
+  kind: "mcq" | "fill" | "stmt" | "match" | "timeline";
+  prompt: string;
+  items: string[];
+  options: string[];
+  page: number;
 }
 
-export async function fetchCurrentUser(): Promise<UserProfile | null> {
-  try {
-    const data = await apiFetch<{ user: UserProfile }>("/auth/me");
-    return data.user;
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) {
-      return null;
-    }
-    throw err;
-  }
-}
-
-export async function updateStudentProfile(payload: { name: string; school: string }): Promise<UserProfile> {
-  const data = await apiFetch<{ user: UserProfile }>("/auth/profile", {
-    method: "PATCH",
-    body: JSON.stringify(payload),
-  });
-  return data.user;
-}
-
-export async function logoutSession(): Promise<void> {
-  await apiFetch<{ ok: boolean }>("/auth/logout", {
-    method: "POST",
-  });
-}
-
-export async function fetchSubjects(): Promise<SubjectSummary[]> {
-  return apiFetch<SubjectSummary[]>("/subjects");
-}
-
-export async function fetchSubjectDetail(slug: string): Promise<SubjectDetail> {
-  return apiFetch<SubjectDetail>(`/subjects/${encodeURIComponent(slug)}`);
-}
-
-export async function fetchLessonDetail(subject: string, number: number): Promise<LessonDetail> {
-  return apiFetch<LessonDetail>(`/lessons/${encodeURIComponent(subject)}/${number}`);
-}
-
-export async function saveLessonProgress(
-  subject: string,
-  number: number,
-  payload: LessonProgressUpdatePayload,
-): Promise<LessonProgressState & { lesson_id: number }> {
-  return apiFetch<LessonProgressState & { lesson_id: number }>(
-    `/lessons/${encodeURIComponent(subject)}/${number}/progress`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function recordTrackingActivity(payload: {
-  subject?: string;
-  lesson_number?: number;
-  kind: "minutes" | "section" | "question";
-  amount?: number;
-  correct_count?: number;
-  item_key?: string;
-  item_keys?: string[];
-  item_correct?: boolean[];
-}): Promise<DailySummary> {
-  return apiFetch<DailySummary>("/tracking/activity", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function fetchTodayTracking(): Promise<DailySummary> {
-  return apiFetch<DailySummary>("/tracking/today");
-}
-
-export async function fetchRevisionList(): Promise<RevisionItem[]> {
-  return apiFetch<RevisionItem[]>("/revision");
-}
-
-export interface AdminHardestLesson {
+export interface TestPaper {
   subject: string;
   lesson_number: number;
-  title: string;
-  avg_completion_pct: number;
-  accuracy_pct: number | null;
-  questions_answered: number;
+  lesson_title: string;
+  questions: TestQuestion[];
 }
 
-export interface AdminDashboard {
-  total_students: number;
-  active_today: number;
-  average_completion_pct: number;
-  available_lessons: number;
-  inactive_3_plus_count: number;
-  hardest_lessons: AdminHardestLesson[];
+export interface TestQuestionResult {
+  id: string;
+  prompt: string;
+  chosen: string;
+  correct_answer: string;
+  is_correct: boolean;
+  explanation: string;
+  points_earned: number;
+}
+
+export interface TestSubmitResult {
+  score: number;
+  total: number;
+  pct: number;
+  points_delta: number;
+  user_points: number;
+  results: TestQuestionResult[];
 }
 
 export interface AdminStudentSummary {
@@ -466,6 +350,7 @@ export interface AdminStudentSummary {
   email: string;
   school: string | null;
   onboarding_completed: boolean;
+  points: number;
   overall_completion_pct: number;
   lessons_started: number;
   today_minutes: number;
@@ -481,44 +366,151 @@ export interface AdminStudentSummary {
   created_at: string;
 }
 
-export interface AdminStudentLessonProgress {
-  lesson_id: number;
-  subject: string;
-  subject_name: string;
-  lesson_number: number;
-  title: string;
-  learn_pct: number;
-  remember_pct: number;
-  practice_pct: number;
-  write_pct: number;
-  total_pct: number;
-  updated_at: string | null;
+export interface AdminDashboard {
+  total_students: number;
+  active_today: number;
+  average_completion_pct: number;
+  available_lessons: number;
+  inactive_3_plus_count: number;
+  hardest_lessons: {
+    subject: string;
+    lesson_number: number;
+    title: string;
+    avg_completion_pct: number;
+    accuracy_pct: number | null;
+    questions_answered: number;
+  }[];
 }
 
-export interface AdminStudentDay {
-  study_date: string;
-  minutes_spent: number;
-  sections_completed: number;
-  questions_answered: number;
-  questions_correct: number;
-  score_pct: number | null;
-  streak_qualified: boolean;
+function resolveApiBase(): string {
+  if (typeof window !== "undefined") return "/backend";
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim() || "http://127.0.0.1:8000";
+  return configured.replace(/\/+$/, "");
 }
 
-export interface AdminStudentDetail {
-  student: AdminStudentSummary;
-  lessons: AdminStudentLessonProgress[];
-  recent_days: AdminStudentDay[];
+export function lessonImageUrl(subject: string, number: number, filename: string): string {
+  return `${resolveApiBase()}/lessons/${encodeURIComponent(subject)}/${number}/images/${encodeURIComponent(filename)}`;
 }
 
-export async function fetchAdminDashboard(): Promise<AdminDashboard> {
-  return apiFetch<AdminDashboard>("/admin/dashboard");
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const base = resolveApiBase();
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const res = await fetch(`${base}${normalized}`, {
+    ...init,
+    cache: "no-store",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (typeof data?.detail === "string") msg = data.detail;
+    } catch {}
+    throw new Error(msg);
+  }
+  return (await res.json()) as T;
 }
 
-export async function fetchAdminStudents(): Promise<AdminStudentSummary[]> {
-  return apiFetch<AdminStudentSummary[]>("/admin/students");
+export async function loginWithGoogleToken(idToken: string): Promise<UserProfile> {
+  const data = await apiFetch<{ user: UserProfile }>("/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ id_token: idToken }),
+  });
+  return data.user;
 }
 
-export async function fetchAdminStudentDetail(userId: number): Promise<AdminStudentDetail> {
-  return apiFetch<AdminStudentDetail>(`/admin/students/${userId}`);
+export async function fetchMe(): Promise<UserProfile> {
+  const data = await apiFetch<{ user: UserProfile }>("/auth/me");
+  return data.user;
+}
+
+export async function completeOnboarding(name: string, school: string): Promise<UserProfile> {
+  const data = await apiFetch<{ user: UserProfile }>("/auth/onboarding", {
+    method: "POST",
+    body: JSON.stringify({ name, school }),
+  });
+  return data.user;
+}
+
+export async function logoutSession(): Promise<void> {
+  await apiFetch("/auth/logout", { method: "POST" });
+}
+
+export function fetchHomeOverview(): Promise<HomeOverview> {
+  return apiFetch("/home");
+}
+
+export function fetchSubjects(): Promise<SubjectSummary[]> {
+  return apiFetch("/subjects");
+}
+
+export function fetchSubjectDetail(slug: string): Promise<SubjectDetail> {
+  return apiFetch(`/subjects/${encodeURIComponent(slug)}`);
+}
+
+export function fetchLessonDetail(subject: string, number: number): Promise<LessonDetail> {
+  return apiFetch(`/lessons/${encodeURIComponent(subject)}/${number}`);
+}
+
+export function saveLessonProgress(
+  subject: string,
+  number: number,
+  payload: Record<string, unknown>,
+): Promise<LessonProgressState> {
+  return apiFetch(`/lessons/${encodeURIComponent(subject)}/${number}/progress`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchMapsList(): Promise<MapSummary[]> {
+  return apiFetch("/maps");
+}
+
+export function fetchMapDetail(mapId: MapId): Promise<MapDetail> {
+  return apiFetch(`/maps/${encodeURIComponent(mapId)}`);
+}
+
+export function checkMapPlace(
+  mapId: MapId,
+  payload: { action: "learn" | "test"; place_id: string; tapped_id?: string },
+): Promise<MapCheckResponse> {
+  return apiFetch(`/maps/${encodeURIComponent(mapId)}/check`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchLessonTest(subject: string, number: number): Promise<TestPaper> {
+  return apiFetch(`/test/${encodeURIComponent(subject)}/${number}`);
+}
+
+export function submitLessonTest(
+  subject: string,
+  number: number,
+  answers: { id: string; answer: string }[],
+): Promise<TestSubmitResult> {
+  return apiFetch(`/test/${encodeURIComponent(subject)}/${number}/submit`, {
+    method: "POST",
+    body: JSON.stringify({ answers }),
+  });
+}
+
+export function fetchAdminDashboard(): Promise<AdminDashboard> {
+  return apiFetch("/admin/dashboard");
+}
+
+export function fetchAdminStudents(
+  search = "",
+  inactiveOnly = false,
+): Promise<AdminStudentSummary[]> {
+  const params = new URLSearchParams();
+  if (search.trim()) params.set("search", search.trim());
+  if (inactiveOnly) params.set("inactive_only", "true");
+  const qs = params.toString();
+  return apiFetch(`/admin/students${qs ? `?${qs}` : ""}`);
 }

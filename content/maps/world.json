@@ -1,0 +1,289 @@
+{
+  "id": "world",
+  "title": "World Map (WWI & WWII)",
+  "subtitle": "History Lessons 1 & 3 \u2014 Countries, Axis/Allies & Key Cities",
+  "source": "Natural Earth 1:110m Countries (Public Domain)",
+  "viewBox": {
+    "width": 1000,
+    "height": 520
+  },
+  "bounds": {
+    "lonMin": -180.0,
+    "lonMax": 180.0,
+    "latMin": -58.0,
+    "latMax": 84.0
+  },
+  "places": [
+    {
+      "id": "w-great-britain",
+      "name": "Great Britain",
+      "category": "country",
+      "lessons": [
+        "history-01",
+        "history-03"
+      ],
+      "lat": 53.9,
+      "lon": -2.0,
+      "x": 49.44,
+      "y": 21.2,
+      "fact": "Allied power; entered WWI when Germany invaded Belgium.",
+      "page": 15
+    },
+    {
+      "id": "w-germany",
+      "name": "Germany",
+      "category": "country",
+      "lessons": [
+        "history-01",
+        "history-03"
+      ],
+      "lat": 51.2,
+      "lon": 10.4,
+      "x": 52.89,
+      "y": 23.1,
+      "fact": "Main Central Power (WWI) and Axis Power (WWII).",
+      "page": 15
+    },
+    {
+      "id": "w-france",
+      "name": "France",
+      "category": "country",
+      "lessons": [
+        "history-01",
+        "history-03"
+      ],
+      "lat": 46.2,
+      "lon": 2.5,
+      "x": 50.69,
+      "y": 26.62,
+      "fact": "Allied nation west of Germany; hosted the Paris Peace Conference.",
+      "page": 15
+    },
+    {
+      "id": "w-italy",
+      "name": "Italy",
+      "category": "country",
+      "lessons": [
+        "history-01",
+        "history-03"
+      ],
+      "lat": 42.7,
+      "lon": 12.5,
+      "x": 53.47,
+      "y": 29.08,
+      "fact": "Joined Allies in WWI (book notes 1916); Axis Power in WWII.",
+      "page": 15
+    },
+    {
+      "id": "w-morocco",
+      "name": "Morocco",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 32.5,
+      "lon": -6.0,
+      "x": 48.33,
+      "y": 36.27,
+      "fact": "North African territory involved in pre-WWI Franco-German rivalry.",
+      "page": 15
+    },
+    {
+      "id": "w-turkey",
+      "name": "Turkey",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 39.2,
+      "lon": 34.0,
+      "x": 59.44,
+      "y": 31.55,
+      "fact": "Ottoman Empire heartland; later modernised by Mustafa Kemal Pasha.",
+      "page": 15
+    },
+    {
+      "id": "w-serbia",
+      "name": "Serbia",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 44.0,
+      "lon": 20.9,
+      "x": 55.81,
+      "y": 28.17,
+      "fact": "Balkan state backed by Russia against Austria-Hungary in 1914.",
+      "page": 15
+    },
+    {
+      "id": "w-bosnia",
+      "name": "Bosnia",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 44.3,
+      "lon": 17.5,
+      "x": 54.86,
+      "y": 27.96,
+      "fact": "Annexed by Austria in 1908; Sarajevo is its capital.",
+      "page": 15
+    },
+    {
+      "id": "w-greece",
+      "name": "Greece",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 39.0,
+      "lon": 22.0,
+      "x": 56.11,
+      "y": 31.69,
+      "fact": "Balkan nation on the Aegean Sea that joined the Allies in 1917.",
+      "page": 15
+    },
+    {
+      "id": "w-austria-hungary",
+      "name": "Austria-Hungary",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 47.6,
+      "lon": 16.5,
+      "x": 54.58,
+      "y": 25.63,
+      "fact": "Dual empire Central Power whose archduke was assassinated in 1914.",
+      "page": 15
+    },
+    {
+      "id": "w-bulgaria",
+      "name": "Bulgaria",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 42.7,
+      "lon": 25.3,
+      "x": 57.03,
+      "y": 29.08,
+      "fact": "Balkan country that fought alongside the Central Powers in WWI.",
+      "page": 15
+    },
+    {
+      "id": "w-rumania",
+      "name": "Rumania",
+      "category": "country",
+      "lessons": [
+        "history-01"
+      ],
+      "lat": 46.0,
+      "lon": 25.0,
+      "x": 56.94,
+      "y": 26.76,
+      "fact": "Balkan nation north of Bulgaria; joined the Allies in 1916.",
+      "page": 15
+    },
+    {
+      "id": "w-russia-moscow",
+      "name": "Moscow (USSR)",
+      "category": "city",
+      "lessons": [
+        "history-03"
+      ],
+      "lat": 55.75,
+      "lon": 37.6,
+      "x": 60.44,
+      "y": 19.89,
+      "fact": "Capital of Soviet Union (USSR); Allied Power in WWII.",
+      "page": 39
+    },
+    {
+      "id": "w-japan",
+      "name": "Japan",
+      "category": "country",
+      "lessons": [
+        "history-03"
+      ],
+      "lat": 36.2,
+      "lon": 138.3,
+      "x": 88.42,
+      "y": 33.66,
+      "fact": "Axis Power in Asia; attacked Pearl Harbour in December 1941.",
+      "page": 39
+    },
+    {
+      "id": "w-hiroshima",
+      "name": "Hiroshima",
+      "category": "city",
+      "lessons": [
+        "history-03"
+      ],
+      "lat": 34.39,
+      "lon": 132.45,
+      "x": 86.79,
+      "y": 34.94,
+      "fact": "First city hit by an atomic bomb on 6 August 1945.",
+      "page": 39
+    },
+    {
+      "id": "w-nagasaki",
+      "name": "Nagasaki",
+      "category": "city",
+      "lessons": [
+        "history-03"
+      ],
+      "lat": 32.75,
+      "lon": 129.88,
+      "x": 86.08,
+      "y": 36.09,
+      "fact": "Second Japanese city hit by an atomic bomb on 9 August 1945.",
+      "page": 39
+    },
+    {
+      "id": "w-hawaii",
+      "name": "Hawaii Island (Pearl Harbour)",
+      "category": "island",
+      "lessons": [
+        "history-03"
+      ],
+      "lat": 21.3,
+      "lon": -157.8,
+      "x": 6.17,
+      "y": 44.15,
+      "fact": "US Pacific naval base attacked by Japan on 7 December 1941.",
+      "page": 39
+    },
+    {
+      "id": "w-san-francisco",
+      "name": "San Francisco",
+      "category": "city",
+      "lessons": [
+        "history-03"
+      ],
+      "lat": 37.77,
+      "lon": -122.42,
+      "x": 15.99,
+      "y": 32.56,
+      "fact": "US city where the UN Charter was signed in 1945.",
+      "page": 39
+    },
+    {
+      "id": "w-usa",
+      "name": "United States",
+      "category": "country",
+      "lessons": [
+        "history-01",
+        "history-03"
+      ],
+      "lat": 39.8,
+      "lon": -98.6,
+      "x": 22.61,
+      "y": 31.13,
+      "fact": "Joined the Allies in both WWI (1917) and WWII (1941).",
+      "page": 39
+    }
+  ]
+}

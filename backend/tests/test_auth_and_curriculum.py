@@ -691,3 +691,104 @@ def test_fill_accepted_lists_and_clean_student_notes():
                 assert all(isinstance(ans, str) and ans.strip() for ans in fill_item["accepted"])
         for stmt in data.get("statements", []):
             assert "check: true" not in stmt.get("note", "").lower()
+
+
+def test_points_first_try_retry_no_minus_home_test_and_four_maps(client: TestClient):
+    _login(client, "firebase-pts-1", "points1@example.edu", "Points Student")
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+
+    # First-try correct MCQ -> +10 points
+    mcq0 = l1["mcq"][0]
+    r1 = client.post(
+        "/lessons/history/1/progress",
+        json={"practice_answer": {"question_id": mcq0["id"], "kind": "mcq", "answer": mcq0["answer"]}},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["points_delta"] == 10
+    assert r1.json()["user_points"] == 10
+
+    # Repeating the exact same MCQ -> +0 points (no farming)
+    r1_repeat = client.post(
+        "/lessons/history/1/progress",
+        json={"practice_answer": {"question_id": mcq0["id"], "kind": "mcq", "answer": mcq0["answer"]}},
+    )
+    assert r1_repeat.json()["points_delta"] == 0
+    assert r1_repeat.json()["user_points"] == 10
+
+    # Wrong MCQ -> 0 points (no minus), then retry right -> +5 points
+    mcq1 = l1["mcq"][1]
+    wrong_opt = next(opt for opt in mcq1["options"] if opt != mcq1["answer"])
+    r_wrong = client.post(
+        "/lessons/history/1/progress",
+        json={"practice_answer": {"question_id": mcq1["id"], "kind": "mcq", "answer": wrong_opt}},
+    )
+    assert r_wrong.json()["points_delta"] == 0
+    assert r_wrong.json()["user_points"] == 10
+
+    r_retry = client.post(
+        "/lessons/history/1/progress",
+        json={"practice_answer": {"question_id": mcq1["id"], "kind": "mcq", "answer": mcq1["answer"]}},
+    )
+    assert r_retry.json()["points_delta"] == 5
+    assert r_retry.json()["user_points"] == 15
+
+    # 2-mark bowl + 5-mark steps + timeline match
+    w2 = next(w for w in l1["written"] if w["marks"] == 2)
+    r_bowl = client.post(
+        "/lessons/history/1/progress",
+        json={"two_mark_action": {"question_id": w2["id"], "mode": "bowl", "is_correct": True}},
+    )
+    assert r_bowl.status_code == 200
+    assert r_bowl.json()["points_delta"] == 10
+
+    w5 = next(w for w in l1["written"] if w["marks"] == 5)
+    for step in ("studied", "match", "choose", "arrange"):
+        rs = client.post(
+            "/lessons/history/1/progress",
+            json={"five_mark_action": {"question_id": w5["id"], "step": step, "is_correct": True}},
+        )
+        assert rs.status_code == 200
+
+    # All 4 compulsory maps
+    maps_res = client.get("/maps")
+    assert maps_res.status_code == 200
+    map_ids = [m["id"] for m in maps_res.json()]
+    assert map_ids == ["world", "india_political", "india_rivers_lakes", "tamil_nadu"]
+
+    tn_detail = client.get("/maps/tamil_nadu")
+    assert tn_detail.status_code == 200
+    tn_places = tn_detail.json()["places"]
+    assert any(p["category"] == "sanctuary" for p in tn_places)
+
+    first_tn = tn_places[0]["id"]
+    map_hit = client.post(
+        "/maps/tamil_nadu/check",
+        json={"action": "test", "place_id": first_tn, "tapped_id": first_tn},
+    )
+    assert map_hit.status_code == 200
+    assert map_hit.json()["correct"] is True
+    assert map_hit.json()["points_delta"] == 10
+
+    # Mixed lesson test
+    test_paper = client.get("/test/history/1")
+    assert test_paper.status_code == 200
+    qs = test_paper.json()["questions"]
+    assert len(qs) >= 5
+    test_sub = client.post(
+        "/test/history/1/submit",
+        json={"answers": [{"id": qs[0]["id"], "answer": l1["mcq"][0]["answer"]}]},
+    )
+    assert test_sub.status_code == 200
+    assert test_sub.json()["score"] >= 1
+    assert test_sub.json()["points_delta"] == 10
+
+    # Home endpoint
+    home = client.get("/home")
+    assert home.status_code == 200
+    home_data = home.json()
+    assert home_data["points"] == test_sub.json()["user_points"]
+    assert home_data["streak_days"] >= 1
+    assert len(home_data["today_tasks"]) == 3
+    assert len(home_data["recently_studied"]) >= 1

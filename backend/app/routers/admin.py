@@ -85,6 +85,7 @@ def _compute_student_summary(
         email=student.email,
         school=student.school,
         onboarding_completed=student.onboarding_completed,
+        points=int(getattr(student, "points", 0) or 0),
         overall_completion_pct=overall_completion,
         lessons_started=lessons_started,
         today_minutes=today_row.minutes_spent if today_row else 0,

@@ -1,0 +1,457 @@
+{
+  "id": "india_rivers_lakes",
+  "title": "India Rivers & Lakes",
+  "subtitle": "Geography Lesson 1 \u2014 Himalayan & Peninsular Rivers and Major Lakes",
+  "source": "Survey of India Outline + Natural Earth 1:10m Rivers (Public Domain)",
+  "viewBox": {
+    "width": 800,
+    "height": 840
+  },
+  "bounds": {
+    "lonMin": 66.8,
+    "lonMax": 98.5,
+    "latMin": 5.8,
+    "latMax": 37.8
+  },
+  "places": [
+    {
+      "id": "rl-indus",
+      "name": "Indus River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 34.15,
+      "lon": 77.5,
+      "x": 33.75,
+      "y": 11.41,
+      "fact": "Himalayan river rising near Lake Manasarovar in Tibet; flows northwest through Ladakh.",
+      "page": 139
+    },
+    {
+      "id": "rl-jhelum",
+      "name": "Jhelum River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 34.08,
+      "lon": 74.8,
+      "x": 25.24,
+      "y": 11.62,
+      "fact": "Northern tributary of the Indus flowing through the Kashmir Valley and Wular Lake.",
+      "page": 139
+    },
+    {
+      "id": "rl-chenab",
+      "name": "Chenab River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 32.95,
+      "lon": 75.15,
+      "x": 26.34,
+      "y": 15.16,
+      "fact": "Major Indus tributary flowing across Jammu & Himachal Pradesh.",
+      "page": 139
+    },
+    {
+      "id": "rl-ravi",
+      "name": "Ravi River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 32.45,
+      "lon": 75.75,
+      "x": 28.23,
+      "y": 16.72,
+      "fact": "Indus tributary rising in the Kullu hills of Himachal Pradesh.",
+      "page": 139
+    },
+    {
+      "id": "rl-beas",
+      "name": "Beas River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 31.85,
+      "lon": 76.25,
+      "x": 29.81,
+      "y": 18.59,
+      "fact": "Indus tributary rising near Rohtang Pass in Himachal Pradesh.",
+      "page": 139
+    },
+    {
+      "id": "rl-sutlej",
+      "name": "Sutlej River",
+      "category": "river",
+      "lessons": [
+        "geography-01",
+        "geography-03"
+      ],
+      "lat": 31.3,
+      "lon": 76.95,
+      "x": 32.02,
+      "y": 20.31,
+      "fact": "Longest Indus tributary; feeds the Bhakra-Nangal Project.",
+      "page": 139
+    },
+    {
+      "id": "rl-ganga",
+      "name": "Ganga River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 25.43,
+      "lon": 81.85,
+      "x": 47.48,
+      "y": 38.66,
+      "fact": "India's largest river system, originating as Bhagirathi from Gangotri Glacier.",
+      "page": 139
+    },
+    {
+      "id": "rl-yamuna",
+      "name": "Yamuna River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 27.6,
+      "lon": 77.7,
+      "x": 34.38,
+      "y": 31.87,
+      "fact": "Longest right-bank tributary of the Ganga, meeting it at Prayagraj.",
+      "page": 139
+    },
+    {
+      "id": "rl-chambal",
+      "name": "Chambal River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 26.2,
+      "lon": 77.4,
+      "x": 33.44,
+      "y": 36.25,
+      "fact": "Important tributary of the Yamuna rising in Madhya Pradesh.",
+      "page": 139
+    },
+    {
+      "id": "rl-son",
+      "name": "Son River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 24.6,
+      "lon": 83.2,
+      "x": 51.74,
+      "y": 41.25,
+      "fact": "Major southern tributary of the Ganga rising near Amarkantak.",
+      "page": 139
+    },
+    {
+      "id": "rl-damodar",
+      "name": "Damodar River",
+      "category": "river",
+      "lessons": [
+        "geography-01",
+        "geography-03"
+      ],
+      "lat": 23.65,
+      "lon": 86.7,
+      "x": 62.78,
+      "y": 44.22,
+      "fact": "Flows through Jharkhand & West Bengal; known for Damodar Valley Project.",
+      "page": 139
+    },
+    {
+      "id": "rl-kosi",
+      "name": "Kosi River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 26.2,
+      "lon": 87.0,
+      "x": 63.72,
+      "y": 36.25,
+      "fact": "Northern Ganga tributary flowing through eastern Bihar.",
+      "page": 139
+    },
+    {
+      "id": "rl-brahmaputra",
+      "name": "Brahmaputra River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 26.6,
+      "lon": 92.8,
+      "x": 82.02,
+      "y": 35.0,
+      "fact": "Known as Tsangpo in Tibet and Dihang in Arunachal Pradesh before Assam.",
+      "page": 139
+    },
+    {
+      "id": "rl-luni",
+      "name": "Luni River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 25.45,
+      "lon": 72.3,
+      "x": 17.35,
+      "y": 38.59,
+      "fact": "Principal inland drainage river of Rajasthan desert.",
+      "page": 139
+    },
+    {
+      "id": "rl-sabarmati",
+      "name": "Sabarmati River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 23.05,
+      "lon": 72.58,
+      "x": 18.23,
+      "y": 46.09,
+      "fact": "West-flowing river passing through Ahmedabad to the Gulf of Khambhat.",
+      "page": 139
+    },
+    {
+      "id": "rl-mahi",
+      "name": "Mahi River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 22.9,
+      "lon": 73.7,
+      "x": 21.77,
+      "y": 46.56,
+      "fact": "West-flowing river crossing Madhya Pradesh, Rajasthan, and Gujarat.",
+      "page": 139
+    },
+    {
+      "id": "rl-narmada",
+      "name": "Narmada River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 22.25,
+      "lon": 76.2,
+      "x": 29.65,
+      "y": 48.59,
+      "fact": "Largest west-flowing Peninsular river; flows through a rift valley into Arabian Sea.",
+      "page": 139
+    },
+    {
+      "id": "rl-tapti",
+      "name": "Tapti (Tapi) River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 21.15,
+      "lon": 75.5,
+      "x": 27.44,
+      "y": 52.03,
+      "fact": "Major west-flowing Peninsular river south of Narmada.",
+      "page": 139
+    },
+    {
+      "id": "rl-mahanadi",
+      "name": "Mahanadi River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 21.1,
+      "lon": 84.3,
+      "x": 55.21,
+      "y": 52.19,
+      "fact": "East-flowing river through Chhattisgarh and Odisha; site of Hirakud Dam.",
+      "page": 139
+    },
+    {
+      "id": "rl-godavari",
+      "name": "Godavari River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 18.85,
+      "lon": 79.9,
+      "x": 41.32,
+      "y": 59.22,
+      "fact": "Longest Peninsular river (1,465 km), also called Vridha Ganga.",
+      "page": 139
+    },
+    {
+      "id": "rl-krishna",
+      "name": "Krishna River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 16.15,
+      "lon": 79.1,
+      "x": 38.8,
+      "y": 67.66,
+      "fact": "Second-longest east-flowing Peninsular river rising at Mahabaleshwar.",
+      "page": 139
+    },
+    {
+      "id": "rl-tungabhadra",
+      "name": "Tungabhadra River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 15.4,
+      "lon": 76.7,
+      "x": 31.23,
+      "y": 70.0,
+      "fact": "Major southern tributary of the Krishna river.",
+      "page": 139
+    },
+    {
+      "id": "rl-penner",
+      "name": "Pennar (Pennaru) River",
+      "category": "river",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 14.45,
+      "lon": 79.2,
+      "x": 39.12,
+      "y": 72.97,
+      "fact": "East-flowing river passing through Andhra Pradesh to the Bay of Bengal.",
+      "page": 139
+    },
+    {
+      "id": "rl-kaveri",
+      "name": "Kaveri (Cauvery) River",
+      "category": "river",
+      "lessons": [
+        "geography-01",
+        "geography-06"
+      ],
+      "lat": 11.15,
+      "lon": 77.95,
+      "x": 35.17,
+      "y": 83.28,
+      "fact": "Originates at Talakaveri (Kodagu); called Dakshin Ganga of the South.",
+      "page": 139
+    },
+    {
+      "id": "rl-vaigai",
+      "name": "Vaigai River",
+      "category": "river",
+      "lessons": [
+        "geography-01",
+        "geography-06"
+      ],
+      "lat": 9.85,
+      "lon": 78.15,
+      "x": 35.8,
+      "y": 87.34,
+      "fact": "Southern river of Tamil Nadu flowing past Madurai.",
+      "page": 139
+    },
+    {
+      "id": "rl-wular",
+      "name": "Wular Lake",
+      "category": "lake",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 34.36,
+      "lon": 74.56,
+      "x": 24.48,
+      "y": 10.75,
+      "fact": "Largest freshwater lake in India, located in Jammu & Kashmir.",
+      "page": 139
+    },
+    {
+      "id": "rl-sambhar",
+      "name": "Sambhar Salt Lake",
+      "category": "lake",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 26.92,
+      "lon": 75.08,
+      "x": 26.12,
+      "y": 34.0,
+      "fact": "India's largest inland salt lake, located in Rajasthan.",
+      "page": 139
+    },
+    {
+      "id": "rl-chilika",
+      "name": "Chilika Lake",
+      "category": "lake",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 19.72,
+      "lon": 85.32,
+      "x": 58.42,
+      "y": 56.5,
+      "fact": "Largest brackish water lagoon in India, on the Odisha coast.",
+      "page": 139
+    },
+    {
+      "id": "rl-kolleru",
+      "name": "Kolleru Lake",
+      "category": "lake",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 16.62,
+      "lon": 81.19,
+      "x": 45.39,
+      "y": 66.19,
+      "fact": "Freshwater lake located between the Godavari and Krishna deltas in Andhra Pradesh.",
+      "page": 139
+    },
+    {
+      "id": "rl-pulicat",
+      "name": "Pulicat Lake",
+      "category": "lake",
+      "lessons": [
+        "geography-01",
+        "geography-06"
+      ],
+      "lat": 13.57,
+      "lon": 80.17,
+      "x": 42.18,
+      "y": 75.72,
+      "fact": "Brackish water lagoon on the Andhra Pradesh\u2013Tamil Nadu border.",
+      "page": 139
+    },
+    {
+      "id": "rl-vembanad",
+      "name": "Vembanad Lake",
+      "category": "lake",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 9.63,
+      "lon": 76.41,
+      "x": 30.32,
+      "y": 88.03,
+      "fact": "Longest lake in India, on the Kerala coast.",
+      "page": 139
+    }
+  ]
+}

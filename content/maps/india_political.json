@@ -1,0 +1,703 @@
+{
+  "id": "india_political",
+  "title": "India Political Map (States, Dams & Places)",
+  "subtitle": "Official Survey of India boundaries \u2014 States, Dams, 1857 & National Movement Centres",
+  "source": "Survey of India / Census Boundaries via INDIAN-SHAPEFILES",
+  "viewBox": {
+    "width": 800,
+    "height": 840
+  },
+  "bounds": {
+    "lonMin": 66.8,
+    "lonMax": 98.5,
+    "latMin": 5.8,
+    "latMax": 37.8
+  },
+  "places": [
+    {
+      "id": "in-delhi",
+      "name": "Delhi",
+      "category": "history",
+      "lessons": [
+        "history-07",
+        "history-08"
+      ],
+      "lat": 28.61,
+      "lon": 77.21,
+      "x": 32.84,
+      "y": 28.72,
+      "fact": "Capital of India and major centre of the 1857 Revolt under Bahadur Shah II.",
+      "page": 79
+    },
+    {
+      "id": "in-meerut",
+      "name": "Meerut",
+      "category": "history",
+      "lessons": [
+        "history-07",
+        "history-08"
+      ],
+      "lat": 28.98,
+      "lon": 77.71,
+      "x": 34.42,
+      "y": 27.56,
+      "fact": "Town where sepoys broke out into open revolt on 10 May 1857.",
+      "page": 79
+    },
+    {
+      "id": "in-ambala",
+      "name": "Ambala",
+      "category": "history",
+      "lessons": [
+        "history-07"
+      ],
+      "lat": 30.38,
+      "lon": 76.78,
+      "x": 31.48,
+      "y": 23.19,
+      "fact": "Northern military cantonment linked with early 1857 disturbances.",
+      "page": 79
+    },
+    {
+      "id": "in-bareilly",
+      "name": "Bareilly",
+      "category": "history",
+      "lessons": [
+        "history-07"
+      ],
+      "lat": 28.37,
+      "lon": 79.43,
+      "x": 39.84,
+      "y": 29.47,
+      "fact": "Important Rohilkhand centre of the 1857 Revolt.",
+      "page": 79
+    },
+    {
+      "id": "in-agra",
+      "name": "Agra",
+      "category": "history",
+      "lessons": [
+        "history-07"
+      ],
+      "lat": 27.18,
+      "lon": 78.01,
+      "x": 35.36,
+      "y": 33.19,
+      "fact": "Major North Indian centre during the 1857 Revolt.",
+      "page": 79
+    },
+    {
+      "id": "in-lucknow",
+      "name": "Lucknow",
+      "category": "history",
+      "lessons": [
+        "history-07",
+        "history-08"
+      ],
+      "lat": 26.85,
+      "lon": 80.95,
+      "x": 44.64,
+      "y": 34.22,
+      "fact": "Awadh capital led by Begum Hazrat Mahal in 1857.",
+      "page": 79
+    },
+    {
+      "id": "in-kanpur",
+      "name": "Kanpur",
+      "category": "history",
+      "lessons": [
+        "history-07",
+        "history-08"
+      ],
+      "lat": 26.45,
+      "lon": 80.33,
+      "x": 42.68,
+      "y": 35.47,
+      "fact": "Led by Nana Sahib during the 1857 Revolt.",
+      "page": 79
+    },
+    {
+      "id": "in-gwalior",
+      "name": "Gwalior",
+      "category": "history",
+      "lessons": [
+        "history-07"
+      ],
+      "lat": 26.22,
+      "lon": 78.18,
+      "x": 35.9,
+      "y": 36.19,
+      "fact": "Stronghold captured by Rani Lakshmibai and Tantia Tope in 1858.",
+      "page": 79
+    },
+    {
+      "id": "in-jhansi",
+      "name": "Jhansi",
+      "category": "history",
+      "lessons": [
+        "history-07",
+        "history-08"
+      ],
+      "lat": 25.45,
+      "lon": 78.57,
+      "x": 37.13,
+      "y": 38.59,
+      "fact": "Led bravely by Rani Lakshmibai in the 1857 Revolt.",
+      "page": 79
+    },
+    {
+      "id": "in-allahabad",
+      "name": "Allahabad (Prayagraj)",
+      "category": "history",
+      "lessons": [
+        "history-07",
+        "history-08"
+      ],
+      "lat": 25.43,
+      "lon": 81.85,
+      "x": 47.48,
+      "y": 38.66,
+      "fact": "Major Ganga-Yamuna confluence city during 1857 & Freedom Struggle.",
+      "page": 79
+    },
+    {
+      "id": "in-banaras",
+      "name": "Banaras (Varanasi)",
+      "category": "history",
+      "lessons": [
+        "history-07"
+      ],
+      "lat": 25.32,
+      "lon": 82.97,
+      "x": 51.01,
+      "y": 39.0,
+      "fact": "Eastern UP centre during the 1857 Uprising.",
+      "page": 79
+    },
+    {
+      "id": "in-barrackpore",
+      "name": "Barrackpore",
+      "category": "history",
+      "lessons": [
+        "history-07"
+      ],
+      "lat": 22.77,
+      "lon": 88.38,
+      "x": 68.08,
+      "y": 46.97,
+      "fact": "Cantonment near Calcutta where Mangal Pandey protested in March 1857.",
+      "page": 79
+    },
+    {
+      "id": "in-amritsar",
+      "name": "Jallianwala Bagh (Amritsar)",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 31.62,
+      "lon": 74.88,
+      "x": 25.49,
+      "y": 19.31,
+      "fact": "Site of the April 13, 1919 massacre in Punjab.",
+      "page": 100
+    },
+    {
+      "id": "in-chauri-chaura",
+      "name": "Chauri Chaura",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 26.65,
+      "lon": 83.58,
+      "x": 52.93,
+      "y": 34.84,
+      "fact": "UP village whose 1922 incident led Gandhi to halt Non-Cooperation.",
+      "page": 100
+    },
+    {
+      "id": "in-champaran",
+      "name": "Champaran",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 26.65,
+      "lon": 84.91,
+      "x": 57.13,
+      "y": 34.84,
+      "fact": "Bihar indigo farmers' satyagraha led by Gandhi in 1917.",
+      "page": 100
+    },
+    {
+      "id": "in-patna",
+      "name": "Patna",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 25.61,
+      "lon": 85.14,
+      "x": 57.85,
+      "y": 38.09,
+      "fact": "Bihar capital associated with National Movement assemblies.",
+      "page": 100
+    },
+    {
+      "id": "in-ahmedabad",
+      "name": "Sabarmati Ashram (Ahmedabad)",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 23.06,
+      "lon": 72.58,
+      "x": 18.23,
+      "y": 46.06,
+      "fact": "Gandhi's ashram in Gujarat; starting point of the 1930 Dandi March.",
+      "page": 100
+    },
+    {
+      "id": "in-kheda",
+      "name": "Kheda",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 22.75,
+      "lon": 72.69,
+      "x": 18.58,
+      "y": 47.03,
+      "fact": "Site of the 1918 peasant tax-relief satyagraha in Gujarat.",
+      "page": 100
+    },
+    {
+      "id": "in-bardoli",
+      "name": "Bardoli",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 21.12,
+      "lon": 73.11,
+      "x": 19.91,
+      "y": 52.12,
+      "fact": "1928 no-tax satyagraha led by Sardar Vallabhbhai Patel.",
+      "page": 100
+    },
+    {
+      "id": "in-dandi",
+      "name": "Dandi",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 20.89,
+      "lon": 72.8,
+      "x": 18.93,
+      "y": 52.84,
+      "fact": "Gujarat coastal village where Gandhi broke the salt law on 6 April 1930.",
+      "page": 100
+    },
+    {
+      "id": "in-nagpur",
+      "name": "Nagpur",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 21.15,
+      "lon": 79.09,
+      "x": 38.77,
+      "y": 52.03,
+      "fact": "1920 Congress Session endorsing Non-Cooperation.",
+      "page": 100
+    },
+    {
+      "id": "in-wardha",
+      "name": "Wardha",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 20.74,
+      "lon": 78.6,
+      "x": 37.22,
+      "y": 53.31,
+      "fact": "Gandhi's Sevagram centre and 1942 Quit India resolution site.",
+      "page": 100
+    },
+    {
+      "id": "in-calcutta",
+      "name": "Calcutta (Kolkata)",
+      "category": "history",
+      "lessons": [
+        "history-08",
+        "geography-05"
+      ],
+      "lat": 22.57,
+      "lon": 88.36,
+      "x": 68.01,
+      "y": 47.59,
+      "fact": "Major eastern metropolis, port, and Congress session venue.",
+      "page": 100
+    },
+    {
+      "id": "in-bombay",
+      "name": "Bombay (Mumbai)",
+      "category": "history",
+      "lessons": [
+        "history-08",
+        "geography-05"
+      ],
+      "lat": 19.08,
+      "lon": 72.88,
+      "x": 19.18,
+      "y": 58.5,
+      "fact": "Venue of 1885 INC founding and 1942 Quit India call; India's largest port.",
+      "page": 100
+    },
+    {
+      "id": "in-poona",
+      "name": "Poona (Pune)",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 18.52,
+      "lon": 73.86,
+      "x": 22.27,
+      "y": 60.25,
+      "fact": "Site of the 1932 Poona Pact between Gandhi and Dr. Ambedkar.",
+      "page": 100
+    },
+    {
+      "id": "in-satara",
+      "name": "Satara",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 17.69,
+      "lon": 74.0,
+      "x": 22.71,
+      "y": 62.84,
+      "fact": "Formed parallel government during the 1942 Quit India Movement.",
+      "page": 100
+    },
+    {
+      "id": "in-madras",
+      "name": "Madras (Chennai)",
+      "category": "history",
+      "lessons": [
+        "history-08",
+        "geography-05"
+      ],
+      "lat": 13.08,
+      "lon": 80.27,
+      "x": 42.49,
+      "y": 77.25,
+      "fact": "Tamil Nadu capital, major eastern seaport and freedom movement hub.",
+      "page": 100
+    },
+    {
+      "id": "in-vedaranyam",
+      "name": "Vedaranyam",
+      "category": "history",
+      "lessons": [
+        "history-08"
+      ],
+      "lat": 10.37,
+      "lon": 79.85,
+      "x": 41.17,
+      "y": 85.72,
+      "fact": "Tamil Nadu coastal town where Rajaji led the 1930 Salt Satyagraha.",
+      "page": 100
+    },
+    {
+      "id": "in-bhakra-nangal",
+      "name": "Bhakra-Nangal Dam",
+      "category": "dam",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 31.41,
+      "lon": 76.43,
+      "x": 30.38,
+      "y": 19.97,
+      "fact": "Highest gravity dam in the world across the Sutlej river (Himachal/Punjab).",
+      "page": 167
+    },
+    {
+      "id": "in-tehri",
+      "name": "Tehri Dam",
+      "category": "dam",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 30.38,
+      "lon": 78.48,
+      "x": 36.85,
+      "y": 23.19,
+      "fact": "Highest dam in India, built on the Bhagirathi river in Uttarakhand.",
+      "page": 167
+    },
+    {
+      "id": "in-hirakud",
+      "name": "Hirakud Dam",
+      "category": "dam",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 21.57,
+      "lon": 83.87,
+      "x": 53.85,
+      "y": 50.72,
+      "fact": "Longest dam in the world, built across the Mahanadi river in Odisha.",
+      "page": 167
+    },
+    {
+      "id": "in-damodar",
+      "name": "Damodar Valley Project",
+      "category": "dam",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 23.68,
+      "lon": 86.78,
+      "x": 63.03,
+      "y": 44.12,
+      "fact": "First multipurpose river valley project of independent India (Jharkhand/WB).",
+      "page": 167
+    },
+    {
+      "id": "in-sardar-sarovar",
+      "name": "Sardar Sarovar Dam",
+      "category": "dam",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 21.83,
+      "lon": 73.75,
+      "x": 21.92,
+      "y": 49.91,
+      "fact": "Major multipurpose project across the Narmada river in Gujarat.",
+      "page": 167
+    },
+    {
+      "id": "in-nagarjuna-sagar",
+      "name": "Nagarjuna Sagar Dam",
+      "category": "dam",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 16.57,
+      "lon": 79.31,
+      "x": 39.46,
+      "y": 66.34,
+      "fact": "Major dam across the Krishna river (Telangana/Andhra Pradesh).",
+      "page": 167
+    },
+    {
+      "id": "in-tungabhadra-dam",
+      "name": "Tungabhadra Dam",
+      "category": "dam",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 15.26,
+      "lon": 76.33,
+      "x": 30.06,
+      "y": 70.44,
+      "fact": "Multipurpose project across the Tungabhadra tributary of Krishna (Karnataka).",
+      "page": 167
+    },
+    {
+      "id": "in-mettur-dam",
+      "name": "Mettur Dam (Stanley Reservoir)",
+      "category": "dam",
+      "lessons": [
+        "geography-03",
+        "geography-06"
+      ],
+      "lat": 11.8,
+      "lon": 77.8,
+      "x": 34.7,
+      "y": 81.25,
+      "fact": "Historic dam built on the Cauvery river in Salem district, Tamil Nadu.",
+      "page": 167
+    },
+    {
+      "id": "in-panna",
+      "name": "Panna Biosphere Reserve",
+      "category": "biosphere",
+      "lessons": [
+        "geography-02"
+      ],
+      "lat": 24.72,
+      "lon": 80.02,
+      "x": 41.7,
+      "y": 40.88,
+      "fact": "UNESCO Biosphere Reserve in Madhya Pradesh (Geography Lesson 2).",
+      "page": 153
+    },
+    {
+      "id": "in-agasthiyamalai",
+      "name": "Agasthiyamalai Biosphere Reserve",
+      "category": "biosphere",
+      "lessons": [
+        "geography-02"
+      ],
+      "lat": 8.62,
+      "lon": 77.25,
+      "x": 32.97,
+      "y": 91.19,
+      "fact": "Southern Western Ghats Biosphere Reserve (Tamil Nadu/Kerala).",
+      "page": 153
+    },
+    {
+      "id": "in-cochin",
+      "name": "Cochin (Kochi)",
+      "category": "port",
+      "lessons": [
+        "geography-03",
+        "geography-05"
+      ],
+      "lat": 9.93,
+      "lon": 76.27,
+      "x": 29.87,
+      "y": 87.09,
+      "fact": "Major natural seaport on the Malabar Coast in Kerala.",
+      "page": 169
+    },
+    {
+      "id": "in-tuticorin",
+      "name": "Tuticorin (Thoothukudi)",
+      "category": "port",
+      "lessons": [
+        "geography-03",
+        "geography-05"
+      ],
+      "lat": 8.76,
+      "lon": 78.13,
+      "x": 35.74,
+      "y": 90.75,
+      "fact": "Major seaport and pearl fishing hub in southern Tamil Nadu.",
+      "page": 169
+    },
+    {
+      "id": "in-machilipatnam",
+      "name": "Machilipatnam",
+      "category": "port",
+      "lessons": [
+        "geography-03"
+      ],
+      "lat": 16.19,
+      "lon": 81.14,
+      "x": 45.24,
+      "y": 67.53,
+      "fact": "Historic coastal port and fishing hub in Andhra Pradesh.",
+      "page": 169
+    },
+    {
+      "id": "in-st-ladakh",
+      "name": "Ladakh (UT)",
+      "category": "state",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 34.15,
+      "lon": 77.58,
+      "x": 34.01,
+      "y": 11.41,
+      "fact": "Northernmost Union Territory of India (capital: Leh).",
+      "page": 132
+    },
+    {
+      "id": "in-st-jk",
+      "name": "Jammu & Kashmir (UT)",
+      "category": "state",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 33.78,
+      "lon": 75.0,
+      "x": 25.87,
+      "y": 12.56,
+      "fact": "Northernmost Himalayan Union Territory (capitals: Srinagar / Jammu).",
+      "page": 132
+    },
+    {
+      "id": "in-st-tamil-nadu",
+      "name": "Tamil Nadu",
+      "category": "state",
+      "lessons": [
+        "geography-01",
+        "geography-06"
+      ],
+      "lat": 11.13,
+      "lon": 78.66,
+      "x": 37.41,
+      "y": 83.34,
+      "fact": "Southernmost mainland state (capital: Chennai).",
+      "page": 132
+    },
+    {
+      "id": "in-st-kerala",
+      "name": "Kerala",
+      "category": "state",
+      "lessons": [
+        "geography-05"
+      ],
+      "lat": 10.52,
+      "lon": 76.35,
+      "x": 30.13,
+      "y": 85.25,
+      "fact": "Highest literacy state in India (2011 Census; Geography Lesson 5).",
+      "page": 199
+    },
+    {
+      "id": "in-st-bihar",
+      "name": "Bihar",
+      "category": "state",
+      "lessons": [
+        "geography-05"
+      ],
+      "lat": 25.55,
+      "lon": 85.8,
+      "x": 59.94,
+      "y": 38.28,
+      "fact": "Most densely populated state in India (2011 Census; Geography Lesson 5).",
+      "page": 199
+    },
+    {
+      "id": "in-st-rajasthan",
+      "name": "Rajasthan",
+      "category": "state",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 26.91,
+      "lon": 73.8,
+      "x": 22.08,
+      "y": 34.03,
+      "fact": "Largest state of India by area (Thar Desert region).",
+      "page": 132
+    },
+    {
+      "id": "in-st-arunachal",
+      "name": "Arunachal Pradesh",
+      "category": "state",
+      "lessons": [
+        "geography-01"
+      ],
+      "lat": 28.1,
+      "lon": 94.6,
+      "x": 87.7,
+      "y": 30.31,
+      "fact": "Easternmost state of India (\"Land of the Rising Sun\").",
+      "page": 132
+    }
+  ]
+}

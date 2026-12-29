@@ -1,0 +1,518 @@
+{
+  "id": "tamil_nadu",
+  "title": "Tamil Nadu Map (Districts, Rivers, Soil, Forests & Sanctuaries)",
+  "subtitle": "Geography Lessons 6 & 7 \u2014 Physical & Human Geography of Tamil Nadu",
+  "source": "Tamil Nadu 38 Districts via INDIAN-SHAPEFILES (Open Data) + Textbook Layers",
+  "viewBox": {
+    "width": 720,
+    "height": 880
+  },
+  "bounds": {
+    "lonMin": 75.8,
+    "lonMax": 80.8,
+    "latMin": 7.8,
+    "latMax": 13.9
+  },
+  "places": [
+    {
+      "id": "tn-dist-chennai",
+      "name": "Chennai",
+      "category": "district",
+      "lessons": [
+        "geography-06",
+        "geography-07"
+      ],
+      "lat": 13.08,
+      "lon": 80.27,
+      "x": 89.4,
+      "y": 13.44,
+      "fact": "State capital of Tamil Nadu and major port/IT hub on the Coromandel coast.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-coimbatore",
+      "name": "Coimbatore",
+      "category": "district",
+      "lessons": [
+        "geography-06",
+        "geography-07"
+      ],
+      "lat": 11.02,
+      "lon": 76.96,
+      "x": 23.2,
+      "y": 47.21,
+      "fact": "Western industrial hub ('Manchester of South India') near the Western Ghats.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-madurai",
+      "name": "Madurai",
+      "category": "district",
+      "lessons": [
+        "geography-06",
+        "geography-07"
+      ],
+      "lat": 9.92,
+      "lon": 78.12,
+      "x": 46.4,
+      "y": 65.25,
+      "fact": "Historic city on the banks of the Vaigai river in central-south Tamil Nadu.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-trichy",
+      "name": "Tiruchirappalli",
+      "category": "district",
+      "lessons": [
+        "geography-06",
+        "geography-07"
+      ],
+      "lat": 10.79,
+      "lon": 78.7,
+      "x": 58.0,
+      "y": 50.98,
+      "fact": "Central Tamil Nadu hub on the Cauvery; Srirangam river island is located here.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-salem",
+      "name": "Salem",
+      "category": "district",
+      "lessons": [
+        "geography-06",
+        "geography-07"
+      ],
+      "lat": 11.66,
+      "lon": 78.15,
+      "x": 47.0,
+      "y": 36.72,
+      "fact": "Home to Shevaroy Hills and Mettur Dam across the Cauvery.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-thanjavur",
+      "name": "Thanjavur",
+      "category": "district",
+      "lessons": [
+        "geography-06",
+        "geography-07"
+      ],
+      "lat": 10.79,
+      "lon": 79.14,
+      "x": 66.8,
+      "y": 50.98,
+      "fact": "Heart of the fertile Cauvery Delta ('Granary of Tamil Nadu').",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-nilgiris",
+      "name": "The Nilgiris (Udhagamandalam)",
+      "category": "district",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.41,
+      "lon": 76.7,
+      "x": 18.0,
+      "y": 40.82,
+      "fact": "Hilly western district; Doddabetta (2,637 m) is its highest peak.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-tirunelveli",
+      "name": "Tirunelveli",
+      "category": "district",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 8.71,
+      "lon": 77.76,
+      "x": 39.2,
+      "y": 85.08,
+      "fact": "Southern Tamil Nadu district irrigated by the perennial Thamirabarani river.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-thoothukudi",
+      "name": "Thoothukudi (Tuticorin)",
+      "category": "district",
+      "lessons": [
+        "geography-06",
+        "geography-07"
+      ],
+      "lat": 8.76,
+      "lon": 78.13,
+      "x": 46.6,
+      "y": 84.26,
+      "fact": "Major southern port city on the Gulf of Mannar.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-kanyakumari",
+      "name": "Kanniyakumari",
+      "category": "district",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 8.18,
+      "lon": 77.45,
+      "x": 33.0,
+      "y": 93.77,
+      "fact": "Southernmost district where Arabian Sea, Indian Ocean, and Bay of Bengal meet.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-cuddalore",
+      "name": "Cuddalore",
+      "category": "district",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.75,
+      "lon": 79.77,
+      "x": 79.4,
+      "y": 35.25,
+      "fact": "Coastal district known for Neyveli lignite and Pichavaram mangroves.",
+      "page": 202
+    },
+    {
+      "id": "tn-dist-vellore",
+      "name": "Vellore",
+      "category": "district",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 12.92,
+      "lon": 79.13,
+      "x": 66.6,
+      "y": 16.07,
+      "fact": "Northern district situated along the Palar river basin.",
+      "page": 202
+    },
+    {
+      "id": "tn-riv-cauvery",
+      "name": "Cauvery River",
+      "category": "river",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.2,
+      "lon": 77.95,
+      "x": 43.0,
+      "y": 44.26,
+      "fact": "Major river entering TN at Hogenakkal, dammed at Mettur, forming a fertile delta.",
+      "page": 205
+    },
+    {
+      "id": "tn-riv-bhavani",
+      "name": "Bhavani River",
+      "category": "river",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.46,
+      "lon": 77.3,
+      "x": 30.0,
+      "y": 40.0,
+      "fact": "Perennial tributary of the Cauvery rising in the Nilgiris.",
+      "page": 205
+    },
+    {
+      "id": "tn-riv-vaigai",
+      "name": "Vaigai River",
+      "category": "river",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 9.75,
+      "lon": 78.35,
+      "x": 51.0,
+      "y": 68.03,
+      "fact": "East-flowing river originating in the Varusanadu Hills and passing Madurai.",
+      "page": 205
+    },
+    {
+      "id": "tn-riv-thamirabarani",
+      "name": "Thamirabarani River",
+      "category": "river",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 8.72,
+      "lon": 77.52,
+      "x": 34.4,
+      "y": 84.92,
+      "fact": "Perennial river rising in Pothigai Hills (Agasthiyamalai) flowing to Gulf of Mannar.",
+      "page": 205
+    },
+    {
+      "id": "tn-riv-palar",
+      "name": "Palar River",
+      "category": "river",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 12.88,
+      "lon": 79.45,
+      "x": 73.0,
+      "y": 16.72,
+      "fact": "Northern Tamil Nadu river flowing past Vellore and Kancheepuram to Bay of Bengal.",
+      "page": 205
+    },
+    {
+      "id": "tn-riv-thenpennaiyar",
+      "name": "Then Pennaiyar River",
+      "category": "river",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 12.12,
+      "lon": 78.95,
+      "x": 63.0,
+      "y": 29.18,
+      "fact": "Originates in Nandi Durga Hills; flows across Krishnagiri, Tiruvannamalai & Cuddalore.",
+      "page": 205
+    },
+    {
+      "id": "tn-soil-alluvial",
+      "name": "Alluvial Soil (Cauvery Delta)",
+      "category": "soil",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 10.95,
+      "lon": 79.45,
+      "x": 73.0,
+      "y": 48.36,
+      "fact": "Very fertile delta soil found along Thanjavur, Thiruvarur, and Nagapattinam.",
+      "page": 209
+    },
+    {
+      "id": "tn-soil-black",
+      "name": "Black Soil (Regur / Cotton Soil)",
+      "category": "soil",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 9.45,
+      "lon": 77.95,
+      "x": 43.0,
+      "y": 72.95,
+      "fact": "Moisture-retentive soil ideal for cotton in Virudhunagar, Coimbatore, and Tirunelveli.",
+      "page": 209
+    },
+    {
+      "id": "tn-soil-red",
+      "name": "Red Soil (Central Tamil Nadu)",
+      "category": "soil",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.35,
+      "lon": 78.45,
+      "x": 53.0,
+      "y": 41.8,
+      "fact": "Most widely distributed soil (~2/3 of TN), rich in iron oxides (Salem/Namakkal/Trichy).",
+      "page": 209
+    },
+    {
+      "id": "tn-soil-laterite",
+      "name": "Laterite Soil (Chengalpattu\u2013Kancheepuram)",
+      "category": "soil",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 12.68,
+      "lon": 79.9,
+      "x": 82.0,
+      "y": 20.0,
+      "fact": "Leached soil suited for paddy/cashew/tea in parts of Kancheepuram, Chengalpattu & Nilgiris.",
+      "page": 210
+    },
+    {
+      "id": "tn-soil-saline",
+      "name": "Saline Soil (Vedaranyam Coast)",
+      "category": "soil",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 10.52,
+      "lon": 79.84,
+      "x": 80.8,
+      "y": 55.41,
+      "fact": "Confined to coastal pockets like Vedaranyam along the Coromandel coast.",
+      "page": 210
+    },
+    {
+      "id": "tn-for-evergreen",
+      "name": "Tropical Evergreen Forest (Western Ghats)",
+      "category": "forest",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 10.2,
+      "lon": 76.95,
+      "x": 23.0,
+      "y": 60.66,
+      "fact": "Dense multi-layered forest in heavy-rainfall Western Ghats slopes (Anaimalai/Nilgiris).",
+      "page": 210
+    },
+    {
+      "id": "tn-for-montane",
+      "name": "Montane Temperate Forest (Sholas)",
+      "category": "forest",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.3,
+      "lon": 76.55,
+      "x": 15.0,
+      "y": 42.62,
+      "fact": "Found in high-altitude sheltered valleys above 1,000 m in Nilgiris and Palani Hills.",
+      "page": 210
+    },
+    {
+      "id": "tn-for-deciduous",
+      "name": "Tropical Deciduous Forest",
+      "category": "forest",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 12.15,
+      "lon": 78.2,
+      "x": 48.0,
+      "y": 28.69,
+      "fact": "Sheds leaves in the dry season along foothills of Eastern & Western Ghats (Dharmapuri/Salem).",
+      "page": 210
+    },
+    {
+      "id": "tn-for-pichavaram",
+      "name": "Pichavaram Mangrove Forest",
+      "category": "forest",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.43,
+      "lon": 79.79,
+      "x": 79.8,
+      "y": 40.49,
+      "fact": "Near Chidambaram (Cuddalore); second largest mangrove forest in the world.",
+      "page": 211
+    },
+    {
+      "id": "tn-sanc-mudumalai",
+      "name": "Mudumalai Wildlife Sanctuary",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 11.58,
+      "lon": 76.53,
+      "x": 14.6,
+      "y": 38.03,
+      "fact": "Located in The Nilgiris district at the tri-junction of TN, Karnataka, and Kerala.",
+      "page": 212
+    },
+    {
+      "id": "tn-sanc-indira-gandhi",
+      "name": "Indira Gandhi (Anaimalai) Wildlife Sanctuary",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 10.42,
+      "lon": 77.08,
+      "x": 25.6,
+      "y": 57.05,
+      "fact": "Major Western Ghats sanctuary located in Coimbatore/Tiruppur region.",
+      "page": 212
+    },
+    {
+      "id": "tn-sanc-mundanthurai",
+      "name": "Kalakkad\u2013Mundanthurai Tiger Reserve",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 8.53,
+      "lon": 77.33,
+      "x": 30.6,
+      "y": 88.03,
+      "fact": "Important southern Tiger Reserve in Tirunelveli district.",
+      "page": 212
+    },
+    {
+      "id": "tn-sanc-vedanthangal",
+      "name": "Vedanthangal Bird Sanctuary",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-02",
+        "geography-06"
+      ],
+      "lat": 12.55,
+      "lon": 79.85,
+      "x": 81.0,
+      "y": 22.13,
+      "fact": "Famous migratory bird sanctuary in Chengalpattu district.",
+      "page": 212
+    },
+    {
+      "id": "tn-sanc-point-calimere",
+      "name": "Point Calimere Wildlife Sanctuary",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-02",
+        "geography-06"
+      ],
+      "lat": 10.28,
+      "lon": 79.85,
+      "x": 81.0,
+      "y": 59.34,
+      "fact": "Coastal blackbuck and waterbird sanctuary at Kodiakkarai (Nagapattinam).",
+      "page": 212
+    },
+    {
+      "id": "tn-sanc-pulicat",
+      "name": "Pulicat Lake Bird Sanctuary",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 13.43,
+      "lon": 80.19,
+      "x": 87.8,
+      "y": 7.7,
+      "fact": "Coastal wetland bird sanctuary in Thiruvallur district.",
+      "page": 212
+    },
+    {
+      "id": "tn-sanc-gulf-mannar",
+      "name": "Gulf of Mannar Marine National Park",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-02",
+        "geography-06"
+      ],
+      "lat": 9.15,
+      "lon": 79.1,
+      "x": 66.0,
+      "y": 77.87,
+      "fact": "Marine Biosphere Reserve with coral islands off Ramanathapuram\u2013Thoothukudi coast.",
+      "page": 212
+    },
+    {
+      "id": "tn-sanc-srivilliputhur",
+      "name": "Grizzled Giant Squirrel Sanctuary (Srivilliputhur)",
+      "category": "sanctuary",
+      "lessons": [
+        "geography-06"
+      ],
+      "lat": 9.53,
+      "lon": 77.52,
+      "x": 34.4,
+      "y": 71.64,
+      "fact": "Western Ghats sanctuary in Virudhunagar\u2013Madurai region.",
+      "page": 212
+    }
+  ]
+}

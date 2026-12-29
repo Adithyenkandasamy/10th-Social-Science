@@ -5,121 +5,81 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
-  Bookmark,
   BookOpen,
+  CalendarClock,
   Check,
+  CheckCircle2,
   Compass,
   Layers,
-  PenLine,
+  ListChecks,
   RotateCcw,
   Sparkles,
-  Star,
 } from "lucide-react";
-import { LearnTab } from "@/components/lesson/learn-tab";
-import { MapTab } from "@/components/lesson/map-tab";
-import { PracticeTab } from "@/components/lesson/practice-tab";
-import { RememberTab } from "@/components/lesson/remember-tab";
-import { WriteTab } from "@/components/lesson/write-tab";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { ProgressRing } from "@/components/ui/progress-ring";
+import { LessonStarsBanner } from "@/components/animations/feedback";
+import { useAuth } from "@/components/auth-context";
+import { FiveMarkPanel } from "@/components/lesson/FiveMarkPanel";
+import { LearnPanel } from "@/components/lesson/LearnPanel";
+import { OneMarkPanel } from "@/components/lesson/OneMarkPanel";
+import { TimelinePanel } from "@/components/lesson/TimelinePanel";
+import { TwoMarkPanel } from "@/components/lesson/TwoMarkPanel";
+import { InteractiveMapCanvas } from "@/components/maps/InteractiveMapCanvas";
 import {
   fetchLessonDetail,
-  recordTrackingActivity,
+  fetchMapDetail,
   saveLessonProgress,
   type LessonDetail,
   type LessonProgressState,
-  type LessonProgressUpdatePayload,
-  type PracticeItemUpdatePayload,
-  type WrittenItemUpdatePayload,
+  type MapDetail,
+  type MapPlace,
 } from "@/lib/api";
 import { getSubjectTheme } from "@/lib/subjects";
-import { cn } from "@/lib/utils";
 
-type StudyTab = "learn" | "remember" | "practice" | "write" | "map";
-type SaveStatus = "idle" | "saving" | "saved" | "error";
-
-interface RevisionEntry {
-  id: string;
-  label: string;
-  kindLabel: string;
-  targetTab: "practice" | "write";
-}
+type LessonTab = "learn" | "one_mark" | "two_mark" | "five_mark" | "timeline" | "map";
 
 interface QueuedSave {
-  payload: LessonProgressUpdatePayload;
-  onAfterSave?: () => Promise<void>;
+  payload: Record<string, unknown>;
 }
 
-export default function LessonPage() {
+export default function LessonWorkspacePage() {
   const params = useParams<{ slug: string; number: string }>();
   const subjectSlug = String(params?.slug || "history").toLowerCase();
   const lessonNumber = Number(params?.number || 1);
   const theme = getSubjectTheme(subjectSlug);
 
+  const { setPointsDirect, awardPointsAnimation } = useAuth();
+
   const [lesson, setLesson] = React.useState<LessonDetail | null>(null);
-  const [progress, setProgress] = React.useState<LessonProgressState>({
-    learn_pct: 0,
-    remember_pct: 0,
-    practice_pct: 0,
-    write_pct: 0,
-    total_pct: 0,
-  });
-  const [tab, setTab] = React.useState<StudyTab>("learn");
-  const [focusQuestionId, setFocusQuestionId] = React.useState<string | null>(null);
+  const [progress, setProgress] = React.useState<LessonProgressState | null>(null);
+  const [worldMap, setWorldMap] = React.useState<MapDetail | null>(null);
+  const [tab, setTab] = React.useState<LessonTab>("learn");
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [saveStatus, setSaveStatus] = React.useState<SaveStatus>("idle");
-  const [pendingSaveCount, setPendingSaveCount] = React.useState(0);
+  const [saveStatus, setSaveStatus] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [pendingCount, setPendingCount] = React.useState(0);
 
-  const recordedSectionsRef = React.useRef<Set<string>>(new Set());
-  const lastActiveAtRef = React.useRef<number>(Date.now());
-  const failedSavesQueueRef = React.useRef<QueuedSave[]>([]);
-  const isFlushingQueueRef = React.useRef(false);
-
-  React.useEffect(() => {
-    const markActive = () => {
-      if (document.visibilityState === "visible") {
-        lastActiveAtRef.current = Date.now();
-      }
-    };
-    const events = ["pointerdown", "keydown", "mousemove", "scroll", "touchstart"] as const;
-    events.forEach((evt) => window.addEventListener(evt, markActive, { passive: true }));
-    document.addEventListener("visibilitychange", markActive);
-    return () => {
-      events.forEach((evt) => window.removeEventListener(evt, markActive));
-      document.removeEventListener("visibilitychange", markActive);
-    };
-  }, []);
-
-  // Support optional ?tab=...&focus=... query parameters from Overview revision links
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    const qTab = sp.get("tab");
-    const qFocus = sp.get("focus");
-    if (qTab === "learn" || qTab === "remember" || qTab === "practice" || qTab === "write" || qTab === "map") {
-      setTab(qTab);
-    }
-    if (qFocus) {
-      setFocusQuestionId(qFocus);
-    }
-  }, [subjectSlug, lessonNumber]);
+  const queueRef = React.useRef<QueuedSave[]>([]);
+  const flushingRef = React.useRef(false);
 
   React.useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
+    queueRef.current = [];
+    setPendingCount(0);
     setSaveStatus("idle");
-    setPendingSaveCount(0);
-    failedSavesQueueRef.current = [];
-    isFlushingQueueRef.current = false;
-    fetchLessonDetail(subjectSlug, lessonNumber)
-      .then((data) => {
+
+    Promise.all([
+      fetchLessonDetail(subjectSlug, lessonNumber),
+      fetchMapDetail("world").catch(() => null),
+    ])
+      .then(([data, mapData]) => {
         if (!active) return;
         setLesson(data);
-        if (data.progress) setProgress(data.progress);
+        setProgress(data.progress);
+        setWorldMap(mapData);
+        if (typeof data.progress?.user_points === "number" && data.progress.user_points > 0) {
+          setPointsDirect(data.progress.user_points);
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -128,504 +88,180 @@ export default function LessonPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };
-  }, [subjectSlug, lessonNumber]);
+  }, [subjectSlug, lessonNumber, setPointsDirect]);
 
-  // Track active study minutes only while the tab is visible and student is not idle (< 2 min)
-  React.useEffect(() => {
-    if (!lesson) return;
-    const IDLE_MS = 120_000;
-    const timer = window.setInterval(() => {
-      if (
-        document.visibilityState === "visible" &&
-        Date.now() - lastActiveAtRef.current < IDLE_MS
-      ) {
-        void recordTrackingActivity({
-          subject: subjectSlug,
-          lesson_number: lessonNumber,
-          kind: "minutes",
-          amount: 1,
-        }).catch(() => {});
-      }
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [lesson, subjectSlug, lessonNumber]);
-
-  async function flushSaveQueue() {
-    if (isFlushingQueueRef.current) return;
-    if (failedSavesQueueRef.current.length === 0) {
-      setPendingSaveCount(0);
-      return;
+  async function flushQueue(): Promise<LessonProgressState | null> {
+    if (flushingRef.current) return null;
+    if (queueRef.current.length === 0) {
+      setPendingCount(0);
+      return null;
     }
-
-    isFlushingQueueRef.current = true;
+    flushingRef.current = true;
     setSaveStatus("saving");
+    let latest: LessonProgressState | null = null;
 
-    while (failedSavesQueueRef.current.length > 0) {
-      const head = failedSavesQueueRef.current[0];
+    while (queueRef.current.length > 0) {
+      const head = queueRef.current[0];
       try {
-        const updated = await saveLessonProgress(subjectSlug, lessonNumber, head.payload);
-        setProgress((prev) => ({
-          ...updated,
-          answered_keys_today: updated.answered_keys_today ?? prev.answered_keys_today,
-        }));
-        if (head.onAfterSave) {
-          await head.onAfterSave();
-        }
-        failedSavesQueueRef.current.shift();
-        setPendingSaveCount(failedSavesQueueRef.current.length);
+        const res = await saveLessonProgress(subjectSlug, lessonNumber, head.payload);
+        latest = res;
+        setProgress(res);
+        setPointsDirect(res.user_points);
+        queueRef.current.shift();
+        setPendingCount(queueRef.current.length);
       } catch {
-        setPendingSaveCount(failedSavesQueueRef.current.length);
+        setPendingCount(queueRef.current.length);
         setSaveStatus("error");
-        isFlushingQueueRef.current = false;
-        return;
+        flushingRef.current = false;
+        return null;
       }
     }
 
-    setPendingSaveCount(0);
+    setPendingCount(0);
     setSaveStatus("saved");
-    isFlushingQueueRef.current = false;
+    flushingRef.current = false;
+    return latest;
   }
 
-  async function persistProgress(
-    payload: LessonProgressUpdatePayload,
-    onAfterSave?: () => Promise<void>,
-  ) {
-    failedSavesQueueRef.current.push({ payload, onAfterSave });
-    setPendingSaveCount(failedSavesQueueRef.current.length);
-    await flushSaveQueue();
-  }
-
-  async function handleRetrySave() {
-    await flushSaveQueue();
-  }
-
-  async function handleSectionComplete(sectionId: string, sectionIndex: number) {
-    await persistProgress(
-      {
-        completed_section_id: sectionId,
-        completed_section_index: sectionIndex,
-      },
-      async () => {
-        if (!recordedSectionsRef.current.has(sectionId)) {
-          recordedSectionsRef.current.add(sectionId);
-          await recordTrackingActivity({
-            subject: subjectSlug,
-            lesson_number: lessonNumber,
-            kind: "section",
-            amount: 1,
-            item_key: sectionId,
-          });
-        }
-      },
-    );
-  }
-
-  async function handleFlashcardComplete(wordId: string) {
-    await persistProgress({
-      completed_flashcard_id: wordId,
-    });
-  }
-
-  async function handleTimelineExplore(itemId: string) {
-    await persistProgress({
-      timeline_explored_id: itemId,
-    });
-  }
-
-  async function handleTimelineOrderDone() {
-    await persistProgress({
-      timeline_order_done: true,
-    });
-  }
-
-  async function handlePracticeAnswerById(payload: {
-    question_id: string;
-    kind: "mcq" | "fill" | "stmt" | "match";
-    answer: string;
-    is_correct: boolean;
-    need_again?: boolean;
-    activity_key?: string;
-  }) {
-    await persistProgress(
-      {
-        practice_answer: {
-          question_id: payload.question_id,
-          kind: payload.kind,
-          answer: payload.answer,
-          is_correct: payload.is_correct,
-          need_again: payload.need_again,
-        },
-      },
-      async () => {
-        const key = payload.activity_key || payload.question_id;
-        await recordTrackingActivity({
-          subject: subjectSlug,
-          lesson_number: lessonNumber,
-          kind: "question",
-          amount: 1,
-          correct_count: payload.is_correct ? 1 : 0,
-          item_keys: [key],
-          item_correct: [payload.is_correct],
-        });
-      },
-    );
-  }
-
-  async function handleToggleNeedAgain(itemId: string, needAgain: boolean) {
-    await persistProgress({
-      need_again_update: {
-        item_id: itemId,
-        need_again: needAgain,
-      },
-    });
-  }
-
-  async function handleLegacyPracticeUpdate(payload: {
-    practice_items?: PracticeItemUpdatePayload[];
-    match_checked?: boolean;
-    activity_keys: string[];
-    activity_correct: boolean[];
-  }) {
-    await persistProgress(
-      {
-        practice_items: payload.practice_items,
-        match_checked: payload.match_checked,
-      },
-      async () => {
-        if (payload.activity_keys.length > 0) {
-          await recordTrackingActivity({
-            subject: subjectSlug,
-            lesson_number: lessonNumber,
-            kind: "question",
-            amount: payload.activity_keys.length,
-            correct_count: payload.activity_correct.filter(Boolean).length,
-            item_keys: payload.activity_keys,
-            item_correct: payload.activity_correct,
-          });
-        }
-      },
-    );
-  }
-
-  async function handleWriteProgress(payload: {
-    question_id: string;
-    revealed_point_id?: string;
-    arranged?: boolean;
-    trick_shown?: boolean;
-    status?: "got_it" | "need_again";
-  }) {
-    await persistProgress({
-      written_progress: payload,
-    });
-  }
-
-  async function handleLegacyWriteSave(writtenItem: WrittenItemUpdatePayload) {
-    await persistProgress({
-      written_item: writtenItem,
-    });
-  }
-
-  async function handleMapCheck(targetId: string, tappedId: string) {
-    await persistProgress({
-      map_check: {
-        location_id: targetId,
-        tapped_id: tappedId,
-      },
-    });
-  }
-
-  const revisionEntries = React.useMemo<RevisionEntry[]>(() => {
-    if (!lesson) return [];
-    const ids = new Set<string>(progress.revision_items ?? []);
-    for (const id of progress.practice_state?.need_again ?? []) {
-      ids.add(id);
+  async function sendProgress(
+    payload: Record<string, unknown>,
+    triggerEl?: HTMLElement | null,
+  ): Promise<{ points_delta: number }> {
+    queueRef.current.push({ payload });
+    setPendingCount(queueRef.current.length);
+    const latest = await flushQueue();
+    const delta = latest?.points_delta ?? 0;
+    if (delta > 0) {
+      awardPointsAnimation(delta, triggerEl);
     }
-    if (progress.written_state) {
-      for (const [id, st] of Object.entries(progress.written_state)) {
-        if (st?.status === "need_again") {
-          ids.add(id);
-        }
-      }
-    }
-    if (ids.size === 0) return [];
-
-    const lookup = new Map<string, RevisionEntry>();
-    lesson.mcq.forEach((item, idx) => {
-      const id = item.id || `mcq-${idx}`;
-      lookup.set(id, { id, label: item.q, kindLabel: "Practice · MCQ", targetTab: "practice" });
-    });
-    lesson.fill.forEach((item, idx) => {
-      const id = item.id || `fill-${idx}`;
-      lookup.set(id, { id, label: item.q, kindLabel: "Practice · Fill", targetTab: "practice" });
-    });
-    lesson.statements.forEach((item, idx) => {
-      const id = item.id || `stmt-${idx}`;
-      lookup.set(id, { id, label: item.q, kindLabel: "Practice · Statements", targetTab: "practice" });
-    });
-    lesson.match.forEach((item, idx) => {
-      const id = item.id || `match-${idx}`;
-      lookup.set(id, {
-        id,
-        label: `${item.left} → ${item.right}`,
-        kindLabel: "Practice · Match",
-        targetTab: "practice",
-      });
-    });
-    lesson.written.forEach((item, idx) => {
-      const id = item.id || `written-${idx}`;
-      lookup.set(id, {
-        id,
-        label: item.q,
-        kindLabel: `${item.marks} marks`,
-        targetTab: "write",
-      });
-    });
-
-    return Array.from(ids).map(
-      (id) =>
-        lookup.get(id) ?? {
-          id,
-          label: id,
-          kindLabel: "Revision",
-          targetTab: "practice",
-        },
-    );
-  }, [lesson, progress.revision_items, progress.practice_state, progress.written_state]);
-
-  // Keep reference so linter doesn't complain if legacy handler is used cleanly
-  void handleLegacyWriteSave;
+    return { points_delta: delta };
+  }
 
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-28 animate-pulse rounded-2xl bg-muted/70" />
-        <div className="h-72 animate-pulse rounded-2xl bg-muted/70" />
+        <div className="h-32 animate-pulse rounded-2xl bg-[#EFF2F9]" />
+        <div className="h-96 animate-pulse rounded-2xl bg-[#EFF2F9]" />
       </div>
     );
   }
 
-  if (error || !lesson) {
+  if (error || !lesson || !progress) {
     return (
       <div className="space-y-4">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
-          <Link href={`/subjects/${subjectSlug}`}>
-            <ArrowLeft className="h-4 w-4" />
-            Back to {theme.name}
-          </Link>
-        </Button>
-        <Card>
-          <CardContent className="space-y-2 p-6">
-            <h1 className="text-xl font-bold">Lesson unavailable</h1>
-            <p className="text-sm text-muted-foreground">
-              {error || "This lesson could not be loaded."}
-            </p>
-          </CardContent>
-        </Card>
+        <Link
+          href={`/subjects/${subjectSlug}`}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5B6785]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to {theme.name}
+        </Link>
+        <div className="rounded-2xl border border-[#E2E7F3] bg-white p-8">
+          <h1 className="text-xl font-bold text-[#1E2A4A]">Lesson unavailable</h1>
+          <p className="mt-1 text-sm text-[#5B6785]">{error || "Could not load lesson."}</p>
+        </div>
       </div>
     );
   }
 
-  const hasMap = Boolean(lesson.map && lesson.map.locations.length > 0);
-  const mapPct = hasMap
-    ? Math.round(
-        ((progress.map_state?.correct_ids?.length ?? 0) /
-          Math.max(lesson.map?.locations.length ?? 1, 1)) *
-          100,
-      )
-    : 0;
+  const twoMarkQs = lesson.written.filter((w) => w.marks === 2);
+  const fiveMarkQs = lesson.written.filter((w) => w.marks === 5);
+  const hasMap = Boolean(lesson.map && lesson.map.locations.length > 0 && worldMap);
+  const lessonFilterKey = `${subjectSlug}-${String(lessonNumber).padStart(2, "0")}`;
 
   const tabs: {
-    id: StudyTab;
+    id: LessonTab;
     label: string;
-    pct: number;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { id: "learn", label: "Learn", pct: progress.learn_pct, icon: BookOpen },
-    { id: "remember", label: "Remember", pct: progress.remember_pct, icon: Layers },
-    { id: "practice", label: "Practice", pct: progress.practice_pct, icon: Sparkles },
-    { id: "write", label: "Write", pct: progress.write_pct, icon: PenLine },
-    ...(hasMap ? [{ id: "map" as const, label: "Map", pct: mapPct, icon: Compass }] : []),
-  ];
-
-  const starsEarned = progress.stars ?? 0;
-  const starMilestones = [
-    { key: "learn", label: "Learn", done: Boolean(progress.star_details?.learn) },
-    { key: "questions", label: "Questions", done: Boolean(progress.star_details?.questions) },
-    {
-      key: "timeline_map",
-      label: hasMap ? "Timeline & Map" : "Timeline",
-      done: Boolean(progress.star_details?.timeline_map),
-    },
+    { id: "learn", label: "Learn", icon: BookOpen },
+    { id: "one_mark", label: "1 Mark", icon: CheckCircle2 },
+    { id: "two_mark", label: "2 Marks", icon: Layers },
+    { id: "five_mark", label: "5 Marks", icon: ListChecks },
+    { id: "timeline", label: "Timeline", icon: CalendarClock },
+    ...(hasMap ? [{ id: "map" as const, label: "Map", icon: Compass }] : []),
   ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
-          <Link href={`/subjects/${subjectSlug}`}>
-            <ArrowLeft className="h-4 w-4" />
-            Back to {theme.name}
-          </Link>
-        </Button>
+      <div className="flex items-center justify-between">
+        <Link
+          href={`/subjects/${subjectSlug}`}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5B6785] hover:text-[#1E2A4A]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to {theme.name}
+        </Link>
 
         {saveStatus === "saving" && (
-          <Badge variant="default" className="text-xs">
-            Saving…
-          </Badge>
+          <span className="rounded-full bg-[#EEF0FA] px-3 py-1 text-xs font-bold text-[#4F46E5]">
+            Saving...
+          </span>
         )}
-        {saveStatus === "saved" && pendingSaveCount === 0 && (
-          <Badge className="gap-1 bg-emerald-500/15 text-xs text-emerald-700 dark:text-emerald-300">
+        {saveStatus === "saved" && pendingCount === 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#16A34A]">
             <Check className="h-3.5 w-3.5" />
             Saved
-          </Badge>
+          </span>
         )}
-        {(saveStatus === "error" || pendingSaveCount > 0) && saveStatus !== "saving" && (
-          <Button
+        {(saveStatus === "error" || pendingCount > 0) && saveStatus !== "saving" && (
+          <button
             type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRetrySave}
-            className="h-8 gap-1.5 rounded-full border-rose-500/40 bg-rose-500/10 px-3 text-xs text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+            onClick={() => void flushQueue()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-1 text-xs font-bold text-[#E5484D]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            {pendingSaveCount > 1
-              ? `Not saved (${pendingSaveCount}), retry`
-              : "Not saved, retry"}
-          </Button>
+            Not saved{pendingCount > 1 ? ` (${pendingCount})` : ""}, retry
+          </button>
         )}
       </div>
 
-      <Card className={cn("border", theme.borderClass, theme.softBgClass)}>
-        <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className={theme.badgeClass}>
+      {/* Lesson Hero + Animated Stars */}
+      <section className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="rounded-full px-3 py-1 text-xs font-bold"
+                style={theme.badgeStyle}
+              >
                 {theme.name} · Lesson {lesson.number}
-              </Badge>
+              </span>
               {lesson.page_range && (
-                <span className="text-xs text-muted-foreground">
-                  Book pages {lesson.page_range.book_start}–{lesson.page_range.book_end}
+                <span className="text-xs font-medium text-[#5B6785]">
+                  Textbook pages {lesson.page_range.book_start}–{lesson.page_range.book_end}
                 </span>
               )}
             </div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{lesson.title}</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-[#1E2A4A]">{lesson.title}</h1>
+          </div>
 
-            {/* Three stars progress strip */}
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <div
-                className="flex items-center gap-1"
-                aria-label={`${starsEarned} of 3 stars earned`}
-              >
-                {[0, 1, 2].map((idx) => (
-                  <Star
-                    key={idx}
-                    className={cn(
-                      "h-4 w-4",
-                      idx < starsEarned
-                        ? "fill-amber-400 text-amber-500"
-                        : "text-muted-foreground/40",
-                    )}
-                  />
-                ))}
-              </div>
-              <span className="text-xs font-semibold text-foreground tabular-nums">
-                {starsEarned}/3 stars
-              </span>
-              <span className="text-xs text-muted-foreground">·</span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {starMilestones.map((m) => (
-                  <span
-                    key={m.key}
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                      m.done
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "bg-background/60 text-muted-foreground",
-                    )}
-                  >
-                    {m.done ? "★ " : ""}
-                    {m.label}
-                  </span>
-                ))}
-              </div>
+          <div className="flex items-center gap-4">
+            <Link
+              href={`/test?subject=${subjectSlug}&lesson=${lessonNumber}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#4F46E5] bg-[#EEF0FA] px-4 py-2 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Take Lesson Test
+            </Link>
+            <div className="text-right">
+              <p className="text-2xl font-bold tabular-nums text-[#4F46E5]">
+                {progress.total_pct}%
+              </p>
+              <p className="text-[11px] font-semibold text-[#5B6785]">Lesson score</p>
             </div>
           </div>
-          <div className="flex items-center gap-3 self-end sm:self-center">
-            <ProgressRing
-              value={progress.total_pct}
-              size={64}
-              strokeWidth={5}
-              strokeClassName={theme.ringStroke}
-            />
-          </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Need again revision list for this lesson */}
-      {revisionEntries.length > 0 && (
-        <Card className="border-amber-500/40 bg-amber-500/5">
-          <CardContent className="space-y-2.5 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
-                <Bookmark className="h-4 w-4" />
-                Revision list · {revisionEntries.length} item
-                {revisionEntries.length === 1 ? "" : "s"} marked &quot;Need again&quot;
-              </span>
-            </div>
-            <div className="space-y-2">
-              {revisionEntries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {entry.kindLabel}
-                    </span>
-                    <p className="truncate text-sm font-medium text-foreground">{entry.label}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setTab(entry.targetTab);
-                        setFocusQuestionId(entry.id);
-                      }}
-                    >
-                      Review
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        if (entry.targetTab === "write") {
-                          void handleWriteProgress({ question_id: entry.id, status: "got_it" });
-                        } else {
-                          void handleToggleNeedAgain(entry.id, false);
-                        }
-                      }}
-                    >
-                      Got it
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+        <LessonStarsBanner stars={progress.stars} details={progress.star_details} />
+      </section>
 
-      {/* Study Mode Tabs */}
-      <div
-        className={cn(
-          "grid grid-cols-2 gap-2.5",
-          hasMap ? "sm:grid-cols-5" : "sm:grid-cols-4",
-        )}
-      >
+      {/* Mode Tabs */}
+      <div className="flex items-center gap-2.5">
         {tabs.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -634,92 +270,117 @@ export default function LessonPage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={cn(
-                "flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left transition-colors",
+              className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-bold transition-colors ${
                 active
-                  ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                  : "border-border bg-card text-foreground hover:bg-muted/60",
-              )}
+                  ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-sm"
+                  : "border-[#E2E7F3] bg-white text-[#1E2A4A] hover:bg-[#EEF0FA]"
+              }`}
             >
-              <span className="flex items-center gap-2 text-[15px] font-semibold">
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </span>
-              <span
-                className={cn(
-                  "text-xs font-semibold tabular-nums",
-                  active ? "text-primary-foreground/85" : "text-muted-foreground",
-                )}
-              >
-                {item.pct}%
-              </span>
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Keep tabs mounted so state and positions persist across tab switches */}
-      <div className={tab === "learn" ? "block" : "hidden"}>
-        <LearnTab
+      {/* Tab Content */}
+      {tab === "learn" && (
+        <LearnPanel
           subject={subjectSlug}
           lessonNumber={lessonNumber}
           sections={lesson.sections}
           words={lesson.words}
-          theme={theme}
-          initialCompletedSections={progress.completed_sections ?? []}
-          onSectionComplete={handleSectionComplete}
+          completedSections={progress.completed_sections}
+          accentColor={theme.hex}
+          onCompleteSection={async (secId, idx) => {
+            await sendProgress({ completed_section_id: secId, completed_section_index: idx });
+          }}
         />
-      </div>
+      )}
 
-      <div className={tab === "remember" ? "block" : "hidden"}>
-        <RememberTab
-          subject={subjectSlug}
-          lessonNumber={lessonNumber}
-          people={lesson.people}
-          words={lesson.words}
-          timeline={lesson.timeline}
-          theme={theme}
-          initialCompletedFlashcards={progress.completed_flashcards ?? []}
-          initialRememberState={progress.remember_state}
-          onFlashcardComplete={handleFlashcardComplete}
-          onTimelineExplore={handleTimelineExplore}
-          onTimelineOrderDone={handleTimelineOrderDone}
-        />
-      </div>
-
-      <div className={tab === "practice" ? "block" : "hidden"}>
-        <PracticeTab
+      {tab === "one_mark" && (
+        <OneMarkPanel
           mcq={lesson.mcq}
           fill={lesson.fill}
           statements={lesson.statements}
           match={lesson.match}
-          initialPracticeState={progress.practice_state}
-          initialAnsweredKeysToday={progress.answered_keys_today ?? []}
-          focusQuestionId={focusQuestionId}
-          onPracticeAnswerById={handlePracticeAnswerById}
-          onToggleNeedAgain={handleToggleNeedAgain}
-          onLegacyPracticeUpdate={handleLegacyPracticeUpdate}
+          studiedFirst={progress.one_mark_studied}
+          practiceState={progress.practice_state}
+          onMarkStudied={async () => {
+            await sendProgress({ one_mark_studied: true });
+          }}
+          onAnswer={async (payload, el) => sendProgress({ practice_answer: payload }, el)}
         />
-      </div>
+      )}
 
-      <div className={tab === "write" ? "block" : "hidden"}>
-        <WriteTab
-          written={lesson.written}
-          initialWrittenState={progress.written_state}
-          focusQuestionId={focusQuestionId}
-          onWriteProgress={handleWriteProgress}
+      {tab === "two_mark" && (
+        <TwoMarkPanel
+          questions={twoMarkQs}
+          twoMarkState={progress.two_mark_state}
+          onAction={async (payload, el) => sendProgress({ two_mark_action: payload }, el)}
         />
-      </div>
+      )}
 
-      {hasMap && lesson.map && (
-        <div className={tab === "map" ? "block" : "hidden"}>
-          <MapTab
-            mapData={lesson.map}
-            initialMapState={progress.map_state}
-            theme={theme}
-            onMapCheck={handleMapCheck}
-          />
-        </div>
+      {tab === "five_mark" && (
+        <FiveMarkPanel
+          questions={fiveMarkQs}
+          fiveMarkState={progress.five_mark_state}
+          onStep={async (payload, el) => sendProgress({ five_mark_action: payload }, el)}
+        />
+      )}
+
+      {tab === "timeline" && (
+        <TimelinePanel
+          timeline={lesson.timeline}
+          rememberState={progress.remember_state}
+          onExplore={async (id) => {
+            await sendProgress({ timeline_explored_id: id });
+          }}
+          onMatchDone={async (ok, el) =>
+            sendProgress({ timeline_match_done: ok, timeline_match_correct: ok }, el)
+          }
+          onOrderDone={async (ok, el) =>
+            sendProgress({ timeline_order_done: ok, timeline_order_correct: ok }, el)
+          }
+        />
+      )}
+
+      {tab === "map" && hasMap && worldMap && (
+        <InteractiveMapCanvas
+          mapDetail={worldMap}
+          learnedIds={progress.remember_state.timeline_explored.filter((id) =>
+            id.startsWith("w-"),
+          )}
+          correctIds={progress.map_state.correct_ids}
+          filterLesson={lessonFilterKey}
+          initialViewZoom={2.5}
+          initialCenterPct={{ x: 54, y: 26 }}
+          onLearnPin={async () => {}}
+          onTestPin={async (place: MapPlace, tapped: MapPlace, el) => {
+            // Map History Lesson 1 content/maps place ID -> lesson.json map ID if needed
+            const lessonLoc =
+              lesson.map?.locations.find(
+                (loc) => loc.name.toLowerCase() === place.name.toLowerCase(),
+              ) || lesson.map?.locations[0];
+            const tappedLoc =
+              lesson.map?.locations.find(
+                (loc) => loc.name.toLowerCase() === tapped.name.toLowerCase(),
+              ) || lesson.map?.locations[1];
+            const ok = place.id === tapped.id;
+            const res = lessonLoc
+              ? await sendProgress(
+                  {
+                    map_check: {
+                      location_id: lessonLoc.id,
+                      tapped_id: ok ? lessonLoc.id : tappedLoc?.id || "other",
+                    },
+                  },
+                  el,
+                )
+              : { points_delta: 0 };
+            return { correct: ok, points_delta: res.points_delta };
+          }}
+        />
       )}
     </div>
   );

@@ -25,6 +25,7 @@ class AdminStudentSummaryOut(BaseModel):
     email: str
     school: str | None
     onboarding_completed: bool
+    points: int = 0
     overall_completion_pct: int
     lessons_started: int
     today_minutes: int

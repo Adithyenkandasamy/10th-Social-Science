@@ -71,14 +71,31 @@ class WrittenItemStateOut(BaseModel):
     revealed: bool = False
 
 
+class TwoMarkStateOut(BaseModel):
+    flashcards_known: list[str] = Field(default_factory=list)
+    bowl_solved: list[str] = Field(default_factory=list)
+    bowl_attempts: dict[str, int] = Field(default_factory=dict)
+
+
+class FiveMarkStateOut(BaseModel):
+    studied_ids: list[str] = Field(default_factory=list)
+    match_done: list[str] = Field(default_factory=list)
+    choose_done: list[str] = Field(default_factory=list)
+    arrange_done: list[str] = Field(default_factory=list)
+    attempts: dict[str, int] = Field(default_factory=dict)
+
+
 class RememberStateOut(BaseModel):
     timeline_explored: list[str] = Field(default_factory=list)
+    timeline_match_done: bool = False
     timeline_order_done: bool = False
+    timeline_attempts: dict[str, int] = Field(default_factory=dict)
 
 
 class MapStateOut(BaseModel):
     checked_ids: list[str] = Field(default_factory=list)
     correct_ids: list[str] = Field(default_factory=list)
+    attempts: dict[str, int] = Field(default_factory=dict)
     completed: bool = False
 
 
@@ -120,6 +137,22 @@ class WrittenItemUpdate(BaseModel):
     completed: bool | None = None
 
 
+class TwoMarkActionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: str = Field(min_length=1, max_length=100)
+    mode: Literal["flashcard", "bowl"]
+    is_correct: bool = True
+
+
+class FiveMarkActionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: str = Field(min_length=1, max_length=100)
+    step: Literal["studied", "match", "choose", "arrange"]
+    is_correct: bool = True
+
+
 class MapCheckUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -135,7 +168,7 @@ class NeedAgainUpdate(BaseModel):
 
 
 class LessonProgressUpdate(BaseModel):
-    """Only accepts concrete study actions by ID; percentages and stars are computed on the server."""
+    """Only accepts concrete study actions by ID; percentages, points, and stars are computed server-side."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -143,13 +176,19 @@ class LessonProgressUpdate(BaseModel):
     completed_section_index: int | None = Field(default=None, ge=0)
     completed_flashcard_id: str | None = Field(default=None, min_length=1, max_length=255)
     completed_flashcard: str | None = Field(default=None, min_length=1, max_length=255)
+    one_mark_studied: bool | None = None
     practice_answer: PracticeAnswerUpdate | None = None
     practice_items: list[PracticeItemUpdate] | None = Field(default=None, max_length=100)
     match_checked: bool | None = None
     written_progress: WrittenProgressUpdate | None = None
     written_item: WrittenItemUpdate | None = None
+    two_mark_action: TwoMarkActionUpdate | None = None
+    five_mark_action: FiveMarkActionUpdate | None = None
     timeline_explored_id: str | None = Field(default=None, min_length=1, max_length=100)
+    timeline_match_done: bool | None = None
+    timeline_match_correct: bool | None = None
     timeline_order_done: bool | None = None
+    timeline_order_correct: bool | None = None
     map_check: MapCheckUpdate | None = None
     need_again_update: NeedAgainUpdate | None = None
 
@@ -165,11 +204,17 @@ class LessonProgressOut(BaseModel):
     star_details: StarDetailsOut = Field(default_factory=StarDetailsOut)
     completed_sections: list[str] = Field(default_factory=list)
     completed_flashcards: list[str] = Field(default_factory=list)
+    one_mark_studied: bool = False
     practice_state: PracticeStateOut = Field(default_factory=PracticeStateOut)
     written_state: dict[str, WrittenItemStateOut] = Field(default_factory=dict)
+    two_mark_state: TwoMarkStateOut = Field(default_factory=TwoMarkStateOut)
+    five_mark_state: FiveMarkStateOut = Field(default_factory=FiveMarkStateOut)
     remember_state: RememberStateOut = Field(default_factory=RememberStateOut)
     map_state: MapStateOut = Field(default_factory=MapStateOut)
     revision_items: list[str] = Field(default_factory=list)
+    points_awarded: dict[str, int] = Field(default_factory=dict)
+    points_delta: int = 0
+    user_points: int = 0
 
 
 class RevisionItemOut(BaseModel):
@@ -180,3 +225,75 @@ class RevisionItemOut(BaseModel):
     item_id: str
     item_type: Literal["practice", "written"]
     label: str
+
+
+class HomeTaskOut(BaseModel):
+    id: str
+    title: str
+    done: bool
+    progress_text: str
+
+
+class HomeRecentLessonOut(BaseModel):
+    subject: str
+    subject_name: str
+    lesson_number: int
+    title: str
+    total_pct: int
+    stars: int
+
+
+class HomeOut(BaseModel):
+    points: int
+    streak_days: int
+    active_dates: list[str]
+    today_minutes: int
+    today_sections: int
+    today_questions: int
+    today_tasks: list[HomeTaskOut]
+    recently_studied: list[HomeRecentLessonOut]
+    subjects: list[SubjectOut]
+
+
+class TestQuestionOut(BaseModel):
+    id: str
+    kind: Literal["mcq", "fill", "stmt", "match", "timeline"]
+    prompt: str
+    items: list[str] = Field(default_factory=list)
+    options: list[str]
+    page: int = 0
+
+
+class TestPaperOut(BaseModel):
+    subject: str
+    lesson_number: int
+    lesson_title: str
+    questions: list[TestQuestionOut]
+
+
+class TestAnswerSubmission(BaseModel):
+    id: str
+    answer: str
+
+
+class TestSubmitRequest(BaseModel):
+    answers: list[TestAnswerSubmission]
+
+
+class TestQuestionResultOut(BaseModel):
+    id: str
+    prompt: str
+    chosen: str
+    correct_answer: str
+    is_correct: bool
+    explanation: str = ""
+    points_earned: int = 0
+
+
+class TestSubmitResultOut(BaseModel):
+    score: int
+    total: int
+    pct: int
+    points_delta: int
+    user_points: int
+    results: list[TestQuestionResultOut]
