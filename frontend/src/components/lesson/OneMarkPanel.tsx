@@ -40,6 +40,39 @@ export function OneMarkPanel({
 }: OneMarkPanelProps) {
   const [mode, setMode] = React.useState<OneMarkMode>(studiedFirst ? "choose" : "study");
 
+  // Study Q&A list shown as calm paragraphs in sets of 5, requiring 3 reads per question
+  const studyItems = React.useMemo(
+    () => [
+      ...mcq.map((m, i) => ({
+        id: m.id || `mcq-${i}`,
+        label: `Choose ${i + 1}`,
+        question: m.q,
+        answerText: m.explanation || m.answer,
+        answerWord: m.answer,
+      })),
+      ...statements.map((s, i) => ({
+        id: s.id || `stmt-${i}`,
+        label: `Statement ${i + 1}`,
+        question: `${s.q} ${s.items.join(" ")}`,
+        answerText: s.explanation || s.answer,
+        answerWord: s.answer,
+      })),
+      ...fill.map((f, i) => ({
+        id: f.id || `fill-${i}`,
+        label: `Fill ${i + 1}`,
+        question: f.q.replace(/_{3,}/g, `(${f.answer})`),
+        answerText: f.explanation || `Answer: ${f.answer}.`,
+        answerWord: f.answer,
+      })),
+    ],
+    [mcq, statements, fill],
+  );
+  const SET_SIZE = 5;
+  const totalSets = Math.max(1, Math.ceil(studyItems.length / SET_SIZE));
+  const [studySetIdx, setStudySetIdx] = React.useState(0);
+  const [activeInSet, setActiveInSet] = React.useState(0);
+  const [readCounts, setReadCounts] = React.useState<Record<string, number>>({});
+
   // Choose items = MCQ + Statements
   const chooseItems = React.useMemo(
     () => [
@@ -202,7 +235,7 @@ export function OneMarkPanel({
         </span>
       </div>
 
-      {/* MODE 1: Study answers first (NO animation on reading text) */}
+      {/* MODE 1: Study answers first as normal readable paragraphs (3 reads per question) */}
       {mode === "study" && (
         <div className="space-y-5">
           <div className="flex items-center justify-between rounded-2xl border border-[#E2E7F3] bg-white p-6">
@@ -210,91 +243,179 @@ export function OneMarkPanel({
               <BookOpenCheck className="h-6 w-6 text-[#4F46E5]" />
               <div>
                 <h2 className="text-lg font-bold text-[#1E2A4A]">
-                  Read all 1-mark answers before practicing
+                  Read each question &amp; answer 3 times to remember it
                 </h2>
                 <p className="text-sm text-[#5B6785]">
-                  Get familiar with every question and answer, then tap Ready to Practice.
+                  Studied in small sets of {SET_SIZE}. Tap &ldquo;I read it&rdquo; 3 times to unlock the next question.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await onMarkStudied();
-                setMode("choose");
-              }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]"
-            >
-              <span>Ready to Practice</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+
+            <div className="flex items-center gap-2">
+              {Array.from({ length: totalSets }).map((_, sIdx) => (
+                <button
+                  key={sIdx}
+                  type="button"
+                  onClick={() => {
+                    setStudySetIdx(sIdx);
+                    setActiveInSet(0);
+                  }}
+                  className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold ${
+                    studySetIdx === sIdx
+                      ? "bg-[#1E2A4A] text-white"
+                      : "bg-[#EFF2F9] text-[#5B6785] hover:bg-[#E2E7F3]"
+                  }`}
+                >
+                  Set {sIdx + 1}
+                </button>
+              ))}
+              {studiedFirst && (
+                <button
+                  type="button"
+                  onClick={() => setMode("choose")}
+                  className="ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white"
+                >
+                  Go to Practice →
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            {chooseItems.map((c, idx) => (
-              <div key={c.id} className="rounded-2xl border border-[#E2E7F3] bg-white p-5 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-[#4F46E5]">
-                    Choose · Q{idx + 1}
-                  </span>
-                  <SpeakButton
-                    speechId={`1m-study-${c.id}`}
-                    text={`${c.q} Answer: ${c.answer}`}
-                    label="answer"
-                    compact
-                  />
-                </div>
-                <p className="text-sm font-bold text-[#1E2A4A]">{c.q}</p>
-                {c.items.length > 0 && (
-                  <ul className="space-y-0.5 text-xs text-[#5B6785]">
-                    {c.items.map((it, k) => (
-                      <li key={k}>{it}</li>
-                    ))}
-                  </ul>
-                )}
-                <p className="rounded-lg bg-[#F0FDF4] px-3 py-1.5 text-sm font-bold text-[#16A34A]">
-                  Answer: {c.answer}
-                </p>
-              </div>
-            ))}
+          {/* Calm normal paragraph study sheet for the current set */}
+          <div className="rounded-2xl border border-[#E2E7F3] bg-white divide-y divide-[#E2E7F3]">
+            {studyItems
+              .slice(studySetIdx * SET_SIZE, (studySetIdx + 1) * SET_SIZE)
+              .map((item, localIdx) => {
+                const reads = readCounts[item.id] || 0;
+                const isActive = localIdx === activeInSet;
+                const isCompleted = reads >= 3;
+                const setLength = studyItems.slice(
+                  studySetIdx * SET_SIZE,
+                  (studySetIdx + 1) * SET_SIZE,
+                ).length;
+                const isLastInSet = localIdx === setLength - 1;
+                const isLastSet = studySetIdx === totalSets - 1;
 
-            {fill.map((f, idx) => (
-              <div
-                key={f.id || idx}
-                className="rounded-2xl border border-[#E2E7F3] bg-white p-5 space-y-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-[#0F766E]">
-                    Fill · Q{idx + 1}
-                  </span>
-                  <SpeakButton
-                    speechId={`1m-fstudy-${f.id || idx}`}
-                    text={`${f.q} Answer: ${f.answer}`}
-                    label="fill answer"
-                    compact
-                  />
-                </div>
-                <p className="text-sm font-bold text-[#1E2A4A]">{f.q}</p>
-                <p className="rounded-lg bg-[#F0FDF4] px-3 py-1.5 text-sm font-bold text-[#16A34A]">
-                  Answer: {f.answer}
-                </p>
-              </div>
-            ))}
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => setActiveInSet(localIdx)}
+                    className={`cursor-pointer p-6 transition-colors ${
+                      isActive
+                        ? "border-l-4 border-l-[#4F46E5] bg-[#FAFBFD]"
+                        : isCompleted
+                          ? "opacity-85 hover:bg-[#F7F8FC]"
+                          : "opacity-65 hover:bg-[#F7F8FC]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
+                            {item.label}
+                          </span>
+                          {isCompleted && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#16A34A]">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Read 3/3
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-base font-semibold leading-relaxed text-[#1E2A4A]">
+                          {item.question}
+                        </p>
+                        <p className="text-[15px] leading-relaxed text-[#475569]">
+                          <span className="font-semibold text-[#16A34A]">Answer: </span>
+                          {item.answerText}
+                        </p>
+                      </div>
 
-            {match.map((m, idx) => (
-              <div
-                key={m.id || idx}
-                className="rounded-2xl border border-[#E2E7F3] bg-white p-5 space-y-1.5"
-              >
-                <span className="text-xs font-bold uppercase text-[#B45309]">
-                  Match · Pair {idx + 1}
-                </span>
-                <p className="text-sm font-bold text-[#1E2A4A]">
-                  {m.left} <span className="text-[#4F46E5]">→</span>{" "}
-                  <span className="text-[#16A34A]">{m.right}</span>
+                      <SpeakButton
+                        speechId={`1m-study-${item.id}`}
+                        text={`${item.question} ${item.answerText}`}
+                        label="Listen"
+                      />
+                    </div>
+
+                    {isActive && (
+                      <div className="mt-4 flex items-center justify-between border-t border-[#E2E7F3] pt-4">
+                        <div className="flex items-center gap-2">
+                          {[1, 2, 3].map((step) => (
+                            <span
+                              key={step}
+                              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                                reads >= step
+                                  ? "bg-[#16A34A] text-white"
+                                  : "bg-[#EFF2F9] text-[#5B6785]"
+                              }`}
+                            >
+                              Read {step}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          {reads < 3 ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setReadCounts((prev) => ({
+                                  ...prev,
+                                  [item.id]: Math.min(3, (prev[item.id] || 0) + 1),
+                                }));
+                              }}
+                              className="cursor-pointer rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]"
+                            >
+                              I read this ({reads}/3)
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (!isLastInSet) {
+                                  setActiveInSet(localIdx + 1);
+                                } else if (!isLastSet) {
+                                  setStudySetIdx(studySetIdx + 1);
+                                  setActiveInSet(0);
+                                } else {
+                                  await onMarkStudied();
+                                  setMode("choose");
+                                }
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#16A34A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#15803D]"
+                            >
+                              <span>
+                                {!isLastInSet
+                                  ? "Next Question"
+                                  : !isLastSet
+                                    ? `Next Set (Set ${studySetIdx + 2})`
+                                    : "Start Choose, Fill & Match"}
+                              </span>
+                              <ArrowRight className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+
+          {/* Match pairs reference shown cleanly below as plain lines */}
+          <div className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#B45309]">
+              Match Pairs Reference
+            </p>
+            <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm text-[#1E2A4A]">
+              {match.map((m, idx) => (
+                <p key={m.id || idx} className="py-1">
+                  <span className="font-semibold">{idx + 1}. {m.left}</span> — {m.right}
                 </p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       )}
