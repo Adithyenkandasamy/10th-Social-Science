@@ -49,6 +49,8 @@ class LessonProgress(Base):
     completed_flashcards: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     practice_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     written_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    remember_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    map_state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

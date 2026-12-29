@@ -1,5 +1,5 @@
 {
-  "verified": true,
+  "verified": false,
   "subject": "history",
   "number": 1,
   "title": "Outbreak of World War I and Its Aftermath",
@@ -19,7 +19,8 @@
         "The world map changed as three big empires fell: Germany, Austria-Hungary, and the Ottoman Empire.",
         "The war led to the Russian Revolution and the League of Nations for world peace."
       ],
-      "page": 7
+      "page": 7,
+      "id": "h1-sec-01"
     },
     {
       "title": "1.1 Capitalist Countries' Race for Markets",
@@ -30,7 +31,8 @@
         "England led world capitalism.",
         "Needing raw materials and markets, capitalist powers raced to capture and exploit colonies."
       ],
-      "page": 7
+      "page": 7,
+      "id": "h1-sec-02"
     },
     {
       "title": "Rise of Monopoly Capitalism",
@@ -40,7 +42,8 @@
         "Huge business groups grew: 'trusts' in the USA and 'cartels' in Germany.",
         "A trust is a group that controls the supply and price of a good for its own profit."
       ],
-      "page": 8
+      "page": 8,
+      "id": "h1-sec-03"
     },
     {
       "title": "Imperialism and Its Essential Characteristics",
@@ -50,7 +53,8 @@
         "Colonies were more than markets—imperialism became a complete system.",
         "Its logic pushed countries toward total militarisation and total war."
       ],
-      "page": 8
+      "page": 8,
+      "id": "h1-sec-04"
     },
     {
       "title": "1.2 Rivalry of Great Powers in Europe",
@@ -60,21 +64,20 @@
         "Germany and the USA sold cheaper factory goods and took over England's markets.",
         "This rivalry caused frequent clashes among great powers in Asia, Africa, and Europe."
       ],
-      "page": 8
+      "page": 8,
+      "id": "h1-sec-05"
     },
     {
       "title": "Asia: The Rise of Japan",
       "bullets": [
-        "In the Meiji era (1867–1912), Japan adopted Western education, machines, and a modern army and navy.",
-        "Though Japanese rulers kept a feudal outlook, Japan became an advanced industrial power.",
-        "In 1894, Japan forced war on China and won the Sino-Japanese War (1894–95).",
-        "Ignoring Russia, Germany, and France, Japan took the Liaotung peninsula with Port Arthur.",
+        "In the Meiji era (1867–1912), Japan adopted Western education, machines, and a modern army and navy while keeping a feudal outlook.",
+        "In 1894, Japan forced war on China, won the Sino-Japanese War (1894–95), and seized the Liaotung peninsula with Port Arthur despite Russian, German, and French protests.",
         "This proved Japan was the strongest nation in East Asia.",
-        "Under European pressure, Japan gave up Port Arthur, and Russia sent troops to Manchuria.",
-        "Japan allied with England in 1902 and told Russia to leave Manchuria.",
-        "In the Russo-Japanese War (1904–05), Japan beat Russia, retook Port Arthur, and joined the great powers."
+        "After European pressure forced Japan to return Port Arthur, Russia sent troops into Manchuria.",
+        "Japan allied with England in 1902 and beat Russia in the Russo-Japanese War (1904–05), retaking Port Arthur and joining the great powers."
       ],
-      "page": 8
+      "page": 8,
+      "id": "h1-sec-06"
     },
     {
       "title": "Strong-arm Diplomacy of Japan",
@@ -85,21 +88,20 @@
         "Japan demanded Germany's rights in Shantung and recognition of its hold over Manchuria.",
         "This strong-arm policy angered both China and European powers."
       ],
-      "page": 8
+      "page": 8,
+      "id": "h1-sec-07"
     },
     {
       "title": "Colonisation and Its Fallout",
       "bullets": [
-        "In 1876, only 10% of Africa was under European rule.",
-        "By 1900, almost all of Africa was colonised by Britain, France, Belgium, Germany, and Italy.",
-        "Britain, France, Russia, and Germany set up 'spheres of influence' in China.",
+        "European rule in Africa jumped from 10% in 1876 to almost the entire continent by 1900 (Britain, France, Belgium, Germany, Italy).",
+        "Britain, France, Russia, and Germany set up spheres of influence in China, while Britain and Russia agreed to divide Iran.",
         "Japan took Korea and Taiwan, France took Indo-China, and the USA took the Philippines from Spain.",
-        "Britain and Russia agreed to divide Iran.",
-        "African colonisation caused bloody wars: France fought long wars in Algeria and Senegal.",
-        "Britain lost battles to the Zulus (1879) and the Sudanese Army (1884).",
-        "Ethiopia's army crushed the Italian army at Adowa (1896)."
+        "African colonisation brought bloody wars: France fought long wars in Algeria and Senegal, and Britain lost battles to the Zulus (1879) and Sudan (1884).",
+        "Ethiopia crushed the Italian army at the Battle of Adowa (1896)."
       ],
-      "page": 10
+      "page": 10,
+      "id": "h1-sec-08"
     },
     {
       "title": "1.3 (a) Causes: European Alliances and Counter-Alliances",
@@ -112,7 +114,8 @@
         "Britain also settled with Russia over Persia, Afghanistan, and Tibet, forming the Triple Entente (Britain, France, Russia)."
       ],
       "image": "p7_20500.png",
-      "page": 10
+      "page": 10,
+      "id": "h1-sec-09"
     },
     {
       "title": "Violent Forms of Nationalism",
@@ -121,7 +124,8 @@
         "Loving one's own country came to mean hating other countries.",
         "Three militant forms of nationalism helped spark war: England's jingoism, France's chauvinism, and Germany's Kultur."
       ],
-      "page": 10
+      "page": 10,
+      "id": "h1-sec-10"
     },
     {
       "title": "Aggressive Attitude of the German Emperor",
@@ -132,7 +136,8 @@
         "Britain saw Germany's navy as a direct threat and began a naval race, raising tension."
       ],
       "image": "p10_20640.png",
-      "page": 10
+      "page": 10,
+      "id": "h1-sec-11"
     },
     {
       "title": "Hostility of France towards Germany",
@@ -142,7 +147,8 @@
         "Germany opposed the British-French deal over Morocco.",
         "Kaiser Wilhelm II backed the Moroccan Sultan's independence and asked for a world conference, raising bitterness."
       ],
-      "page": 10
+      "page": 10,
+      "id": "h1-sec-12"
     },
     {
       "title": "Imperial Power Politics in the Balkans",
@@ -154,20 +160,20 @@
         "Germany firmly backed Austria and promised to fight if Russia helped Serbia.",
         "This Austria-Serbia enmity led to the outbreak of war in 1914."
       ],
-      "page": 11
+      "page": 11,
+      "id": "h1-sec-13"
     },
     {
       "title": "The Balkan Wars",
       "bullets": [
-        "In the early 1700s, the Ottoman Empire ruled the Balkans and across Hungary to Poland.",
-        "Bitter ethnic clashes led to massacres, including the Armenian genocide.",
-        "As Turkey weakened, Greeks and other groups broke away.",
-        "Macedonia had a mixed population wanted by Greece, Serbia, Bulgaria, and Montenegro.",
-        "They formed the Balkan League in March 1912 and beat Turkey in the First Balkan War (1912–13).",
+        "In the early 1700s the Ottoman Empire ruled the Balkans; bitter ethnic clashes caused massacres including the Armenian genocide.",
+        "As Turkey weakened, Greece and other states broke free, leaving Macedonia (with a mixed population) contested.",
+        "Greece, Serbia, Bulgaria, and Montenegro formed the Balkan League (March 1912) and defeated Turkey in the First Balkan War (1912–13).",
         "By the Treaty of London (May 1913), Albania was created, Macedonia was split, and Turkey shrank around Constantinople.",
         "Unhappy Bulgaria attacked Serbia and Greece, lost the Second Balkan War, and signed the Treaty of Bucharest (August 1913)."
       ],
-      "page": 11
+      "page": 11,
+      "id": "h1-sec-14"
     },
     {
       "title": "Immediate Cause: Assassination at Sarajevo",
@@ -178,7 +184,8 @@
         "Germany struck first and declared war on Russia on 1 August 1914.",
         "Germany invaded France through neutral Belgium, which forced Britain to enter the war."
       ],
-      "page": 11
+      "page": 11,
+      "id": "h1-sec-15"
     },
     {
       "title": "1.3 (b) Course of the War: Two Warring Camps",
@@ -190,7 +197,8 @@
         "For the first three years, the USA stayed neutral and gave moral support and material aid.",
         "Earlier, Tsar Nicholas II had suggested universal peace, leading to failed Hague Peace Conferences in 1899 and 1907."
       ],
-      "page": 12
+      "page": 12,
+      "id": "h1-sec-16"
     },
     {
       "title": "War in the Western Front: Tannenberg, Marne, Verdun and Somme",
@@ -203,7 +211,8 @@
         "In the four-month Battle of the Somme, Britain lost 20,000 men on day one."
       ],
       "image": "p12_20658.png",
-      "page": 12
+      "page": 12,
+      "id": "h1-sec-17"
     },
     {
       "title": "War in the Eastern Front",
@@ -213,7 +222,8 @@
         "Russia suffered the heaviest human losses of the war.",
         "After the 1917 revolution overthrew the Tsar, Russia signed the Treaty of Brest-Litovsk with Germany (3 March 1918)."
       ],
-      "page": 12
+      "page": 12,
+      "id": "h1-sec-18"
     },
     {
       "title": "Minor Theatres of War",
@@ -226,7 +236,8 @@
         "Italy: Italy formally joined the Allies in May 1916 and held Austria until German troops helped break Italian lines."
       ],
       "note": "Historical note: The textbook mentions May 1916 here, whereas Italy actually entered World War I against Austria-Hungary on 23 May 1915 (shortly after signing the April 1915 Treaty of London). Follow the textbook wording for board exams.",
-      "page": 13
+      "page": 13,
+      "id": "h1-sec-19"
     },
     {
       "title": "Central Powers' Victories, Air Raids and Poison Gas",
@@ -237,7 +248,8 @@
         "Germany bombed London and factories from the air, later targeting civilians.",
         "Germany introduced poison gas, and both sides soon used it."
       ],
-      "page": 13
+      "page": 13,
+      "id": "h1-sec-20"
     },
     {
       "title": "Naval Battles and America's Entry into the War",
@@ -250,7 +262,8 @@
       ],
       "note": "Historical note: RMS Lusitania was actually a British passenger liner (carrying American passengers) sunk on 7 May 1915, not an American ship. The USA declared war in April 1917 after Germany resumed unrestricted submarine warfare in January 1917. For school exams, remember what the textbook writes.",
       "image": "p13_20666.png",
-      "page": 13
+      "page": 13,
+      "id": "h1-sec-21"
     },
     {
       "title": "1.3 (c) The Armistice and Paris Peace Conference",
@@ -262,25 +275,22 @@
         "Threatened with renewed war, Germany signed the Treaty of Versailles in the Hall of Mirrors on 28 June 1919."
       ],
       "image": "p14_20674.png",
-      "page": 14
+      "page": 14,
+      "id": "h1-sec-22"
     },
     {
       "title": "Provisions of the Treaty of Versailles",
       "bullets": [
-        "1. Germany was declared guilty of starting the war and ordered to pay reparations (all Central Powers owed indemnity).",
-        "2. Germany's army was capped at 100,000 men with only a small navy.",
-        "3. Union of Austria and Germany was forbidden.",
-        "4. All German colonies became League of Nations mandates.",
-        "5. Germany had to cancel the Treaties of Brest-Litovsk (Russia) and Bucharest (Bulgaria).",
-        "6. Alsace-Lorraine returned to France.",
-        "7. Finland, Estonia, Latvia, and Lithuania became independent from Russia.",
-        "8. Northern Schleswig went to Denmark, small districts to Belgium, and Poland was recreated (9).",
-        "10. Allies occupied the Rhineland and demilitarised the east bank of the Rhine.",
-        "Wilson presented his Fourteen Points for a league of nations.",
-        "Separate treaties were signed with Austria, Hungary, Bulgaria, and Turkey (the Treaty of Sevres failed due to Mustafa Kemal Pasha)."
+        "Germany was declared guilty of starting the war, ordered to pay reparations, and its army was capped at 100,000 men with a tiny navy.",
+        "Union of Austria and Germany was forbidden, and all German colonies became League of Nations mandates.",
+        "Germany had to cancel the Treaties of Brest-Litovsk (Russia) and Bucharest (Bulgaria), and return Alsace-Lorraine to France.",
+        "Finland, Estonia, Latvia, and Lithuania became independent; Northern Schleswig went to Denmark, parts went to Belgium, and Poland was recreated.",
+        "Allies occupied the Rhineland and demilitarised the east bank of the Rhine, while Wilson proposed his Fourteen Points.",
+        "Separate treaties were signed with Austria, Hungary, Bulgaria, and Turkey (whose Treaty of Sevres failed under Mustafa Kemal Pasha)."
       ],
       "image": "p13_20667.png",
-      "page": 14
+      "page": 14,
+      "id": "h1-sec-23"
     },
     {
       "title": "Fallout of the First World War",
@@ -292,7 +302,8 @@
         "The USSR rose and grew stronger, while the USA changed from debtor to world money-lender.",
         "Colonies woke up to demand freedom, and Mustafa Kemal Pasha modernised Turkey."
       ],
-      "page": 14
+      "page": 14,
+      "id": "h1-sec-24"
     },
     {
       "title": "Impact of the War on India",
@@ -303,7 +314,8 @@
         "Wartime conditions sparked the Home Rule Movement and reunited the Congress.",
         "India hoped loyalty would bring rewards, but met only disappointment."
       ],
-      "page": 15
+      "page": 15,
+      "id": "h1-sec-25"
     },
     {
       "title": "1.4 Russian Revolution: Background and Social Causes",
@@ -315,7 +327,8 @@
         "Factory workers also earned very low wages.",
         "Students spread Marxist revolutionary ideas to peasants, and the Social and Democratic Labour Party formed."
       ],
-      "page": 15
+      "page": 15,
+      "id": "h1-sec-26"
     },
     {
       "title": "Autocracy of the Tsar and Bloody Sunday (1905)",
@@ -328,7 +341,8 @@
         "Nicholas II granted a constitution and parliament (the Duma), while workers formed a St. Petersburg Soviet led by Trotsky."
       ],
       "image": "p15_20681.png",
-      "page": 15
+      "page": 15,
+      "id": "h1-sec-27"
     },
     {
       "title": "Opposition to the Tsar and Popular Uprisings (1917)",
@@ -340,7 +354,8 @@
         "The next day (24 February), 400,000 workers across Petrograd joined the strike."
       ],
       "image": "p16_20689.png",
-      "page": 16
+      "page": 16,
+      "id": "h1-sec-28"
     },
     {
       "title": "Abdication of the Tsar and Provisional Government",
@@ -351,21 +366,22 @@
         "Tamil poet Bharathiyar wrote a poem welcoming the Russian Revolution.",
         "Two rival bodies shared power: the Duma's Provisional Government and the Menshevik-led Soviet (Bolsheviks were a minority)."
       ],
-      "page": 16
+      "page": 16,
+      "id": "h1-sec-29"
     },
     {
       "title": "Failure of Provisional Government and Bolshevik Takeover",
       "bullets": [
-        "Lenin returned from Switzerland calling 'All power to the Soviets' and 'Bread, Peace and Land'.",
-        "The Provisional Government made two big mistakes: delaying land redistribution and staying in World War I.",
-        "Peasant soldiers deserted to grab land; the government banned Pravda ('Truth', 1918–1991) and arrested Bolsheviks and Trotsky.",
-        "In October, Lenin convinced the Bolshevik Central Committee to revolt, and Trotsky drew up the plan.",
-        "On 7 November 1917, armed workers and troops seized the Winter Palace.",
-        "On 8 November 1917, Lenin led a new Communist government (Bolsheviks renamed the Russian Communist Party).",
-        "Born in 1870 near the Middle Volga and inspired by Marx, Lenin led the Bolsheviks (majority) over the Mensheviks (minority)."
+        "Lenin returned from Switzerland calling \"All power to the Soviets\" and \"Bread, Peace and Land\".",
+        "The Provisional Government delayed land redistribution and stayed in World War I, causing peasant soldiers to desert.",
+        "The government banned Pravda (\"Truth\") and arrested Bolsheviks and Trotsky.",
+        "In October, Lenin convinced the Bolshevik Central Committee to revolt using Trotsky's plan.",
+        "On 7 November 1917, workers and troops seized the Winter Palace; on 8 November 1917 Lenin formed a Communist government (Russian Communist Party).",
+        "Born in 1870 near the Middle Volga and inspired by Marx, Lenin led the majority Bolsheviks over the minority Mensheviks."
       ],
       "image": "p17_20697.png",
-      "page": 17
+      "page": 17,
+      "id": "h1-sec-30"
     },
     {
       "title": "Outcome and Global Influence of the Russian Revolution",
@@ -377,7 +393,8 @@
         "Worldwide, communist parties formed and colonies gained courage to fight for freedom.",
         "Global debates grew on land reform, social welfare, workers' rights, and gender equality."
       ],
-      "page": 17
+      "page": 17,
+      "id": "h1-sec-31"
     },
     {
       "title": "1.5 League of Nations: Structure and Objectives",
@@ -389,7 +406,8 @@
         "Its aims were preventing war (via arbitration and economic/military sanctions) and promoting economic and social cooperation.",
         "Three powers were absent at first: the USA never joined, Germany joined in 1926 (quit 1933), and Russia joined in 1934 (expelled 1939)."
       ],
-      "page": 18
+      "page": 18,
+      "id": "h1-sec-32"
     },
     {
       "title": "Activities, Violations and Causes of Failure of the League",
@@ -401,69 +419,82 @@
         "The League stood passive over the Rhineland, Austria, Czechoslovakia, and Poland, expelled Russia in December 1939, and dissolved in 1946.",
         "It failed because it looked like a victors' club, had no army, underestimated nationalism, and left only Britain and France to face dictators."
       ],
-      "page": 18
+      "page": 18,
+      "id": "h1-sec-33"
     }
   ],
   "words": [
     {
       "word": "Monopoly",
       "meaning": "Exclusive possession or control",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-01"
     },
     {
       "word": "Devastating",
       "meaning": "Highly destructive or causing great damage",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-02"
     },
     {
       "word": "Jingoism",
       "meaning": "Blind patriotism, especially in pursuing an aggressive foreign policy",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-03"
     },
     {
       "word": "Chauvinism",
       "meaning": "Extreme patriotism",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-04"
     },
     {
       "word": "Kultur",
       "meaning": "Thinking highly of German civilization and culture",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-05"
     },
     {
       "word": "Repulse",
       "meaning": "To drive back an attack",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-06"
     },
     {
       "word": "Torpedo",
       "meaning": "To attack or sink a ship with an underwater torpedo",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-07"
     },
     {
       "word": "Bourgeois",
       "meaning": "Characteristic of the middle class and its conventional or materialistic attitudes",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-08"
     },
     {
       "word": "Intelligentsia",
       "meaning": "Intellectuals or highly educated people as a group with cultural or political influence",
-      "page": 19
+      "page": 19,
+      "id": "h1-word-09"
     },
     {
       "word": "Trust",
       "meaning": "An industrial organisation controlling the supply and price of a commodity for its own advantage",
-      "page": 8
+      "page": 8,
+      "id": "h1-word-10"
     },
     {
       "word": "Trench Warfare",
       "meaning": "Fighting from connected ditches dug by troops to shelter from enemy fire and move supplies",
-      "page": 12
+      "page": 12,
+      "id": "h1-word-11"
     },
     {
       "word": "Pravda",
       "meaning": "Russian word meaning 'Truth'; official newspaper of the Soviet Communist Party (1918–1991)",
-      "page": 17
+      "page": 17,
+      "id": "h1-word-12"
     }
   ],
   "people": [
@@ -471,188 +502,248 @@
       "name": "Kaiser Wilhelm II",
       "role": "Emperor of Germany whose aggressive diplomacy and naval expansion heightened rivalry with Britain and France before World War I; abdicated in 1918.",
       "image": "p10_20640.png",
-      "page": 10
+      "page": 10,
+      "id": "h1-person-01"
     },
     {
       "name": "Archduke Franz Ferdinand",
       "role": "Heir to Emperor Franz Joseph of Austria-Hungary; his assassination in Sarajevo on 28 June 1914 was the immediate cause of World War I.",
       "image": null,
-      "page": 11
+      "page": 11,
+      "id": "h1-person-02"
     },
     {
       "name": "Woodrow Wilson",
       "role": "President of the USA who brought America into World War I in April 1917, proposed the Fourteen Points, and championed the League of Nations.",
       "image": null,
-      "page": 13
+      "page": 13,
+      "id": "h1-person-03"
     },
     {
       "name": "Mustafa Kemal Pasha",
       "role": "Turkish leader whose resistance caused the Treaty of Sevres to fail and who modernised Turkey into a reborn nation.",
       "image": null,
-      "page": 14
+      "page": 14,
+      "id": "h1-person-04"
     },
     {
       "name": "Tsar Nicholas II",
       "role": "Emperor of Russia (Romanov dynasty) during the 1905 Bloody Sunday crisis and World War I; abdicated on 15 March 1917.",
       "image": "p15_20681.png",
-      "page": 15
+      "page": 15,
+      "id": "h1-person-05"
     },
     {
       "name": "Father Gapon",
       "role": "Russian priest who led the peaceful march to the Winter Palace in St. Petersburg on 22 January 1905 (Bloody Sunday).",
       "image": null,
-      "page": 15
+      "page": 15,
+      "id": "h1-person-06"
     },
     {
       "name": "Subramania Bharathiyar",
       "role": "Revolutionary Tamil poet who welcomed the 1917 Russian Revolution in his poetry.",
       "image": null,
-      "page": 16
+      "page": 16,
+      "id": "h1-person-07"
     },
     {
       "name": "Vladimir Lenin",
       "role": "Leader of the Bolsheviks who led the November 1917 Communist revolution in Russia, formed the new Communist government, and signed the Treaty of Brest-Litovsk.",
       "image": "p17_20697.png",
-      "page": 17
+      "page": 17,
+      "id": "h1-person-08"
     },
     {
       "name": "Leon Trotsky",
       "role": "Leader of the 1905 St. Petersburg Soviet who prepared the detailed plan for the October/November 1917 Bolshevik takeover.",
       "image": null,
-      "page": 15
+      "page": 15,
+      "id": "h1-person-09"
     },
     {
       "name": "Sir Eric Drummond",
       "role": "British diplomat who served as the first Secretary General of the League of Nations.",
       "image": null,
-      "page": 17
+      "page": 17,
+      "id": "h1-person-10"
     }
   ],
   "timeline": [
     {
       "year": "1861",
       "event": "Tsar Alexander II abolishes serfdom in Russia",
-      "page": 15
+      "page": 15,
+      "id": "h1-tl-01",
+      "order": 1
     },
     {
       "year": "1867–1912",
       "event": "Meiji era of modernisation and industrialisation in Japan",
-      "page": 8
+      "page": 8,
+      "id": "h1-tl-02",
+      "order": 2
     },
     {
       "year": "1882",
       "event": "Triple Alliance formed between Germany, Austria-Hungary, and Italy",
-      "page": 10
+      "page": 10,
+      "id": "h1-tl-03",
+      "order": 3
     },
     {
       "year": "1894",
       "event": "Franco-Russian Alliance formed; Sino-Japanese War begins (1894–95)",
-      "page": 8
+      "page": 8,
+      "id": "h1-tl-04",
+      "order": 4
     },
     {
       "year": "1896",
       "event": "Ethiopian army defeats Italian army at Adowa",
-      "page": 10
+      "page": 10,
+      "id": "h1-tl-05",
+      "order": 5
     },
     {
       "year": "1899 & 1907",
       "event": "Peace Conferences held at The Hague in Holland",
-      "page": 12
+      "page": 12,
+      "id": "h1-tl-06",
+      "order": 6
     },
     {
       "year": "1902",
       "event": "Anglo-Japanese Alliance signed between Japan and England",
-      "page": 8
+      "page": 8,
+      "id": "h1-tl-07",
+      "order": 7
     },
     {
       "year": "1904",
       "event": "Entente Cordiale signed between Britain and France; Russo-Japanese War begins (1904–05)",
-      "page": 8
+      "page": 8,
+      "id": "h1-tl-08",
+      "order": 8
     },
     {
       "year": "1905 (22 Jan)",
       "event": "Bloody Sunday march in St. Petersburg led by Father Gapon",
-      "page": 15
+      "page": 15,
+      "id": "h1-tl-09",
+      "order": 9
     },
     {
       "year": "1908",
       "event": "Young Turk Revolution; Austria annexes Bosnia and Herzegovina",
-      "page": 10
+      "page": 10,
+      "id": "h1-tl-10",
+      "order": 10
     },
     {
       "year": "1910",
       "event": "Japan annexes Korea",
-      "page": 8
+      "page": 8,
+      "id": "h1-tl-11",
+      "order": 11
     },
     {
       "year": "1912 (Mar)",
       "event": "Balkan League formed; First Balkan War (1912–13) follows",
-      "page": 11
+      "page": 11,
+      "id": "h1-tl-12",
+      "order": 12
     },
     {
       "year": "1913 (May & Aug)",
       "event": "Treaty of London (May) creates Albania; Treaty of Bucharest (Aug) ends Second Balkan War",
-      "page": 11
+      "page": 11,
+      "id": "h1-tl-13",
+      "order": 13
     },
     {
       "year": "1914 (28 Jun)",
       "event": "Archduke Franz Ferdinand assassinated in Sarajevo; First World War breaks out",
-      "page": 11
+      "page": 11,
+      "id": "h1-tl-14",
+      "order": 14
     },
     {
       "year": "1914 (Sep)",
       "event": "Battle of the Marne saves Paris and begins trench warfare",
-      "page": 12
+      "page": 12,
+      "id": "h1-tl-15",
+      "order": 15
     },
     {
       "year": "1915 (Apr)",
       "event": "Secret Treaty of London brings Italy to the Allied side",
-      "page": 11
+      "page": 11,
+      "id": "h1-tl-16",
+      "order": 16
     },
     {
       "year": "1916",
       "event": "Battles of Verdun, Somme, and Jutland; Italy formally enters war (May, per textbook) and Romania joins (Aug)",
-      "page": 12
+      "page": 12,
+      "id": "h1-tl-17",
+      "order": 17
     },
     {
       "year": "1917 (Mar & Apr)",
       "event": "Tsar Nicholas II abdicates (15 Mar); USA declares war on Germany (Apr)",
-      "page": 13
+      "page": 13,
+      "id": "h1-tl-18",
+      "order": 18
     },
     {
       "year": "1917 (Nov)",
       "event": "Bolsheviks seize power in Russia (7 Nov) and Lenin heads Communist government (8 Nov)",
-      "page": 17
+      "page": 17,
+      "id": "h1-tl-19",
+      "order": 19
     },
     {
       "year": "1918 (Mar & Nov)",
       "event": "Treaty of Brest-Litovsk signed (3 Mar); World War I armistice takes effect (11 Nov)",
-      "page": 12
+      "page": 12,
+      "id": "h1-tl-20",
+      "order": 20
     },
     {
       "year": "1919 (Jan & Jun)",
       "event": "Paris Peace Conference opens (Jan); Treaty of Versailles signed (28 Jun)",
-      "page": 13
+      "page": 13,
+      "id": "h1-tl-21",
+      "order": 21
     },
     {
       "year": "1920",
       "event": "League of Nations formed; settles Aaland Islands dispute",
-      "page": 17
+      "page": 17,
+      "id": "h1-tl-22",
+      "order": 22
     },
     {
       "year": "1925",
       "event": "Locarno Treaty signed; League resolves Greece-Bulgaria dispute",
-      "page": 18
+      "page": 18,
+      "id": "h1-tl-23",
+      "order": 23
     },
     {
       "year": "1931–1939",
       "event": "Japan attacks Manchuria (1931); Hitler quits League (1933); Italy quits (1937); Russia expelled (Dec 1939)",
-      "page": 18
+      "page": 18,
+      "id": "h1-tl-24",
+      "order": 24
     },
     {
       "year": "1946",
       "event": "League of Nations formally dissolved",
-      "page": 18
+      "page": 18,
+      "id": "h1-tl-25",
+      "order": 25
     }
   ],
   "mcq": [
@@ -665,7 +756,9 @@
         "Germany, Austria-Hungary, Italy"
       ],
       "answer": "Germany, Austria Hungary, and the Ottomans",
-      "page": 20
+      "page": 20,
+      "id": "h1-mcq-01",
+      "explanation": "By the end of World War I, three major empires collapsed: Germany, Austria-Hungary, and the Ottoman Empire."
     },
     {
       "q": "Which country emerged as the strongest in East Asia towards the close of nineteenth century?",
@@ -676,7 +769,9 @@
         "Mongolia"
       ],
       "answer": "Japan",
-      "page": 20
+      "page": 20,
+      "id": "h1-mcq-02",
+      "explanation": "After winning the 1894-95 Sino-Japanese War and modernising in the Meiji era, Japan emerged as the strongest country in East Asia."
     },
     {
       "q": "Who said \"imperialism is the highest stage of capitalism\"?",
@@ -687,7 +782,9 @@
         "Mao Tsetung"
       ],
       "answer": "Lenin",
-      "page": 20
+      "page": 20,
+      "id": "h1-mcq-03",
+      "explanation": "Vladimir Lenin wrote that imperialism is the highest stage of capitalism."
     },
     {
       "q": "What is the Battle of Marne remembered for?",
@@ -698,7 +795,9 @@
         "ship warfare"
       ],
       "answer": "trench warfare",
-      "page": 20
+      "page": 20,
+      "id": "h1-mcq-04",
+      "explanation": "The Battle of the Marne (September 1914) saved Paris and is famous for the start of trench warfare."
     },
     {
       "q": "To which country did the first Secretary General of League of Nations belong?",
@@ -709,7 +808,9 @@
         "USA"
       ],
       "answer": "Britain",
-      "page": 20
+      "page": 20,
+      "id": "h1-mcq-05",
+      "explanation": "Sir Eric Drummond, the first Secretary General of the League of Nations, came from Britain."
     },
     {
       "q": "Which country was expelled from the League of Nations for attacking Finland?",
@@ -720,7 +821,9 @@
         "France"
       ],
       "answer": "Russia",
-      "page": 20
+      "page": 20,
+      "id": "h1-mcq-06",
+      "explanation": "The League of Nations expelled Russia (USSR) in December 1939 for attacking Finland."
     }
   ],
   "fill": [
@@ -730,7 +833,15 @@
       "page": 20,
       "accepted": [
         "1894"
-      ]
+      ],
+      "id": "h1-fill-01",
+      "options": [
+        "1894",
+        "1902",
+        "1904",
+        "1914"
+      ],
+      "explanation": "Japan forced war on China in 1894, winning the Sino-Japanese War (1894-95)."
     },
     {
       "q": "The new state of Albania was created according to the Treaty of _______ signed in May 1913.",
@@ -739,7 +850,15 @@
       "accepted": [
         "London",
         "Treaty of London"
-      ]
+      ],
+      "id": "h1-fill-02",
+      "options": [
+        "London",
+        "Versailles",
+        "Bucharest",
+        "Brest-Litovsk"
+      ],
+      "explanation": "The Treaty of London (May 1913) created the new state of Albania after the First Balkan War."
     },
     {
       "q": "Japan entered into an alliance with England in the year _______.",
@@ -747,7 +866,15 @@
       "page": 20,
       "accepted": [
         "1902"
-      ]
+      ],
+      "id": "h1-fill-03",
+      "options": [
+        "1902",
+        "1894",
+        "1905",
+        "1910"
+      ],
+      "explanation": "Japan entered into the Anglo-Japanese Alliance with England in 1902."
     },
     {
       "q": "In the Balkans _______ had mixed population.",
@@ -755,7 +882,15 @@
       "page": 20,
       "accepted": [
         "Macedonia"
-      ]
+      ],
+      "id": "h1-fill-04",
+      "options": [
+        "Macedonia",
+        "Bosnia",
+        "Albania",
+        "Serbia"
+      ],
+      "explanation": "Macedonia in the Balkans had a mixed population wanted by Greece, Serbia, Bulgaria, and Montenegro."
     },
     {
       "q": "In the battle of Tannenberg _______ suffered heavy losses.",
@@ -763,7 +898,15 @@
       "page": 20,
       "accepted": [
         "Russia"
-      ]
+      ],
+      "id": "h1-fill-05",
+      "options": [
+        "Russia",
+        "Germany",
+        "Austria-Hungary",
+        "France"
+      ],
+      "explanation": "Russia invaded East Prussia but suffered heavy losses to Germany at the Battle of Tannenberg."
     },
     {
       "q": "_______ as Prime Minister represented France in Paris Peace Conference.",
@@ -772,7 +915,15 @@
       "accepted": [
         "Clemenceau",
         "Georges Clemenceau"
-      ]
+      ],
+      "id": "h1-fill-06",
+      "options": [
+        "Clemenceau",
+        "Woodrow Wilson",
+        "Lloyd George",
+        "Bismarck"
+      ],
+      "explanation": "Prime Minister Georges Clemenceau represented France at the 1919 Paris Peace Conference."
     },
     {
       "q": "Locarno Treaty was signed in the year _______.",
@@ -780,7 +931,15 @@
       "page": 20,
       "accepted": [
         "1925"
-      ]
+      ],
+      "id": "h1-fill-07",
+      "options": [
+        "1925",
+        "1919",
+        "1920",
+        "1932"
+      ],
+      "explanation": "The Locarno Treaty guaranteeing peace in Western Europe was signed in 1925."
     }
   ],
   "statements": [
@@ -798,7 +957,9 @@
         "i), ii) and iii) are correct"
       ],
       "answer": "i), ii) and iii) are correct",
-      "page": 20
+      "page": 20,
+      "id": "h1-stmt-01",
+      "explanation": "All three statements are true: the Ottoman Empire ruled non-Turks in the Balkans, joined the Central Powers, and failed in its attack on the Suez Canal."
     },
     {
       "q": "Assertion: The first European attempts to carve out colonies in Africa resulted in bloody battles.\nReason: There was stiff resistance from the native population.",
@@ -811,34 +972,46 @@
       ],
       "answer": "Both A and R are correct",
       "check": true,
-      "page": 20
+      "page": 20,
+      "id": "h1-stmt-02",
+      "explanation": "Both statements match the textbook: European colonisation in Africa triggered bloody battles because native populations resisted fiercely."
     }
   ],
   "match": [
     {
       "left": "Treaty of Brest-Litovsk",
       "right": "Russia with Germany",
-      "page": 20
+      "page": 20,
+      "id": "h1-match-01",
+      "explanation": "Soviet Russia signed the Treaty of Brest-Litovsk with Germany in March 1918 to exit World War I."
     },
     {
       "left": "Jingoism",
       "right": "England",
-      "page": 20
+      "page": 20,
+      "id": "h1-match-02",
+      "explanation": "Jingoism was the blind, aggressive nationalism shown in England before World War I."
     },
     {
       "left": "Kemal Pasha",
       "right": "Turkey",
-      "page": 20
+      "page": 20,
+      "id": "h1-match-03",
+      "explanation": "Mustafa Kemal Pasha led Turkey's resistance and modernised the nation."
     },
     {
       "left": "Emden",
       "right": "Madras",
-      "page": 20
+      "page": 20,
+      "id": "h1-match-04",
+      "explanation": "The German cruiser Emden roamed the Indian Ocean and bombarded Madras in 1914."
     },
     {
       "left": "Hall of Mirrors",
       "right": "Versailles",
-      "page": 20
+      "page": 20,
+      "id": "h1-match-05",
+      "explanation": "The Treaty of Versailles was signed in the Hall of Mirrors on 28 June 1919."
     }
   ],
   "written": [
@@ -846,61 +1019,326 @@
       "q": "How do you assess the importance of Sino-Japanese War?",
       "marks": 2,
       "answer": "In 1894–95, little Japan crushed China in the Sino-Japanese War, shocking the world. Despite warnings from Russia, Germany, and France, Japan annexed the Liaotung peninsula with Port Arthur and proved it was the strongest nation in East Asia.",
-      "page": 20
+      "page": 20,
+      "id": "h1-w2-01",
+      "points": [
+        {
+          "id": "h1-w2-01-p1",
+          "text": "In 1894–95 little Japan defeated huge China, surprising the world and taking the Liaotung peninsula with Port Arthur."
+        },
+        {
+          "id": "h1-w2-01-p2",
+          "text": "Ignoring warnings from Russia, Germany, and France, Japan proved it was the strongest power in East Asia."
+        }
+      ]
     },
     {
       "q": "Name the countries in the Triple Entente.",
       "marks": 2,
       "answer": "Britain, France, and Russia.",
-      "page": 20
+      "page": 20,
+      "id": "h1-w2-02",
+      "points": [
+        {
+          "id": "h1-w2-02-p1",
+          "text": "Britain and France formed the Entente Cordiale (1904) and Britain also settled disputes with Russia."
+        },
+        {
+          "id": "h1-w2-02-p2",
+          "text": "Together Britain, France, and Russia formed the Triple Entente."
+        }
+      ]
     },
     {
       "q": "What were the three militant forms of nationalism in Europe?",
       "marks": 2,
       "answer": "England's jingoism, France's chauvinism, and Germany's Kultur.",
-      "page": 20
+      "page": 20,
+      "id": "h1-w2-03",
+      "points": [
+        {
+          "id": "h1-w2-03-p1",
+          "text": "Violent nationalism grew into supporting one's country right or wrong while hating other countries."
+        },
+        {
+          "id": "h1-w2-03-p2",
+          "text": "The three forms were England's jingoism, France's chauvinism, and Germany's Kultur."
+        }
+      ]
     },
     {
       "q": "What do you know of trench warfare?",
       "marks": 2,
       "answer": "Trenches were ditches dug by soldiers to stand safely and shield themselves from enemy fire. Main trench lines were linked to each other and to the rear by connecting trenches to bring food, ammunition, fresh troops, mail, and orders. The Battle of the Marne is remembered for trench warfare.",
-      "page": 21
+      "page": 21,
+      "id": "h1-w2-04",
+      "points": [
+        {
+          "id": "h1-w2-04-p1",
+          "text": "Soldiers dug deep ditches called trenches in the Battle of the Marne to shelter from enemy fire."
+        },
+        {
+          "id": "h1-w2-04-p2",
+          "text": "Connecting trenches carried food, ammunition, fresh troops, mail, and orders between the main line and the rear."
+        }
+      ]
     },
     {
       "q": "What was the role of Mustafa Kemal Pasha?",
       "marks": 2,
       "answer": "Mustafa Kemal Pasha led Turkish resistance so that the harsh Treaty of Sevres failed. He played a remarkable role in Turkey's rebirth as a nation and modernised Turkey completely.",
-      "page": 21
+      "page": 21,
+      "id": "h1-w2-05",
+      "points": [
+        {
+          "id": "h1-w2-05-p1",
+          "text": "Mustafa Kemal Pasha led Turkish resistance so the harsh Treaty of Sevres failed."
+        },
+        {
+          "id": "h1-w2-05-p2",
+          "text": "He played a key role in Turkey's rebirth as an independent nation and modernised the country."
+        }
+      ]
     },
     {
       "q": "List out any two causes for the failure of the League of Nations.",
       "marks": 2,
       "answer": "1. The League had no military power of its own to enforce its decisions. 2. Its founders underestimated nationalism, so the principle of 'collective security' did not work in practice (also: it appeared as a victors' organisation, and major powers like the USA never joined).",
-      "page": 21
+      "page": 21,
+      "id": "h1-w2-06",
+      "points": [
+        {
+          "id": "h1-w2-06-p1",
+          "text": "The League had no military force of its own to enforce decisions, and major powers like the USA never joined."
+        },
+        {
+          "id": "h1-w2-06-p2",
+          "text": "Its founders underestimated nationalism, so collective security failed when dictators attacked other nations."
+        }
+      ]
     },
     {
       "q": "Discuss the main causes of the First World War.",
       "marks": 5,
       "answer": "1. European Alliances and Counter-Alliances: Europe split into two armed camps—the Triple Alliance (Germany, Austria-Hungary, Italy, 1882) and the Triple Entente (Britain, France, Russia).\n2. Violent Forms of Nationalism: Militant nationalism—England's jingoism, France's chauvinism, and Germany's Kultur—created hatred among nations.\n3. Aggressive Attitude of Germany: Kaiser Wilhelm II expanded the German navy and threatened British sea supremacy, triggering a naval race.\n4. Hostility of France towards Germany: France resented losing Alsace and Lorraine in 1871 and clashed with Germany over Morocco.\n5. Imperial Power Politics in the Balkans: Austria's annexation of Bosnia and Herzegovina (1908) angered Serbia, while Germany backed Austria; the Balkan Wars (1912–13) deepened instability.\n6. Immediate Cause: On 28 June 1914, Archduke Franz Ferdinand of Austria-Hungary was assassinated in Sarajevo by Princip, leading Austria to move against Serbia and pulling the alliances into war.",
-      "page": 21
+      "page": 21,
+      "id": "h1-w5-01",
+      "points": [
+        {
+          "id": "h1-w5-01-p1",
+          "text": "European Alliances: Europe split into two armed camps—the Triple Alliance (1882) and the Triple Entente."
+        },
+        {
+          "id": "h1-w5-01-p2",
+          "text": "Violent Nationalism: England's jingoism, France's chauvinism, and Germany's Kultur bred hatred among nations."
+        },
+        {
+          "id": "h1-w5-01-p3",
+          "text": "German Naval Ambition: Kaiser Wilhelm II expanded Germany's navy, sparking a naval race with Britain."
+        },
+        {
+          "id": "h1-w5-01-p4",
+          "text": "Hostility of France and Balkan Politics: France resented losing Alsace-Lorraine (1871), while Austria's annexation of Bosnia (1908) and the Balkan Wars (1912–13) angered Serbia and Russia."
+        },
+        {
+          "id": "h1-w5-01-p5",
+          "text": "Immediate Cause (Sarajevo): On 28 June 1914 Archduke Franz Ferdinand was assassinated in Sarajevo, pulling the rival alliances into war."
+        }
+      ],
+      "memory_trick": "A-N-G-F-B-S: Alliances, Nationalism, Germany's navy, France's hostility, Balkans, Sarajevo."
     },
     {
       "q": "Highlight the provisions of the Treaty of Versailles relating to Germany.",
       "marks": 5,
       "answer": "1. Germany was declared guilty of starting the war and had to pay reparations for losses.\n2. The German army was limited to 100,000 men, with only a small navy allowed.\n3. The union of Austria and Germany was forbidden.\n4. All German colonies became mandated territories under the League of Nations.\n5. Germany was forced to revoke the Treaties of Brest-Litovsk (Russia) and Bucharest (Bulgaria).\n6. Alsace-Lorraine was returned to France; Northern Schleswig went to Denmark, small districts went to Belgium, and Poland was recreated.\n7. The Rhineland was to be occupied by the Allies, and the east bank of the Rhine was demilitarised.",
-      "page": 21
+      "page": 21,
+      "id": "h1-w5-02",
+      "points": [
+        {
+          "id": "h1-w5-02-p1",
+          "text": "War Guilt and Reparations: Germany was blamed for starting the war and ordered to pay war reparations."
+        },
+        {
+          "id": "h1-w5-02-p2",
+          "text": "Military Restrictions: Germany's army was capped at 100,000 men with only a small navy allowed."
+        },
+        {
+          "id": "h1-w5-02-p3",
+          "text": "Ban on Union and Loss of Colonies: Union of Austria and Germany was forbidden, and German colonies became League of Nations mandates."
+        },
+        {
+          "id": "h1-w5-02-p4",
+          "text": "Territorial Losses and Cancelled Treaties: Germany cancelled Brest-Litovsk and Bucharest, returned Alsace-Lorraine to France, ceded Schleswig/districts, and recreated Poland."
+        },
+        {
+          "id": "h1-w5-02-p5",
+          "text": "Rhineland Control: Allies occupied the Rhineland and demilitarised the east bank of the Rhine."
+        }
+      ],
+      "memory_trick": "G-A-U-C-T-R: Guilt & reparations, Army cap (100k), Union with Austria banned, Colonies as mandates, Treaties revoked & Alsace-Lorraine/Poland, Rhineland demilitarised."
     },
     {
       "q": "Explain the course of the Russian Revolution under the leadership of Lenin.",
       "marks": 5,
       "answer": "1. After the March 1917 revolution and Tsar Nicholas II's abdication, the Provisional Government delayed land redistribution and stayed in World War I, losing public support.\n2. Returning from Switzerland, Lenin won over workers with 'All power to the Soviets' and 'Bread, Peace and Land'.\n3. When the government banned Pravda and arrested Bolsheviks and Trotsky, peasant soldiers deserted and unrest grew.\n4. In October 1917, Lenin persuaded the Bolshevik Central Committee to act, and Trotsky prepared the takeover plan.\n5. On 7 November 1917, armed factory workers and revolutionary troops seized government buildings including the Winter Palace; on 8 November 1917, Lenin headed a new Communist government (Russian Communist Party).\n6. Lenin nationalised banks and industries, gave land to poor peasants, granted equal rights to women, and withdrew from World War I via the Treaty of Brest-Litovsk (March 1918).",
-      "page": 21
+      "page": 21,
+      "id": "h1-w5-03",
+      "points": [
+        {
+          "id": "h1-w5-03-p1",
+          "text": "Provisional Failures: After Tsar Nicholas II abdicated (March 1917), the Provisional Government stayed in World War I and delayed land reform."
+        },
+        {
+          "id": "h1-w5-03-p2",
+          "text": "Lenin's Return: Back from Switzerland, Lenin rallied workers and soldiers with \"All power to the Soviets\" and \"Bread, Peace and Land\"."
+        },
+        {
+          "id": "h1-w5-03-p3",
+          "text": "Repression Backfires: The government banned Pravda and arrested Bolsheviks and Trotsky, increasing desertions and anger."
+        },
+        {
+          "id": "h1-w5-03-p4",
+          "text": "Bolshevik Takeover: On 7 November 1917 workers and troops seized the Winter Palace using Trotsky's plan, and on 8 November Lenin formed a Communist government."
+        },
+        {
+          "id": "h1-w5-03-p5",
+          "text": "New Reforms & Peace: Lenin nationalised banks and industries, gave land to poor peasants, gave women equal rights, and exited World War I via the Treaty of Brest-Litovsk (March 1918)."
+        }
+      ],
+      "memory_trick": "P-S-P-N-I: Provisional failures, \"Bread, Peace and Land\" slogans, Pravda ban & arrests, November 7-8 Bolshevik takeover, Industry/land & exit via Brest-Litovsk."
     },
     {
       "q": "Estimate the work done by the League of Nations.",
       "marks": 5,
       "answer": "1. Structure and Aim: Formed in 1920 with five bodies (Assembly, Council, Secretariat at Geneva, Permanent Court of Justice at The Hague, and ILO), it aimed to prevent war through arbitration and sanctions and to promote economic and social cooperation.\n2. Successes (1920–1925): It settled three major disputes—awarding the Aaland Islands to Finland (1920), fixing the Polish-German border in Upper Silesia (1921), and stopping Greece's invasion of Bulgaria with reparations (1925), alongside the Locarno Treaty (1925).\n3. Failures and Violations: It could not achieve disarmament (1932 conference failed; Hitler quit in 1933) and failed to stop Japan in Manchuria (1931), Italy in Ethiopia (1937), or aggression in the Rhineland, Austria, Czechoslovakia, and Poland.\n4. Final Collapse: Russia was expelled in December 1939 for attacking Finland, and lacking its own military force or collective security support, the League was dissolved in 1946.",
-      "page": 21
+      "page": 21,
+      "id": "h1-w5-04",
+      "points": [
+        {
+          "id": "h1-w5-04-p1",
+          "text": "Structure and Aim: Formed in 1920 with five bodies (Assembly, Council, Geneva Secretariat, Court at The Hague, ILO) to keep peace and cooperate globally."
+        },
+        {
+          "id": "h1-w5-04-p2",
+          "text": "Early Successes (1920–25): Settled the Aaland Islands (Finland, 1920), Upper Silesia border (1921), and Greece's invasion of Bulgaria (1925)."
+        },
+        {
+          "id": "h1-w5-04-p3",
+          "text": "Disarmament and Quitters: The 1932 Disarmament Conference failed; Hitler quit in 1933, and Japan (Manchuria 1931) and Italy (Ethiopia 1937) defied the League."
+        },
+        {
+          "id": "h1-w5-04-p4",
+          "text": "Powerlessness: Lacking an army or US membership, it stood by as Germany seized the Rhineland, Austria, Czechoslovakia, and Poland."
+        },
+        {
+          "id": "h1-w5-04-p5",
+          "text": "Collapse: After expelling Russia in December 1939 over Finland, the League faded and formally dissolved in 1946."
+        }
+      ],
+      "memory_trick": "S-S-V-F-C: Structure (5 bodies), Successes (1920-25), Violations (Japan/Germany/Italy), Failures (no army/disarmament), Collapse (1939-46)."
     }
-  ]
+  ],
+  "map": {
+    "title": "Countries of World War I (Map Work)",
+    "region": "europe_mediterranean",
+    "page": 21,
+    "locations": [
+      {
+        "id": "h1-map-01",
+        "name": "Great Britain",
+        "x": 18.5,
+        "y": 19.0,
+        "hint": "Allied island power that entered the war when Germany invaded Belgium.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-02",
+        "name": "Germany",
+        "x": 41.5,
+        "y": 27.5,
+        "hint": "Main Central Power led by Kaiser Wilhelm II in central Europe.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-03",
+        "name": "France",
+        "x": 26.8,
+        "y": 43.0,
+        "hint": "Major Allied nation west of Germany; hosted the Paris Peace Conference.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-04",
+        "name": "Italy",
+        "x": 45.4,
+        "y": 54.0,
+        "hint": "Mediterranean peninsula that left the Triple Alliance and joined the Allies.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-05",
+        "name": "Morocco",
+        "x": 11.1,
+        "y": 84.5,
+        "hint": "North African territory where France and Germany clashed before the war.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-06",
+        "name": "Austria-Hungary",
+        "x": 52.8,
+        "y": 39.0,
+        "hint": "Central Power empire east of Germany that collapsed after the war.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-07",
+        "name": "Bosnia",
+        "x": 54.0,
+        "y": 49.0,
+        "hint": "Balkan region annexed by Austria in 1908; Sarajevo is its capital.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-08",
+        "name": "Serbia",
+        "x": 60.9,
+        "y": 50.0,
+        "hint": "Balkan kingdom backed by Russia against Austria-Hungary in 1914.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-09",
+        "name": "Rumania",
+        "x": 68.5,
+        "y": 43.8,
+        "hint": "Balkan country north of Bulgaria that joined the Allies in 1916.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-10",
+        "name": "Bulgaria",
+        "x": 69.1,
+        "y": 54.1,
+        "hint": "Balkan state south of Rumania that fought on the Central Powers side.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-11",
+        "name": "Greece",
+        "x": 63.0,
+        "y": 65.5,
+        "hint": "Southernmost Balkan country on the Aegean Sea that joined the Allies in 1917.",
+        "page": 21
+      },
+      {
+        "id": "h1-map-12",
+        "name": "Turkey",
+        "x": 85.2,
+        "y": 65.0,
+        "hint": "Heartland of the Ottoman Empire across Anatolia, modernised later by Kemal Pasha.",
+        "page": 21
+      }
+    ]
+  }
 }

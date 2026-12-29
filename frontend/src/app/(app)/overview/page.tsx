@@ -10,9 +10,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import {
+  fetchRevisionList,
   fetchSubjects,
   fetchTodayTracking,
   type DailySummary,
+  type RevisionItem,
   type SubjectSummary,
 } from "@/lib/api";
 import { getSubjectTheme } from "@/lib/subjects";
@@ -46,6 +48,7 @@ export default function OverviewPage() {
   const { user } = useAuth();
   const [subjects, setSubjects] = React.useState<SubjectSummary[]>([]);
   const [todayTracking, setTodayTracking] = React.useState<DailySummary | null>(null);
+  const [revisionItems, setRevisionItems] = React.useState<RevisionItem[]>([]);
   const [loadingSubjects, setLoadingSubjects] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [calendar, setCalendar] = React.useState<ReturnType<typeof getKolkataDateParts> | null>(
@@ -58,11 +61,13 @@ export default function OverviewPage() {
     Promise.all([
       fetchSubjects(),
       fetchTodayTracking().catch(() => null),
+      fetchRevisionList().catch(() => []),
     ])
-      .then(([subjData, trackingData]) => {
+      .then(([subjData, trackingData, revData]) => {
         if (!active) return;
         setSubjects(subjData);
         setTodayTracking(trackingData);
+        setRevisionItems(revData);
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : "Could not load subjects");
@@ -143,17 +148,56 @@ export default function OverviewPage() {
                       Revise today
                     </span>
                   </div>
-                  <Badge>Coming soon</Badge>
+                  <Badge
+                    className={
+                      revisionItems.length === 0
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : undefined
+                    }
+                  >
+                    {revisionItems.length} item{revisionItems.length === 1 ? "" : "s"}
+                  </Badge>
                 </div>
-                <CardTitle>Spaced revision</CardTitle>
+                <CardTitle>Revision list</CardTitle>
                 <CardDescription>
-                  Wrong answers will return after 1, 3, and 7 days so they stick.
+                  Questions and answers you marked &quot;Need again&quot;.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm text-muted-foreground">
-                  Spaced revision is coming soon.
-                </p>
+                {revisionItems.length === 0 ? (
+                  <p className="rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm text-muted-foreground">
+                    Nothing marked &quot;Need again&quot; right now.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {revisionItems.slice(0, 4).map((item) => (
+                      <li key={`${item.subject}-${item.lesson_number}-${item.item_id}`}>
+                        <Link
+                          href={`/subjects/${item.subject}/lessons/${item.lesson_number}?tab=${
+                            item.item_type === "written" ? "write" : "practice"
+                          }&focus=${encodeURIComponent(item.item_id)}`}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm transition-colors hover:bg-muted/70"
+                        >
+                          <div className="min-w-0">
+                            <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              {item.subject_name} · L{item.lesson_number} ·{" "}
+                              {item.item_type === "written" ? "Write" : "Practice"}
+                            </span>
+                            <span className="block truncate font-medium text-foreground">
+                              {item.label}
+                            </span>
+                          </div>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
+                        </Link>
+                      </li>
+                    ))}
+                    {revisionItems.length > 4 && (
+                      <li className="pt-1 text-xs text-muted-foreground">
+                        +{revisionItems.length - 4} more inside your lessons
+                      </li>
+                    )}
+                  </ul>
+                )}
               </CardContent>
             </Card>
           </div>

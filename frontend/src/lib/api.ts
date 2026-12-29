@@ -22,6 +22,7 @@ export interface LessonSummary {
   practice_pct: number;
   write_pct: number;
   total_pct: number;
+  stars?: number;
 }
 
 export interface SubjectSummary {
@@ -40,6 +41,7 @@ export interface SubjectDetail extends SubjectSummary {
 }
 
 export interface LessonSection {
+  id?: string;
   title: string;
   bullets: string[];
   note?: string;
@@ -49,6 +51,7 @@ export interface LessonSection {
 }
 
 export interface LessonWord {
+  id?: string;
   word: string;
   meaning: string;
   page: number;
@@ -56,6 +59,7 @@ export interface LessonWord {
 }
 
 export interface LessonPerson {
+  id?: string;
   name: string;
   role: string;
   image: string | null;
@@ -64,51 +68,86 @@ export interface LessonPerson {
 }
 
 export interface LessonTimelineItem {
+  id?: string;
   year: string;
   event: string;
+  order?: number;
   page: number;
   check?: boolean;
 }
 
 export interface LessonMcq {
+  id?: string;
   q: string;
   options: string[];
   answer: string;
+  explanation?: string;
   page: number;
   check?: boolean;
 }
 
 export interface LessonFill {
+  id?: string;
   q: string;
   answer: string;
+  options?: string[];
   accepted?: string[];
+  explanation?: string;
   page: number;
   check?: boolean;
 }
 
 export interface LessonStatement {
+  id?: string;
   q: string;
   items: string[];
   options: string[];
   answer: string;
+  explanation?: string;
   page: number;
   check?: boolean;
   note?: string;
 }
 
 export interface LessonMatch {
+  id?: string;
   left: string;
   right: string;
+  explanation?: string;
   page: number;
   check?: boolean;
 }
 
+export interface LessonWrittenPoint {
+  id: string;
+  text: string;
+}
+
 export interface LessonWritten {
+  id?: string;
   q: string;
   marks: number;
   answer: string;
+  points?: LessonWrittenPoint[];
+  memory_trick?: string;
   page: number;
   check?: boolean;
+}
+
+export interface LessonMapLocation {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  hint: string;
+  page: number;
+}
+
+export interface LessonMapData {
+  title: string;
+  region: string;
+  page: number;
+  locations: LessonMapLocation[];
 }
 
 export interface PracticeFillEntry {
@@ -116,7 +155,15 @@ export interface PracticeFillEntry {
   checked: boolean;
 }
 
+export interface PracticeAnswerEntry {
+  answer: string;
+  correct: boolean;
+  attempts: number;
+}
+
 export interface PracticeState {
+  answers?: Record<string, PracticeAnswerEntry>;
+  need_again?: string[];
   mcq: Record<string, string>;
   fill: Record<string, PracticeFillEntry>;
   stmt: Record<string, string>;
@@ -125,12 +172,33 @@ export interface PracticeState {
 }
 
 export interface WrittenItemState {
+  revealed_points?: string[];
+  arranged?: boolean;
+  trick_shown?: boolean;
+  status?: "got_it" | "need_again" | null;
+  completed: boolean;
   draft: string;
   revealed: boolean;
-  completed: boolean;
 }
 
 export type WrittenStateMap = Record<string, WrittenItemState>;
+
+export interface RememberState {
+  timeline_explored: string[];
+  timeline_order_done: boolean;
+}
+
+export interface MapState {
+  checked_ids: string[];
+  correct_ids: string[];
+  completed: boolean;
+}
+
+export interface StarDetails {
+  learn: boolean;
+  questions: boolean;
+  timeline_map: boolean;
+}
 
 export interface PracticeItemUpdatePayload {
   kind: "mcq" | "fill" | "stmt" | "match";
@@ -147,11 +215,37 @@ export interface WrittenItemUpdatePayload {
 }
 
 export interface LessonProgressUpdatePayload {
+  completed_section_id?: string;
   completed_section_index?: number;
+  completed_flashcard_id?: string;
   completed_flashcard?: string;
+  practice_answer?: {
+    question_id: string;
+    kind: "mcq" | "fill" | "stmt" | "match";
+    answer: string;
+    is_correct?: boolean;
+    need_again?: boolean;
+  };
   practice_items?: PracticeItemUpdatePayload[];
   match_checked?: boolean;
+  written_progress?: {
+    question_id: string;
+    revealed_point_id?: string;
+    arranged?: boolean;
+    trick_shown?: boolean;
+    status?: "got_it" | "need_again";
+  };
   written_item?: WrittenItemUpdatePayload;
+  timeline_explored_id?: string;
+  timeline_order_done?: boolean;
+  map_check?: {
+    location_id: string;
+    tapped_id: string;
+  };
+  need_again_update?: {
+    item_id: string;
+    need_again: boolean;
+  };
 }
 
 export interface LessonProgressState {
@@ -160,10 +254,15 @@ export interface LessonProgressState {
   practice_pct: number;
   write_pct: number;
   total_pct: number;
-  completed_sections?: number[];
+  stars?: number;
+  star_details?: StarDetails;
+  completed_sections?: string[];
   completed_flashcards?: string[];
   practice_state?: PracticeState;
   written_state?: WrittenStateMap;
+  remember_state?: RememberState;
+  map_state?: MapState;
+  revision_items?: string[];
   answered_keys_today?: string[];
 }
 
@@ -182,7 +281,18 @@ export interface LessonDetail {
   statements: LessonStatement[];
   match: LessonMatch[];
   written: LessonWritten[];
+  map?: LessonMapData;
   progress: LessonProgressState;
+}
+
+export interface RevisionItem {
+  subject: string;
+  subject_name: string;
+  lesson_number: number;
+  lesson_title: string;
+  item_id: string;
+  item_type: "practice" | "written";
+  label: string;
 }
 
 export interface DailySummary {
@@ -326,6 +436,10 @@ export async function recordTrackingActivity(payload: {
 
 export async function fetchTodayTracking(): Promise<DailySummary> {
   return apiFetch<DailySummary>("/tracking/today");
+}
+
+export async function fetchRevisionList(): Promise<RevisionItem[]> {
+  return apiFetch<RevisionItem[]>("/revision");
 }
 
 export interface AdminHardestLesson {

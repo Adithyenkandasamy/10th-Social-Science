@@ -1,0 +1,28 @@
+- first get into the website then a mini screen will explain about this app like telling about the learning stuff then there is a google login button affter that is the user already exist login or ask name and school 
+- after login in the overview page the mini calander want to be there and the streak want to be appeared in the calender and also in the nav bar
+- the topics overviews and the recent studied stuffs need to shown in the home page 
+- Side panel -> Home,History,Geography,Civis,Economics and add a test takeing tab also there timeline and hte map tabs needed 
+- history tab:
+    - one mark question two mark question 5marks questions
+    - one mark:
+        - Choose the crt answers like already showing some more question with answers and after that the question will be appeared 
+        - fill ups also same as the chooose the crt answer
+        - also some match question 
+        - each things will be like a button thing it will refirect to the question page
+    - Two mark:
+        - the two marks will be shown with the question in the normal format and a flashcard format flashcard just revision purpose and the normal format will be like thw questiona dn the answers will be appeared and the question will be asked like example "what is apple?" and: "Apple is a fruit " then this will be look like what i apple and appple is ____ and also it will be show some answer like the choose the missing words in a bowl and also in filll ups it will be randomly change for the question as in missing words form 
+    - 5 marks:
+        - no idea for now
+        - GIve the important points to remember and after reading ask the question in the match format and choose format 
+    - Timeline:
+        - the timeline will be taught before in the app 
+        - the studied time line will be validated with match type question and reordering the timeline 
+    - map:
+        - the river map and indian map and thre tamilnadu map and world map will be appeared 
+        - it will be taughed witht he locaiton and the names and the test will come a practise section liek marking the crt points so check the google for the map location thing for the government students and the map images and have the test 
+- Other Subject follow this if map and timeline is in the book back then use it
+- Points need  with the history
+- daily task tracking 
+- signout option 
+- profile not need now 
+

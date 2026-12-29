@@ -304,16 +304,16 @@ def test_last_section_only_does_not_give_100_percent(client: TestClient):
     res1 = client.post("/lessons/history/1/progress", json={"completed_section_index": 32})
     assert res1.status_code == 200
     assert res1.json()["learn_pct"] == 3
-    assert res1.json()["completed_sections"] == [32]
+    assert res1.json()["completed_sections"] == ["h1-sec-33"]
 
-    res1_repeat = client.post("/lessons/history/1/progress", json={"completed_section_index": 32})
+    res1_repeat = client.post("/lessons/history/1/progress", json={"completed_section_id": "h1-sec-33"})
     assert res1_repeat.status_code == 200
     assert res1_repeat.json()["learn_pct"] == 3
 
     res2 = client.post("/lessons/history/2/progress", json={"completed_section_index": 19})
     assert res2.status_code == 200
     assert res2.json()["learn_pct"] == 5
-    assert res2.json()["completed_sections"] == [19]
+    assert res2.json()["completed_sections"] == ["sec-19"]
 
 
 def test_same_question_not_counted_twice_in_a_day(client: TestClient):
@@ -488,12 +488,14 @@ def test_flashcards_practice_written_persist_per_user_and_compute_pct(client: Te
     assert restored["practice_pct"] == expected_practice
     assert restored["write_pct"] == expected_write
     assert restored["total_pct"] == expected_total
-    assert restored["completed_sections"] == [0, 5]
-    assert restored["completed_flashcards"] == [w["word"] for w in l1["words"][:3]]
+    assert restored["completed_sections"] == ["h1-sec-01", "h1-sec-06"]
+    assert restored["completed_flashcards"] == [w["id"] for w in l1["words"][:3]]
     assert restored["practice_state"]["mcq"] == {"0": l1["mcq"][0]["options"][0]}
     assert restored["practice_state"]["fill"] == {
         "0": {"text": "189", "checked": False},
-        "1": {"text": "Treaty of London", "checked": True},
+        "1": {"text": "London", "checked": True}
+        if False
+        else {"text": "Treaty of London", "checked": True},
     }
     assert restored["practice_state"]["stmt"] == {"0": l1["statements"][0]["options"][0]}
     assert restored["practice_state"]["match"] == {
@@ -501,16 +503,10 @@ def test_flashcards_practice_written_persist_per_user_and_compute_pct(client: Te
         "1": l1["match"][1]["right"],
     }
     assert restored["practice_state"]["match_checked"] is True
-    assert restored["written_state"]["0"] == {
-        "draft": "Work in progress draft",
-        "revealed": False,
-        "completed": False,
-    }
-    assert restored["written_state"]["1"] == {
-        "draft": "European powers competed for colonies in Asia and Africa.",
-        "revealed": True,
-        "completed": True,
-    }
+    assert restored["practice_state"]["answers"]["h1-mcq-01"]["answer"] == l1["mcq"][0]["options"][0]
+    assert restored["written_state"]["h1-w2-01"]["draft"] == "Work in progress draft"
+    assert restored["written_state"]["h1-w2-01"]["completed"] is False
+    assert restored["written_state"]["h1-w2-02"]["completed"] is True
 
     # Student B has completely isolated empty state
     _login(client, "firebase-stud-b", "studb@example.edu", "Student B")
@@ -522,8 +518,168 @@ def test_flashcards_practice_written_persist_per_user_and_compute_pct(client: Te
     assert other["total_pct"] == 0
     assert other["completed_sections"] == []
     assert other["completed_flashcards"] == []
-    assert other["practice_state"] == {"mcq": {}, "fill": {}, "stmt": {}, "match": {}, "match_checked": False}
+    assert other["practice_state"] == {
+        "answers": {},
+        "need_again": [],
+        "mcq": {},
+        "fill": {},
+        "stmt": {},
+        "match": {},
+        "match_checked": False,
+    }
     assert other["written_state"] == {}
+
+
+def test_lesson_1_id_progress_revision_map_timeline_and_three_stars(client: TestClient):
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+    _login(client, "firebase-star-1", "star1@example.edu", "Star Student")
+
+    # Star 1: complete all 33 sections by permanent id
+    for sec in l1["sections"]:
+        r = client.post("/lessons/history/1/progress", json={"completed_section_id": sec["id"]})
+        assert r.status_code == 200
+    prog = client.get("/lessons/history/1").json()["progress"]
+    assert prog["learn_pct"] == 100
+    assert prog["stars"] == 1
+    assert prog["star_details"] == {"learn": True, "questions": False, "timeline_map": False}
+
+    # Practice: answer all MCQ, Fill (with options), Statements, Match by ID; mark 1 Need again
+    for i, q in enumerate(l1["mcq"]):
+        client.post(
+            "/lessons/history/1/progress",
+            json={
+                "practice_answer": {
+                    "question_id": q["id"],
+                    "kind": "mcq",
+                    "answer": q["answer"],
+                    "need_again": i == 0,
+                }
+            },
+        )
+    for q in l1["fill"]:
+        client.post(
+            "/lessons/history/1/progress",
+            json={"practice_answer": {"question_id": q["id"], "kind": "fill", "answer": q["answer"]}},
+        )
+    for q in l1["statements"]:
+        client.post(
+            "/lessons/history/1/progress",
+            json={"practice_answer": {"question_id": q["id"], "kind": "stmt", "answer": q["answer"]}},
+        )
+    for q in l1["match"]:
+        client.post(
+            "/lessons/history/1/progress",
+            json={"practice_answer": {"question_id": q["id"], "kind": "match", "answer": q["right"]}},
+        )
+
+    # Written: mark first 2-mark as Need again, then all as Got it; complete 5-mark reveal+arrange+trick+Got it
+    first_2m = l1["written"][0]
+    client.post(
+        "/lessons/history/1/progress",
+        json={"written_progress": {"question_id": first_2m["id"], "revealed_point_id": first_2m["points"][0]["id"]}},
+    )
+    client.post(
+        "/lessons/history/1/progress",
+        json={"written_progress": {"question_id": first_2m["id"], "status": "need_again"}},
+    )
+    rev = client.get("/revision").json()
+    rev_ids = {item["item_id"] for item in rev}
+    assert l1["mcq"][0]["id"] in rev_ids
+    assert first_2m["id"] in rev_ids
+
+    # Resolve all written items as Got it -> Star 2 earned!
+    for w in l1["written"]:
+        for pt in w["points"]:
+            client.post(
+                "/lessons/history/1/progress",
+                json={"written_progress": {"question_id": w["id"], "revealed_point_id": pt["id"]}},
+            )
+        client.post(
+            "/lessons/history/1/progress",
+            json={
+                "written_progress": {
+                    "question_id": w["id"],
+                    "arranged": True if w["marks"] == 5 else None,
+                    "trick_shown": True if w["marks"] == 5 else None,
+                    "status": "got_it",
+                }
+            },
+        )
+    prog2 = client.get("/lessons/history/1").json()["progress"]
+    assert prog2["practice_pct"] == 100
+    assert prog2["write_pct"] == 100
+    assert prog2["stars"] == 2
+    assert prog2["star_details"]["questions"] is True
+
+    # Timeline explored + ordered -> still 2 stars until map done on Lesson 1!
+    client.post("/lessons/history/1/progress", json={"timeline_explored_id": l1["timeline"][0]["id"]})
+    client.post("/lessons/history/1/progress", json={"timeline_order_done": True})
+    assert client.get("/lessons/history/1").json()["progress"]["stars"] == 2
+
+    # Check all 12 map locations -> 3 stars!
+    for loc in l1["map"]["locations"]:
+        client.post(
+            "/lessons/history/1/progress",
+            json={"map_check": {"location_id": loc["id"], "tapped_id": loc["id"]}},
+        )
+    prog3 = client.get("/lessons/history/1").json()["progress"]
+    assert prog3["map_state"]["completed"] is True
+    assert prog3["stars"] == 3
+    assert prog3["star_details"] == {"learn": True, "questions": True, "timeline_map": True}
+
+    # Verify non-penalisation on Lesson 2 (no map -> Timeline order alone earns Star 3!)
+    _login(client, "firebase-star-2", "star2@example.edu", "Star Student 2")
+    client.post("/lessons/history/2/progress", json={"timeline_order_done": True})
+    l2_prog = client.get("/lessons/history/2").json()["progress"]
+    assert l2_prog["star_details"]["timeline_map"] is True
+    assert l2_prog["stars"] == 1
+
+
+def test_migration_0006_migrates_old_index_progress_to_ids():
+    import importlib.util
+
+    mig_path = (
+        Path(__file__).resolve().parents[1]
+        / "alembic"
+        / "versions"
+        / "0006_progress_by_id.py"
+    )
+    spec = importlib.util.spec_from_file_location("mig0006", mig_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+    sec, cards, prac, writ = mod.migrate_progress_payloads(
+        l1,
+        json.dumps([0, 32]),
+        json.dumps(["Monopoly", "Kultur"]),
+        json.dumps(
+            {
+                "mcq": {"0": l1["mcq"][0]["answer"]},
+                "fill": {"0": {"text": "1894", "checked": True}},
+                "stmt": {"0": l1["statements"][0]["answer"]},
+                "match": {"0": l1["match"][0]["right"]},
+                "match_checked": True,
+            }
+        ),
+        json.dumps({"0": {"draft": "Old draft", "revealed": True, "completed": True}}),
+    )
+    assert json.loads(sec) == ["h1-sec-01", "h1-sec-33"]
+    assert json.loads(cards) == ["h1-word-01", "h1-word-05"]
+    prac_obj = json.loads(prac)
+    assert prac_obj["answers"]["h1-mcq-01"]["correct"] is True
+    assert prac_obj["answers"]["h1-fill-01"]["answer"] == "1894"
+    assert prac_obj["answers"]["h1-stmt-01"]["correct"] is True
+    assert prac_obj["answers"]["h1-match-01"]["correct"] is True
+    writ_obj = json.loads(writ)
+    assert writ_obj["h1-w2-01"]["completed"] is True
+    assert writ_obj["h1-w2-01"]["status"] == "got_it"
+    assert writ_obj["h1-w2-01"]["draft"] == "Old draft"
 
 
 def test_fill_accepted_lists_and_clean_student_notes():

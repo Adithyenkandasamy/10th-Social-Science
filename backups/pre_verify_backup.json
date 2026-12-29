@@ -1,0 +1,402 @@
+{
+  "created_at": "2026-12-27T21:24:39.492453+00:00",
+  "tables": {
+    "alembic_version": [
+      {
+        "version_num": "0006_progress_by_id"
+      }
+    ],
+    "users": [
+      {
+        "id": 1,
+        "firebase_uid": "SjEl19t20iXkB8XLZbTt02VS5xl2",
+        "email": "aaadithyen1@gmail.com",
+        "name": "Adithyen",
+        "school": "Model School",
+        "role": "student",
+        "is_blocked": false,
+        "onboarding_completed": true,
+        "created_at": "2026-12-26 18:57:22.057586+00:00",
+        "updated_at": "2026-12-26 18:57:37.687200+00:00",
+        "session_version": 1
+      },
+      {
+        "id": 2,
+        "firebase_uid": "v9snnqObvHPtFiQKIHPW9bO5eUz2",
+        "email": "adithyen1@gmail.com",
+        "name": "Adithyen",
+        "school": "Admin",
+        "role": "admin",
+        "is_blocked": false,
+        "onboarding_completed": true,
+        "created_at": "2026-12-27 06:42:09.460249+00:00",
+        "updated_at": "2026-12-27 06:42:19.526851+00:00",
+        "session_version": 1
+      }
+    ],
+    "subjects": [
+      {
+        "id": 1,
+        "slug": "history",
+        "name": "History",
+        "color_token": "amber",
+        "display_order": 1
+      },
+      {
+        "id": 2,
+        "slug": "geography",
+        "name": "Geography",
+        "color_token": "green",
+        "display_order": 2
+      },
+      {
+        "id": 3,
+        "slug": "civics",
+        "name": "Civics",
+        "color_token": "blue",
+        "display_order": 3
+      },
+      {
+        "id": 4,
+        "slug": "economics",
+        "name": "Economics",
+        "color_token": "purple",
+        "display_order": 4
+      }
+    ],
+    "lessons": [
+      {
+        "id": 2,
+        "subject_id": 1,
+        "lesson_number": 2,
+        "slug": "history-02-the-world-between-two-world-wars",
+        "title": "The World between Two World Wars",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 3,
+        "subject_id": 1,
+        "lesson_number": 3,
+        "slug": "history-03-world-war-ii",
+        "title": "World War II",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 4,
+        "subject_id": 1,
+        "lesson_number": 4,
+        "slug": "history-04-the-world-after-world-war-ii",
+        "title": "The World after World War II",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 5,
+        "subject_id": 1,
+        "lesson_number": 5,
+        "slug": "history-05-social-and-religious-reform-movements-in-the-19th-century",
+        "title": "Social and Religious Reform Movements in the 19th Century",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 6,
+        "subject_id": 1,
+        "lesson_number": 6,
+        "slug": "history-06-early-revolts-against-british-rule-in-tamil-nadu",
+        "title": "Early Revolts against British Rule in Tamil Nadu",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 7,
+        "subject_id": 1,
+        "lesson_number": 7,
+        "slug": "history-07-anti-colonial-movements-and-the-birth-of-nationalism",
+        "title": "Anti-Colonial Movements and the Birth of Nationalism",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 8,
+        "subject_id": 1,
+        "lesson_number": 8,
+        "slug": "history-08-nationalism-gandhian-phase",
+        "title": "Nationalism: Gandhian Phase",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 9,
+        "subject_id": 1,
+        "lesson_number": 9,
+        "slug": "history-09-freedom-struggle-in-tamil-nadu",
+        "title": "Freedom Struggle in Tamil Nadu",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 10,
+        "subject_id": 1,
+        "lesson_number": 10,
+        "slug": "history-10-social-transformation-in-tamil-nadu",
+        "title": "Social Transformation in Tamil Nadu",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 11,
+        "subject_id": 2,
+        "lesson_number": 1,
+        "slug": "geography-01-india-location-relief-and-drainage",
+        "title": "India: Location, Relief and Drainage",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 12,
+        "subject_id": 2,
+        "lesson_number": 2,
+        "slug": "geography-02-climate-and-natural-vegetation-of-india",
+        "title": "Climate and Natural Vegetation of India",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 13,
+        "subject_id": 2,
+        "lesson_number": 3,
+        "slug": "geography-03-india-agriculture",
+        "title": "India: Agriculture",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 14,
+        "subject_id": 2,
+        "lesson_number": 4,
+        "slug": "geography-04-india-resources-and-industries",
+        "title": "India: Resources and Industries",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 15,
+        "subject_id": 2,
+        "lesson_number": 5,
+        "slug": "geography-05-india-population-transport-communication-and-trade",
+        "title": "India: Population, Transport, Communication and Trade",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 16,
+        "subject_id": 2,
+        "lesson_number": 6,
+        "slug": "geography-06-physical-geography-of-tamil-nadu",
+        "title": "Physical Geography of Tamil Nadu",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 17,
+        "subject_id": 2,
+        "lesson_number": 7,
+        "slug": "geography-07-human-geography-of-tamil-nadu",
+        "title": "Human Geography of Tamil Nadu",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 18,
+        "subject_id": 3,
+        "lesson_number": 1,
+        "slug": "civics-01-indian-constitution",
+        "title": "Indian Constitution",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 19,
+        "subject_id": 3,
+        "lesson_number": 2,
+        "slug": "civics-02-central-government",
+        "title": "Central Government",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 20,
+        "subject_id": 3,
+        "lesson_number": 3,
+        "slug": "civics-03-state-government",
+        "title": "State Government",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 21,
+        "subject_id": 3,
+        "lesson_number": 4,
+        "slug": "civics-04-indias-foreign-policy",
+        "title": "India's Foreign Policy",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 22,
+        "subject_id": 3,
+        "lesson_number": 5,
+        "slug": "civics-05-indias-international-relations",
+        "title": "India's International Relations",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 23,
+        "subject_id": 4,
+        "lesson_number": 1,
+        "slug": "economics-01-gross-domestic-product-and-its-growth-an-introduction",
+        "title": "Gross Domestic Product and its Growth: an Introduction",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 24,
+        "subject_id": 4,
+        "lesson_number": 2,
+        "slug": "economics-02-globalization-and-trade",
+        "title": "Globalization and Trade",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 25,
+        "subject_id": 4,
+        "lesson_number": 3,
+        "slug": "economics-03-food-security-and-nutrition",
+        "title": "Food Security and Nutrition",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 26,
+        "subject_id": 4,
+        "lesson_number": 4,
+        "slug": "economics-04-government-and-taxes",
+        "title": "Government and Taxes",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 27,
+        "subject_id": 4,
+        "lesson_number": 5,
+        "slug": "economics-05-industrial-clusters-in-tamil-nadu",
+        "title": "Industrial Clusters in Tamil Nadu",
+        "is_published": false,
+        "has_map": false
+      },
+      {
+        "id": 1,
+        "subject_id": 1,
+        "lesson_number": 1,
+        "slug": "history-01-outbreak-of-world-war-i-and-its-aftermath",
+        "title": "Outbreak of World War I and Its Aftermath",
+        "is_published": true,
+        "has_map": false
+      }
+    ],
+    "lesson_progress": [
+      {
+        "id": 1,
+        "user_id": 1,
+        "lesson_id": 1,
+        "learn_pct": 12,
+        "remember_pct": 0,
+        "practice_pct": 0,
+        "write_pct": 0,
+        "total_pct": 5,
+        "updated_at": "2026-12-27 18:54:13.417687+00:00",
+        "completed_sections": "[\"h1-sec-01\", \"h1-sec-02\", \"h1-sec-03\", \"h1-sec-04\"]",
+        "completed_flashcards": "[]",
+        "practice_state": "{\"answers\": {}, \"need_again\": [], \"mcq\": {}, \"fill\": {}, \"stmt\": {}, \"match\": {}, \"match_checked\": false}",
+        "written_state": "{}",
+        "remember_state": "{}",
+        "map_state": "{}"
+      }
+    ],
+    "daily_summary": [
+      {
+        "id": 1,
+        "user_id": 1,
+        "study_date": "2026-12-27",
+        "minutes_spent": 2,
+        "sections_completed": 3,
+        "questions_answered": 0,
+        "questions_correct": 0,
+        "streak_qualified": true,
+        "updated_at": "2026-12-27 07:41:26.346414+00:00"
+      }
+    ],
+    "activity_log": [
+      {
+        "id": 1,
+        "user_id": 1,
+        "lesson_id": 1,
+        "kind": "section",
+        "amount": 1,
+        "correct_count": 0,
+        "activity_date": "2026-12-27",
+        "created_at": "2026-12-27 07:38:40.468019+00:00",
+        "item_key": "sec-0"
+      },
+      {
+        "id": 2,
+        "user_id": 1,
+        "lesson_id": 1,
+        "kind": "section",
+        "amount": 1,
+        "correct_count": 0,
+        "activity_date": "2026-12-27",
+        "created_at": "2026-12-27 07:38:45.847553+00:00",
+        "item_key": "sec-1"
+      },
+      {
+        "id": 3,
+        "user_id": 1,
+        "lesson_id": 1,
+        "kind": "section",
+        "amount": 1,
+        "correct_count": 0,
+        "activity_date": "2026-12-27",
+        "created_at": "2026-12-27 07:38:58.137343+00:00",
+        "item_key": "sec-2"
+      },
+      {
+        "id": 4,
+        "user_id": 1,
+        "lesson_id": 1,
+        "kind": "minutes",
+        "amount": 1,
+        "correct_count": 0,
+        "activity_date": "2026-12-27",
+        "created_at": "2026-12-27 07:40:27.357244+00:00",
+        "item_key": null
+      },
+      {
+        "id": 5,
+        "user_id": 1,
+        "lesson_id": 1,
+        "kind": "minutes",
+        "amount": 1,
+        "correct_count": 0,
+        "activity_date": "2026-12-27",
+        "created_at": "2026-12-27 07:41:26.069822+00:00",
+        "item_key": null
+      }
+    ]
+  }
+}

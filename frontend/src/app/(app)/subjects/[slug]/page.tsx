@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -118,6 +118,22 @@ export default function SubjectPage() {
                     <div className="flex flex-wrap items-center gap-2.5">
                       {lesson.can_open ? (
                         <>
+                          <span
+                            className="inline-flex items-center gap-0.5"
+                            aria-label={`${lesson.stars ?? 0} of 3 stars`}
+                          >
+                            {[0, 1, 2].map((starIdx) => (
+                              <Star
+                                key={starIdx}
+                                className={cn(
+                                  "h-3.5 w-3.5",
+                                  starIdx < (lesson.stars ?? 0)
+                                    ? "fill-amber-400 text-amber-500"
+                                    : "text-muted-foreground/35",
+                                )}
+                              />
+                            ))}
+                          </span>
                           <span className="text-sm font-semibold tabular-nums text-muted-foreground">
                             {lesson.total_pct}%
                           </span>

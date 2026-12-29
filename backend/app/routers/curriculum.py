@@ -1,15 +1,12 @@
 from datetime import datetime
 import json
-import logging
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.config import get_settings
 from app.database import get_db
 from app.models.curriculum import Lesson, LessonProgress, Subject
 from app.models.tracking import ActivityLog
@@ -18,7 +15,12 @@ from app.schemas.curriculum import (
     LessonProgressOut,
     LessonProgressUpdate,
     LessonSummaryOut,
+    MapStateOut,
+    PracticeAnswerEntryOut,
     PracticeStateOut,
+    RememberStateOut,
+    RevisionItemOut,
+    StarDetailsOut,
     SubjectDetailOut,
     SubjectOut,
     WrittenItemStateOut,
@@ -33,6 +35,12 @@ ALLOWED_SUBJECTS = {"history", "geography", "civics", "economics"}
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 
+def _item_id(prefix: str, item: dict | object, idx: int) -> str:
+    if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip():
+        return item["id"].strip()
+    return f"{prefix}-{idx}"
+
+
 def _lesson_json_path(subject_slug: str, lesson_number: int) -> Path:
     return CONTENT_ROOT / subject_slug / f"{lesson_number:02d}" / "lesson.json"
 
@@ -44,7 +52,6 @@ def _read_lesson_json(subject_slug: str, lesson_number: int) -> dict | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        logging.getLogger(__name__).exception("Could not read lesson file %s", path)
         return None
 
 
@@ -66,6 +73,339 @@ def _progress_map_for_user(db: Session, user: User | None) -> dict[int, LessonPr
     return {row.lesson_id: row for row in rows}
 
 
+def _parse_completed_sections(raw: str | None, lesson_data: dict | None = None) -> list[str]:
+    if not raw:
+        return []
+    sec_list = (lesson_data or {}).get("sections", [])
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            out: list[str] = []
+            seen: set[str] = set()
+            for x in parsed:
+                sid: str | None = None
+                if isinstance(x, int) and 0 <= x < len(sec_list):
+                    sid = _item_id("sec", sec_list[x], x)
+                elif isinstance(x, int) and x >= 0:
+                    sid = f"sec-{x}"
+                elif isinstance(x, str) and x.strip():
+                    sid = x.strip()
+                if sid and sid not in seen:
+                    seen.add(sid)
+                    out.append(sid)
+            return out
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return []
+
+
+def _parse_completed_flashcards(raw: str | None, lesson_data: dict | None = None) -> list[str]:
+    if not raw:
+        return []
+    words = (lesson_data or {}).get("words", [])
+    word_to_id = {
+        w["word"].strip().lower(): _item_id("word", w, idx)
+        for idx, w in enumerate(words)
+        if isinstance(w, dict) and w.get("word")
+    }
+    valid_ids = {_item_id("word", w, idx) for idx, w in enumerate(words)}
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            seen: list[str] = []
+            seen_set: set[str] = set()
+            for item in parsed:
+                if not isinstance(item, str) or not item.strip():
+                    continue
+                cid = item.strip()
+                if cid not in valid_ids:
+                    cid = word_to_id.get(cid.lower(), cid)
+                if cid not in seen_set:
+                    seen_set.add(cid)
+                    seen.append(cid)
+            return seen
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return []
+
+
+def _empty_practice_state() -> dict:
+    return {
+        "answers": {},
+        "need_again": [],
+        "mcq": {},
+        "fill": {},
+        "stmt": {},
+        "match": {},
+        "match_checked": False,
+    }
+
+
+def _parse_practice_state(raw: str | None, lesson_data: dict | None = None) -> dict:
+    state = _empty_practice_state()
+    if not raw:
+        return state
+    data = lesson_data or {}
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            return state
+        raw_answers = parsed.get("answers")
+        if isinstance(raw_answers, dict):
+            for k, v in raw_answers.items():
+                if isinstance(k, str) and k and isinstance(v, dict):
+                    state["answers"][k] = {
+                        "answer": str(v.get("answer", "")),
+                        "correct": bool(v.get("correct", False)),
+                        "attempts": int(v.get("attempts", 1) or 1),
+                    }
+        raw_need = parsed.get("need_again")
+        if isinstance(raw_need, list):
+            seen: set[str] = set()
+            for item_id in raw_need:
+                if isinstance(item_id, str) and item_id and item_id not in seen:
+                    seen.add(item_id)
+                    state["need_again"].append(item_id)
+
+        for key in ("mcq", "stmt", "match"):
+            val = parsed.get(key)
+            if isinstance(val, dict):
+                state[key] = {
+                    str(k): str(v)
+                    for k, v in val.items()
+                    if str(k).isdigit() and isinstance(v, str)
+                }
+        fill_val = parsed.get("fill")
+        if isinstance(fill_val, dict):
+            clean_fill: dict[str, dict] = {}
+            for k, v in fill_val.items():
+                if str(k).isdigit() and isinstance(v, dict):
+                    clean_fill[str(k)] = {
+                        "text": str(v.get("text", "")),
+                        "checked": bool(v.get("checked", False)),
+                    }
+            state["fill"] = clean_fill
+        state["match_checked"] = bool(parsed.get("match_checked", False))
+
+        # Backfill `answers` from legacy index keys if present
+        mcq_list = data.get("mcq", [])
+        for k, v in state["mcq"].items():
+            idx = int(k)
+            qid = _item_id("mcq", mcq_list[idx], idx) if idx < len(mcq_list) else f"mcq-{idx}"
+            if qid not in state["answers"] and v:
+                expected = mcq_list[idx].get("answer") if idx < len(mcq_list) else None
+                state["answers"][qid] = {"answer": v, "correct": v == expected if expected else False, "attempts": 1}
+
+        fill_list = data.get("fill", [])
+        for k, v in state["fill"].items():
+            idx = int(k)
+            qid = _item_id("fill", fill_list[idx], idx) if idx < len(fill_list) else f"fill-{idx}"
+            if qid not in state["answers"] and v.get("checked"):
+                state["answers"][qid] = {"answer": v.get("text", ""), "correct": False, "attempts": 1}
+
+        stmt_list = data.get("statements", [])
+        for k, v in state["stmt"].items():
+            idx = int(k)
+            qid = _item_id("stmt", stmt_list[idx], idx) if idx < len(stmt_list) else f"stmt-{idx}"
+            if qid not in state["answers"] and v:
+                expected = stmt_list[idx].get("answer") if idx < len(stmt_list) else None
+                state["answers"][qid] = {"answer": v, "correct": v == expected if expected else False, "attempts": 1}
+
+        if state["match_checked"]:
+            match_list = data.get("match", [])
+            for k, v in state["match"].items():
+                idx = int(k)
+                qid = _item_id("match", match_list[idx], idx) if idx < len(match_list) else f"match-{idx}"
+                if qid not in state["answers"] and v:
+                    expected = match_list[idx].get("right") if idx < len(match_list) else None
+                    state["answers"][qid] = {"answer": v, "correct": v == expected if expected else False, "attempts": 1}
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return state
+
+
+def _parse_written_state(raw: str | None, lesson_data: dict | None = None) -> dict[str, dict]:
+    if not raw:
+        return {}
+    written_list = (lesson_data or {}).get("written", [])
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            return {}
+        clean: dict[str, dict] = {}
+        for k, v in parsed.items():
+            if not isinstance(v, dict):
+                continue
+            if str(k).isdigit():
+                idx = int(k)
+                qid = _item_id("written", written_list[idx], idx) if idx < len(written_list) else f"written-{idx}"
+            else:
+                qid = str(k)
+            status_val = v.get("status")
+            if status_val not in ("got_it", "need_again"):
+                status_val = "got_it" if v.get("completed") else None
+            clean[qid] = {
+                "revealed_points": [str(p) for p in v.get("revealed_points", []) if isinstance(p, str)],
+                "arranged": bool(v.get("arranged", False)),
+                "trick_shown": bool(v.get("trick_shown", False)),
+                "status": status_val,
+                "completed": bool(v.get("completed", False) or status_val == "got_it"),
+                "draft": str(v.get("draft", "")),
+                "revealed": bool(v.get("revealed", False)),
+            }
+        return clean
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return {}
+
+
+def _parse_remember_state(raw: str | None) -> dict:
+    state = {"timeline_explored": [], "timeline_order_done": False}
+    if not raw:
+        return state
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            explored = parsed.get("timeline_explored", [])
+            if isinstance(explored, list):
+                state["timeline_explored"] = sorted({str(x) for x in explored if isinstance(x, str) and x})
+            state["timeline_order_done"] = bool(parsed.get("timeline_order_done", False))
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return state
+
+
+def _parse_map_state(raw: str | None) -> dict:
+    state = {"checked_ids": [], "correct_ids": [], "completed": False}
+    if not raw:
+        return state
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            for field in ("checked_ids", "correct_ids"):
+                vals = parsed.get(field, [])
+                if isinstance(vals, list):
+                    state[field] = sorted({str(x) for x in vals if isinstance(x, str) and x})
+            state["completed"] = bool(parsed.get("completed", False))
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return state
+
+
+def _extract_revision_ids(practice_state: dict, written_state: dict[str, dict]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for item_id in practice_state.get("need_again", []):
+        if item_id not in seen:
+            seen.add(item_id)
+            out.append(item_id)
+    for qid, entry in written_state.items():
+        if entry.get("status") == "need_again" and qid not in seen:
+            seen.add(qid)
+            out.append(qid)
+    return out
+
+
+def _compute_metrics(
+    lesson_data: dict,
+    done_section_ids: list[str],
+    done_flashcard_ids: list[str],
+    practice_state: dict,
+    written_state: dict[str, dict],
+    remember_state: dict,
+    map_state: dict,
+) -> tuple[int, int, int, int, int, int, dict[str, bool]]:
+    sections = lesson_data.get("sections", [])
+    valid_section_ids = {_item_id("sec", s, i) for i, s in enumerate(sections)}
+    matched_sections = {sid for sid in done_section_ids if sid in valid_section_ids}
+    learn_pct = min(100, round((len(matched_sections) / len(sections)) * 100)) if sections else 100
+
+    words = lesson_data.get("words", [])
+    valid_word_ids = {_item_id("word", w, i) for i, w in enumerate(words)}
+    matched_words = {wid for wid in done_flashcard_ids if wid in valid_word_ids}
+    if words:
+        remember_pct = min(100, round((len(matched_words) / len(words)) * 100))
+    else:
+        remember_pct = 100 if remember_state.get("timeline_order_done") else 0
+
+    mcq_list = lesson_data.get("mcq", [])
+    fill_list = lesson_data.get("fill", [])
+    stmt_list = lesson_data.get("statements", [])
+    match_list = lesson_data.get("match", [])
+
+    practice_ids = (
+        [_item_id("mcq", item, i) for i, item in enumerate(mcq_list)]
+        + [_item_id("fill", item, i) for i, item in enumerate(fill_list)]
+        + [_item_id("stmt", item, i) for i, item in enumerate(stmt_list)]
+        + [_item_id("match", item, i) for i, item in enumerate(match_list)]
+    )
+    answers_map = practice_state.get("answers", {})
+    answered_practice_ids = {qid for qid in practice_ids if qid in answers_map}
+    total_exercises = len(practice_ids)
+    practice_pct = (
+        min(100, round((len(answered_practice_ids) / total_exercises) * 100))
+        if total_exercises > 0
+        else 100
+    )
+
+    written_list = lesson_data.get("written", [])
+    valid_written_ids = {_item_id("written", w, i) for i, w in enumerate(written_list)}
+    done_written_ids = {
+        qid
+        for qid, v in written_state.items()
+        if qid in valid_written_ids and isinstance(v, dict) and v.get("completed") is True
+    }
+    write_pct = min(100, round((len(done_written_ids) / len(written_list)) * 100)) if written_list else 100
+
+    # Don't penalise missing activities in total_pct
+    weights = [
+        (0.4, learn_pct, bool(sections)),
+        (0.2, remember_pct, bool(words)),
+        (0.2, practice_pct, total_exercises > 0),
+        (0.2, write_pct, bool(written_list)),
+    ]
+    active_weights = [(w, val) for w, val, exists in weights if exists]
+    if active_weights:
+        w_sum = sum(w for w, _ in active_weights)
+        total_pct = round(sum((w / w_sum) * val for w, val in active_weights))
+    else:
+        total_pct = 0
+
+    # Three stars: Learn done; all questions done; timeline and map done (skip missing activities)
+    learn_star = (len(matched_sections) >= len(sections)) if sections else True
+    practice_done = (len(answered_practice_ids) >= total_exercises) if total_exercises > 0 else True
+    written_done = (len(done_written_ids) >= len(written_list)) if written_list else True
+    questions_star = practice_done and written_done
+
+    timeline_list = lesson_data.get("timeline", [])
+    map_locations = (lesson_data.get("map") or {}).get("locations", []) if isinstance(lesson_data.get("map"), dict) else []
+    timeline_done = bool(remember_state.get("timeline_order_done")) if timeline_list else True
+    map_done = bool(map_state.get("completed")) if map_locations else True
+    timeline_map_star = timeline_done and map_done
+
+    stars = int(learn_star) + int(questions_star) + int(timeline_map_star)
+    star_details = {
+        "learn": learn_star,
+        "questions": questions_star,
+        "timeline_map": timeline_map_star,
+    }
+    return learn_pct, remember_pct, practice_pct, write_pct, total_pct, stars, star_details
+
+
+def _compute_stars_for_row(lesson_data: dict | None, progress: LessonProgress | None) -> int:
+    if not lesson_data or not progress:
+        return 0
+    _, _, _, _, _, stars, _ = _compute_metrics(
+        lesson_data,
+        _parse_completed_sections(progress.completed_sections, lesson_data),
+        _parse_completed_flashcards(progress.completed_flashcards, lesson_data),
+        _parse_practice_state(progress.practice_state, lesson_data),
+        _parse_written_state(progress.written_state, lesson_data),
+        _parse_remember_state(progress.remember_state),
+        _parse_map_state(progress.map_state),
+    )
+    return stars
+
+
 def _to_lesson_out(
     subject_slug: str,
     lesson: Lesson,
@@ -73,6 +413,7 @@ def _to_lesson_out(
 ) -> LessonSummaryOut:
     data = _read_lesson_json(subject_slug, lesson.lesson_number)
     has_content = data is not None
+    map_locs = (data or {}).get("map", {}).get("locations", []) if isinstance((data or {}).get("map"), dict) else []
 
     return LessonSummaryOut(
         id=lesson.id,
@@ -82,12 +423,13 @@ def _to_lesson_out(
         is_published=has_content,
         has_content=has_content,
         can_open=has_content,
-        has_map=lesson.has_map,
+        has_map=bool(map_locs) or lesson.has_map,
         learn_pct=progress.learn_pct if progress else 0,
         remember_pct=progress.remember_pct if progress else 0,
         practice_pct=progress.practice_pct if progress else 0,
         write_pct=progress.write_pct if progress else 0,
         total_pct=progress.total_pct if progress else 0,
+        stars=_compute_stars_for_row(data, progress),
     )
 
 
@@ -181,186 +523,106 @@ def list_lessons(
     return output
 
 
-def _parse_completed_sections(raw: str | None) -> list[int]:
-    if not raw:
-        return []
-    try:
-        parsed = json.loads(raw)
-        if isinstance(parsed, list):
-            return sorted({int(x) for x in parsed if isinstance(x, int) and x >= 0})
-    except (json.JSONDecodeError, ValueError, TypeError):
-        pass
-    return []
-
-
-def _parse_completed_flashcards(raw: str | None) -> list[str]:
-    if not raw:
-        return []
-    try:
-        parsed = json.loads(raw)
-        if isinstance(parsed, list):
-            seen: list[str] = []
-            seen_set: set[str] = set()
-            for item in parsed:
-                if isinstance(item, str) and item and item not in seen_set:
-                    seen_set.add(item)
-                    seen.append(item)
-            return seen
-    except (json.JSONDecodeError, ValueError, TypeError):
-        pass
-    return []
-
-
-def _empty_practice_state() -> dict:
-    return {"mcq": {}, "fill": {}, "stmt": {}, "match": {}, "match_checked": False}
-
-
-def _parse_practice_state(raw: str | None) -> dict:
-    state = _empty_practice_state()
-    if not raw:
-        return state
-    try:
-        parsed = json.loads(raw)
-        if not isinstance(parsed, dict):
-            return state
-        for key in ("mcq", "stmt", "match"):
-            val = parsed.get(key)
-            if isinstance(val, dict):
-                state[key] = {
-                    str(k): str(v)
-                    for k, v in val.items()
-                    if str(k).isdigit() and isinstance(v, str)
-                }
-        fill_val = parsed.get("fill")
-        if isinstance(fill_val, dict):
-            clean_fill: dict[str, dict] = {}
-            for k, v in fill_val.items():
-                if str(k).isdigit() and isinstance(v, dict):
-                    clean_fill[str(k)] = {
-                        "text": str(v.get("text", "")),
-                        "checked": bool(v.get("checked", False)),
-                    }
-            state["fill"] = clean_fill
-        state["match_checked"] = bool(parsed.get("match_checked", False))
-    except (json.JSONDecodeError, ValueError, TypeError):
-        pass
-    return state
-
-
-def _parse_written_state(raw: str | None) -> dict[str, dict]:
-    if not raw:
-        return {}
-    try:
-        parsed = json.loads(raw)
-        if not isinstance(parsed, dict):
-            return {}
-        clean: dict[str, dict] = {}
-        for k, v in parsed.items():
-            if str(k).isdigit() and isinstance(v, dict):
-                clean[str(k)] = {
-                    "draft": str(v.get("draft", "")),
-                    "revealed": bool(v.get("revealed", False)),
-                    "completed": bool(v.get("completed", False)),
-                }
-        return clean
-    except (json.JSONDecodeError, ValueError, TypeError):
-        return {}
-
-
-def _compute_percentages(
+def _serialize_progress_dict(
     lesson_data: dict,
-    done_sections: set[int],
-    done_flashcards: list[str],
-    practice_state: dict,
-    written_state: dict[str, dict],
-) -> tuple[int, int, int, int, int]:
-    sections = lesson_data.get("sections", [])
-    valid_sections = {idx for idx in done_sections if 0 <= idx < len(sections)}
-    learn_pct = min(100, round((len(valid_sections) / len(sections)) * 100)) if sections else 0
+    progress: LessonProgress | None,
+    answered_keys_today: list[str] | None = None,
+) -> dict:
+    done_sec = _parse_completed_sections(progress.completed_sections if progress else "[]", lesson_data)
+    done_cards = _parse_completed_flashcards(progress.completed_flashcards if progress else "[]", lesson_data)
+    practice_dict = _parse_practice_state(progress.practice_state if progress else None, lesson_data)
+    written_dict = _parse_written_state(progress.written_state if progress else None, lesson_data)
+    remember_dict = _parse_remember_state(progress.remember_state if progress else None)
+    map_dict = _parse_map_state(progress.map_state if progress else None)
 
-    words = lesson_data.get("words", [])
-    valid_words = {w.get("word") for w in words if isinstance(w, dict) and w.get("word")}
-    done_words = {w for w in done_flashcards if w in valid_words}
-    remember_pct = min(100, round((len(done_words) / len(words)) * 100)) if words else 0
-
-    mcq_list = lesson_data.get("mcq", [])
-    fill_list = lesson_data.get("fill", [])
-    stmt_list = lesson_data.get("statements", [])
-    match_list = lesson_data.get("match", [])
-
-    done_mcq = sum(
-        1
-        for k, v in practice_state.get("mcq", {}).items()
-        if k.isdigit() and 0 <= int(k) < len(mcq_list) and bool(v)
-    )
-    done_fill = sum(
-        1
-        for k, v in practice_state.get("fill", {}).items()
-        if k.isdigit()
-        and 0 <= int(k) < len(fill_list)
-        and isinstance(v, dict)
-        and v.get("checked") is True
-    )
-    done_stmt = sum(
-        1
-        for k, v in practice_state.get("stmt", {}).items()
-        if k.isdigit() and 0 <= int(k) < len(stmt_list) and bool(v)
-    )
-    done_match = (
-        sum(
-            1
-            for i in range(len(match_list))
-            if bool(practice_state.get("match", {}).get(str(i), ""))
+    if progress is not None:
+        learn_pct, remember_pct, practice_pct, write_pct, total_pct, stars, star_details = _compute_metrics(
+            lesson_data, done_sec, done_cards, practice_dict, written_dict, remember_dict, map_dict
         )
-        if practice_state.get("match_checked")
-        else 0
-    )
+    else:
+        learn_pct = remember_pct = practice_pct = write_pct = total_pct = stars = 0
+        star_details = {"learn": False, "questions": False, "timeline_map": False}
 
-    total_exercises = len(mcq_list) + len(fill_list) + len(stmt_list) + len(match_list)
-    done_exercises = done_mcq + done_fill + done_stmt + done_match
-    practice_pct = (
-        min(100, round((done_exercises / total_exercises) * 100)) if total_exercises > 0 else 0
-    )
+    answers_out = {
+        k: PracticeAnswerEntryOut.model_validate(v).model_dump()
+        for k, v in practice_dict.get("answers", {}).items()
+    }
+    practice_out = PracticeStateOut.model_validate({**practice_dict, "answers": answers_out}).model_dump()
 
-    written_list = lesson_data.get("written", [])
-    done_written = sum(
-        1
-        for k, v in written_state.items()
-        if k.isdigit()
-        and 0 <= int(k) < len(written_list)
-        and isinstance(v, dict)
-        and v.get("completed") is True
-    )
-    write_pct = min(100, round((done_written / len(written_list)) * 100)) if written_list else 0
-
-    total_pct = round(0.4 * learn_pct + 0.2 * remember_pct + 0.2 * practice_pct + 0.2 * write_pct)
-    return learn_pct, remember_pct, practice_pct, write_pct, total_pct
-
-
-def _serialize_progress_dict(progress: LessonProgress | None, answered_keys_today: list[str] | None = None) -> dict:
-    practice_dict = _parse_practice_state(progress.practice_state if progress else None)
-    written_dict = _parse_written_state(progress.written_state if progress else None)
     out = {
-        "learn_pct": progress.learn_pct if progress else 0,
-        "remember_pct": progress.remember_pct if progress else 0,
-        "practice_pct": progress.practice_pct if progress else 0,
-        "write_pct": progress.write_pct if progress else 0,
-        "total_pct": progress.total_pct if progress else 0,
-        "completed_sections": _parse_completed_sections(
-            progress.completed_sections if progress else "[]"
-        ),
-        "completed_flashcards": _parse_completed_flashcards(
-            progress.completed_flashcards if progress else "[]"
-        ),
-        "practice_state": PracticeStateOut.model_validate(practice_dict).model_dump(),
+        "learn_pct": learn_pct,
+        "remember_pct": remember_pct,
+        "practice_pct": practice_pct,
+        "write_pct": write_pct,
+        "total_pct": total_pct,
+        "stars": stars,
+        "star_details": StarDetailsOut.model_validate(star_details).model_dump(),
+        "completed_sections": done_sec,
+        "completed_flashcards": done_cards,
+        "practice_state": practice_out,
         "written_state": {
             k: WrittenItemStateOut.model_validate(v).model_dump()
             for k, v in written_dict.items()
         },
+        "remember_state": RememberStateOut.model_validate(remember_dict).model_dump(),
+        "map_state": MapStateOut.model_validate(map_dict).model_dump(),
+        "revision_items": _extract_revision_ids(practice_dict, written_dict),
     }
     if answered_keys_today is not None:
         out["answered_keys_today"] = answered_keys_today
     return out
+
+
+@router.get("/revision", response_model=list[RevisionItemOut])
+def get_revision_list(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[RevisionItemOut]:
+    rows = db.scalars(
+        select(LessonProgress)
+        .options(selectinload(LessonProgress.lesson).selectinload(Lesson.subject))
+        .where(LessonProgress.user_id == current_user.id)
+    ).all()
+
+    items: list[RevisionItemOut] = []
+    for row in rows:
+        lesson = row.lesson
+        if not lesson or not lesson.subject:
+            continue
+        subj_slug = lesson.subject.slug
+        data = _read_lesson_json(subj_slug, lesson.lesson_number)
+        if not data:
+            continue
+        practice_dict = _parse_practice_state(row.practice_state, data)
+        written_dict = _parse_written_state(row.written_state, data)
+        rev_ids = _extract_revision_ids(practice_dict, written_dict)
+        if not rev_ids:
+            continue
+
+        label_lookup: dict[str, tuple[str, str]] = {}
+        for kind, key in (("mcq", "mcq"), ("fill", "fill"), ("stmt", "statements"), ("match", "match")):
+            for idx, q in enumerate(data.get(key, [])):
+                qid = _item_id(kind, q, idx)
+                text = q.get("q") or f"{q.get('left', '')} -> {q.get('right', '')}"
+                label_lookup[qid] = ("practice", text)
+        for idx, w in enumerate(data.get("written", [])):
+            qid = _item_id("written", w, idx)
+            label_lookup[qid] = ("written", w.get("q", ""))
+
+        for rid in rev_ids:
+            item_type, label = label_lookup.get(rid, ("written", rid))
+            items.append(
+                RevisionItemOut(
+                    subject=subj_slug,
+                    subject_name=lesson.subject.name,
+                    lesson_number=lesson.lesson_number,
+                    lesson_title=lesson.title,
+                    item_id=rid,
+                    item_type="written" if item_type == "written" else "practice",
+                    label=label,
+                )
+            )
+    return items
 
 
 @router.get("/lessons/{subject_slug}/{lesson_number}")
@@ -401,7 +663,7 @@ def get_lesson_content(
 
     return {
         **data,
-        "progress": _serialize_progress_dict(progress, answered_keys_today=answered_keys_today),
+        "progress": _serialize_progress_dict(data, progress, answered_keys_today=answered_keys_today),
     }
 
 
@@ -447,7 +709,7 @@ def update_lesson_progress(
         select(LessonProgress).where(
             LessonProgress.user_id == current_user.id,
             LessonProgress.lesson_id == lesson_row.id,
-        ).with_for_update()
+        )
     )
     if progress is None:
         progress = LessonProgress(
@@ -457,42 +719,94 @@ def update_lesson_progress(
             completed_flashcards="[]",
             practice_state="{}",
             written_state="{}",
+            remember_state="{}",
+            map_state="{}",
         )
         db.add(progress)
 
-    done_sections = set(_parse_completed_sections(progress.completed_sections))
-    if body.completed_section_index is not None:
-        total_sections = len(lesson_data.get("sections", []))
-        if body.completed_section_index >= total_sections:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Section index out of range",
-            )
-        done_sections.add(body.completed_section_index)
+    sections = lesson_data.get("sections", [])
+    section_ids_ordered = [_item_id("sec", s, i) for i, s in enumerate(sections)]
+    done_section_ids = _parse_completed_sections(progress.completed_sections, lesson_data)
+    if body.completed_section_id is not None:
+        if body.completed_section_id not in section_ids_ordered:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Section ID not found in lesson")
+        if body.completed_section_id not in done_section_ids:
+            done_section_ids.append(body.completed_section_id)
+    elif body.completed_section_index is not None:
+        if body.completed_section_index >= len(sections):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Section index out of range")
+        sid = section_ids_ordered[body.completed_section_index]
+        if sid not in done_section_ids:
+            done_section_ids.append(sid)
 
-    done_flashcards = _parse_completed_flashcards(progress.completed_flashcards)
-    if body.completed_flashcard is not None:
-        word_lookup = {
-            w["word"].strip().lower(): w["word"]
-            for w in lesson_data.get("words", [])
-            if isinstance(w, dict) and w.get("word")
+    words = lesson_data.get("words", [])
+    word_by_id = {_item_id("word", w, i): _item_id("word", w, i) for i, w in enumerate(words)}
+    word_by_name = {
+        w["word"].strip().lower(): _item_id("word", w, i)
+        for i, w in enumerate(words)
+        if isinstance(w, dict) and w.get("word")
+    }
+    done_flashcard_ids = _parse_completed_flashcards(progress.completed_flashcards, lesson_data)
+    card_req = body.completed_flashcard_id or body.completed_flashcard
+    if card_req is not None:
+        cid = word_by_id.get(card_req.strip()) or word_by_name.get(card_req.strip().lower())
+        if cid is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Flashcard not found in lesson")
+        if cid not in done_flashcard_ids:
+            done_flashcard_ids.append(cid)
+
+    practice_state = _parse_practice_state(progress.practice_state, lesson_data)
+    mcq_list = lesson_data.get("mcq", [])
+    fill_list = lesson_data.get("fill", [])
+    stmt_list = lesson_data.get("statements", [])
+    match_list = lesson_data.get("match", [])
+
+    if body.practice_answer is not None:
+        pa = body.practice_answer
+        id_map = {
+            "mcq": {_item_id("mcq", item, i): (i, item) for i, item in enumerate(mcq_list)},
+            "fill": {_item_id("fill", item, i): (i, item) for i, item in enumerate(fill_list)},
+            "stmt": {_item_id("stmt", item, i): (i, item) for i, item in enumerate(stmt_list)},
+            "match": {_item_id("match", item, i): (i, item) for i, item in enumerate(match_list)},
         }
-        canonical_word = word_lookup.get(body.completed_flashcard.strip().lower())
-        if canonical_word is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Flashcard word not found in lesson",
-            )
-        if canonical_word not in done_flashcards:
-            done_flashcards.append(canonical_word)
+        if pa.question_id not in id_map[pa.kind]:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Practice question ID not found")
+        idx, qitem = id_map[pa.kind][pa.question_id]
+        if pa.kind in ("mcq", "stmt"):
+            if pa.answer not in qitem.get("options", []):
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid option selected")
+            is_correct = pa.answer == qitem.get("answer")
+        elif pa.kind == "fill":
+            if qitem.get("options") and pa.answer not in qitem["options"]:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid fill option selected")
+            accepted = [qitem.get("answer", "")] + list(qitem.get("accepted") or [])
+            norm_input = pa.answer.strip().lower()
+            is_correct = any(a.strip().lower() == norm_input for a in accepted if a) if pa.is_correct is None else bool(pa.is_correct)
+        else:
+            is_correct = pa.answer == qitem.get("right")
 
-    practice_state = _parse_practice_state(progress.practice_state)
+        prev = practice_state["answers"].get(pa.question_id, {})
+        practice_state["answers"][pa.question_id] = {
+            "answer": pa.answer,
+            "correct": is_correct,
+            "attempts": int(prev.get("attempts", 0)) + 1,
+        }
+        # Mirror to legacy index maps cleanly for compatibility
+        if pa.kind == "mcq":
+            practice_state["mcq"][str(idx)] = pa.answer
+        elif pa.kind == "stmt":
+            practice_state["stmt"][str(idx)] = pa.answer
+        elif pa.kind == "fill":
+            practice_state["fill"][str(idx)] = {"text": pa.answer, "checked": True}
+        elif pa.kind == "match":
+            practice_state["match"][str(idx)] = pa.answer
+
+        if pa.need_again is True and pa.question_id not in practice_state["need_again"]:
+            practice_state["need_again"].append(pa.question_id)
+        elif pa.need_again is False and pa.question_id in practice_state["need_again"]:
+            practice_state["need_again"].remove(pa.question_id)
+
     if body.practice_items:
-        mcq_list = lesson_data.get("mcq", [])
-        fill_list = lesson_data.get("fill", [])
-        stmt_list = lesson_data.get("statements", [])
-        match_list = lesson_data.get("match", [])
-
         for item in body.practice_items:
             idx_str = str(item.index)
             if item.kind == "mcq":
@@ -501,22 +815,41 @@ def update_lesson_progress(
                 if item.answer not in mcq_list[item.index].get("options", []):
                     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid MCQ option")
                 practice_state["mcq"][idx_str] = item.answer
+                qid = _item_id("mcq", mcq_list[item.index], item.index)
+                practice_state["answers"][qid] = {
+                    "answer": item.answer,
+                    "correct": item.answer == mcq_list[item.index].get("answer"),
+                    "attempts": int(practice_state["answers"].get(qid, {}).get("attempts", 0)) + 1,
+                }
             elif item.kind == "fill":
                 if item.index >= len(fill_list):
                     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Fill index out of range")
                 existing_fill = practice_state["fill"].get(idx_str, {})
-                practice_state["fill"][idx_str] = {
-                    "text": item.answer,
-                    "checked": bool(item.checked),
-                }
-                if not item.checked and existing_fill.get("checked") and existing_fill.get("text") == item.answer:
-                    practice_state["fill"][idx_str]["checked"] = True
+                kept_checked = bool(item.checked) or (
+                    bool(existing_fill.get("checked")) and existing_fill.get("text") == item.answer
+                )
+                practice_state["fill"][idx_str] = {"text": item.answer, "checked": kept_checked}
+                if kept_checked:
+                    qid = _item_id("fill", fill_list[item.index], item.index)
+                    accepted = [fill_list[item.index].get("answer", "")] + list(fill_list[item.index].get("accepted") or [])
+                    ok = any(a.strip().lower() == item.answer.strip().lower() for a in accepted if a)
+                    practice_state["answers"][qid] = {
+                        "answer": item.answer,
+                        "correct": ok,
+                        "attempts": int(practice_state["answers"].get(qid, {}).get("attempts", 0)) + 1,
+                    }
             elif item.kind == "stmt":
                 if item.index >= len(stmt_list):
                     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Statement index out of range")
                 if item.answer not in stmt_list[item.index].get("options", []):
                     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid statement option")
                 practice_state["stmt"][idx_str] = item.answer
+                qid = _item_id("stmt", stmt_list[item.index], item.index)
+                practice_state["answers"][qid] = {
+                    "answer": item.answer,
+                    "correct": item.answer == stmt_list[item.index].get("answer"),
+                    "attempts": int(practice_state["answers"].get(qid, {}).get("attempts", 0)) + 1,
+                }
             elif item.kind == "match":
                 if item.index >= len(match_list):
                     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Match index out of range")
@@ -524,14 +857,72 @@ def update_lesson_progress(
 
     if body.match_checked is not None:
         practice_state["match_checked"] = bool(body.match_checked)
+        if body.match_checked:
+            for i, mitem in enumerate(match_list):
+                chosen = practice_state["match"].get(str(i), "")
+                if chosen:
+                    qid = _item_id("match", mitem, i)
+                    practice_state["answers"][qid] = {
+                        "answer": chosen,
+                        "correct": chosen == mitem.get("right"),
+                        "attempts": int(practice_state["answers"].get(qid, {}).get("attempts", 0)) + 1,
+                    }
 
-    written_state = _parse_written_state(progress.written_state)
+    written_state = _parse_written_state(progress.written_state, lesson_data)
+    written_list = lesson_data.get("written", [])
+    written_by_id = {_item_id("written", w, i): w for i, w in enumerate(written_list)}
+
+    if body.written_progress is not None:
+        wp = body.written_progress
+        if wp.question_id not in written_by_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Written question ID not found")
+        wobj = written_by_id[wp.question_id]
+        entry = written_state.get(
+            wp.question_id,
+            {
+                "revealed_points": [],
+                "arranged": False,
+                "trick_shown": False,
+                "status": None,
+                "completed": False,
+                "draft": "",
+                "revealed": False,
+            },
+        )
+        if wp.revealed_point_id is not None:
+            valid_pids = {
+                pt["id"] for pt in wobj.get("points", []) if isinstance(pt, dict) and pt.get("id")
+            }
+            if valid_pids and wp.revealed_point_id not in valid_pids:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Point ID not found in question")
+            if wp.revealed_point_id not in entry["revealed_points"]:
+                entry["revealed_points"].append(wp.revealed_point_id)
+        if wp.arranged is True:
+            entry["arranged"] = True
+        if wp.trick_shown is True:
+            entry["trick_shown"] = True
+        if wp.status is not None:
+            entry["status"] = wp.status
+            if wp.status == "got_it":
+                entry["completed"] = True
+        written_state[wp.question_id] = entry
+
     if body.written_item is not None:
-        written_list = lesson_data.get("written", [])
         if body.written_item.index >= len(written_list):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Written question index out of range")
-        idx_str = str(body.written_item.index)
-        entry = written_state.get(idx_str, {"draft": "", "revealed": False, "completed": False})
+        qid = _item_id("written", written_list[body.written_item.index], body.written_item.index)
+        entry = written_state.get(
+            qid,
+            {
+                "revealed_points": [],
+                "arranged": False,
+                "trick_shown": False,
+                "status": None,
+                "completed": False,
+                "draft": "",
+                "revealed": False,
+            },
+        )
         if body.written_item.draft is not None:
             entry["draft"] = body.written_item.draft
         if body.written_item.revealed is True:
@@ -549,37 +940,91 @@ def update_lesson_progress(
                 )
             entry["revealed"] = True
             entry["completed"] = True
+            entry["status"] = "got_it"
         elif body.written_item.completed is False:
             entry["completed"] = False
-        written_state[idx_str] = entry
+        written_state[qid] = entry
 
-    learn_pct, remember_pct, practice_pct, write_pct, total_pct = _compute_percentages(
+    remember_state = _parse_remember_state(progress.remember_state)
+    timeline_list = lesson_data.get("timeline", [])
+    valid_tl_ids = {_item_id("tl", t, i) for i, t in enumerate(timeline_list)}
+    if body.timeline_explored_id is not None:
+        if body.timeline_explored_id not in valid_tl_ids:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Timeline ID not found")
+        if body.timeline_explored_id not in remember_state["timeline_explored"]:
+            remember_state["timeline_explored"].append(body.timeline_explored_id)
+    if body.timeline_order_done is True:
+        remember_state["timeline_order_done"] = True
+
+    map_state = _parse_map_state(progress.map_state)
+    map_locations = (lesson_data.get("map") or {}).get("locations", []) if isinstance(lesson_data.get("map"), dict) else []
+    valid_map_ids = {_item_id("map", loc, i) for i, loc in enumerate(map_locations)}
+    if body.map_check is not None:
+        if body.map_check.location_id not in valid_map_ids:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Map location ID not found")
+        if body.map_check.location_id not in map_state["checked_ids"]:
+            map_state["checked_ids"].append(body.map_check.location_id)
+        if (
+            body.map_check.tapped_id == body.map_check.location_id
+            and body.map_check.location_id not in map_state["correct_ids"]
+        ):
+            map_state["correct_ids"].append(body.map_check.location_id)
+        if valid_map_ids and valid_map_ids.issubset(set(map_state["checked_ids"])):
+            map_state["completed"] = True
+
+    if body.need_again_update is not None:
+        nu = body.need_again_update
+        if nu.item_id in written_by_id:
+            entry = written_state.get(
+                nu.item_id,
+                {
+                    "revealed_points": [],
+                    "arranged": False,
+                    "trick_shown": False,
+                    "status": None,
+                    "completed": False,
+                    "draft": "",
+                    "revealed": False,
+                },
+            )
+            if nu.need_again:
+                entry["status"] = "need_again"
+            else:
+                entry["status"] = "got_it"
+                entry["completed"] = True
+            written_state[nu.item_id] = entry
+        else:
+            if nu.need_again and nu.item_id not in practice_state["need_again"]:
+                practice_state["need_again"].append(nu.item_id)
+            elif not nu.need_again and nu.item_id in practice_state["need_again"]:
+                practice_state["need_again"].remove(nu.item_id)
+
+    learn_pct, remember_pct, practice_pct, write_pct, total_pct, _, _ = _compute_metrics(
         lesson_data,
-        done_sections,
-        done_flashcards,
+        done_section_ids,
+        done_flashcard_ids,
         practice_state,
         written_state,
+        remember_state,
+        map_state,
     )
 
-    progress.completed_sections = json.dumps(sorted(done_sections))
-    progress.completed_flashcards = json.dumps(done_flashcards)
+    progress.completed_sections = json.dumps(done_section_ids)
+    progress.completed_flashcards = json.dumps(done_flashcard_ids)
     progress.practice_state = json.dumps(practice_state)
     progress.written_state = json.dumps(written_state)
+    progress.remember_state = json.dumps(remember_state)
+    progress.map_state = json.dumps(map_state)
     progress.learn_pct = learn_pct
     progress.remember_pct = remember_pct
     progress.practice_pct = practice_pct
     progress.write_pct = write_pct
     progress.total_pct = total_pct
 
-    try:
-        db.commit()
-    except IntegrityError:
-        # Another save created this row first: apply this one on top of it.
-        db.rollback()
-        return update_lesson_progress(subject_slug, lesson_number, body, db, current_user)
+    db.commit()
     db.refresh(progress)
 
     return LessonProgressOut(
         lesson_id=progress.lesson_id,
-        **_serialize_progress_dict(progress),
+        **_serialize_progress_dict(lesson_data, progress),
     )

@@ -2,6 +2,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class StarDetailsOut(BaseModel):
+    learn: bool = False
+    questions: bool = False
+    timeline_map: bool = False
+
+
 class LessonSummaryOut(BaseModel):
     id: int
     lesson_number: int
@@ -16,6 +22,7 @@ class LessonSummaryOut(BaseModel):
     practice_pct: int = 0
     write_pct: int = 0
     total_pct: int = 0
+    stars: int = 0
 
 
 class SubjectOut(BaseModel):
@@ -38,7 +45,15 @@ class PracticeFillEntryOut(BaseModel):
     checked: bool
 
 
+class PracticeAnswerEntryOut(BaseModel):
+    answer: str = ""
+    correct: bool = False
+    attempts: int = 1
+
+
 class PracticeStateOut(BaseModel):
+    answers: dict[str, PracticeAnswerEntryOut] = Field(default_factory=dict)
+    need_again: list[str] = Field(default_factory=list)
     mcq: dict[str, str] = Field(default_factory=dict)
     fill: dict[str, PracticeFillEntryOut] = Field(default_factory=dict)
     stmt: dict[str, str] = Field(default_factory=dict)
@@ -47,9 +62,34 @@ class PracticeStateOut(BaseModel):
 
 
 class WrittenItemStateOut(BaseModel):
+    revealed_points: list[str] = Field(default_factory=list)
+    arranged: bool = False
+    trick_shown: bool = False
+    status: Literal["got_it", "need_again"] | None = None
+    completed: bool = False
     draft: str = ""
     revealed: bool = False
+
+
+class RememberStateOut(BaseModel):
+    timeline_explored: list[str] = Field(default_factory=list)
+    timeline_order_done: bool = False
+
+
+class MapStateOut(BaseModel):
+    checked_ids: list[str] = Field(default_factory=list)
+    correct_ids: list[str] = Field(default_factory=list)
     completed: bool = False
+
+
+class PracticeAnswerUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: str = Field(min_length=1, max_length=100)
+    kind: Literal["mcq", "fill", "stmt", "match"]
+    answer: str = Field(default="", max_length=2000)
+    is_correct: bool | None = None
+    need_again: bool | None = None
 
 
 class PracticeItemUpdate(BaseModel):
@@ -61,6 +101,16 @@ class PracticeItemUpdate(BaseModel):
     checked: bool = True
 
 
+class WrittenProgressUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: str = Field(min_length=1, max_length=100)
+    revealed_point_id: str | None = Field(default=None, max_length=100)
+    arranged: bool | None = None
+    trick_shown: bool | None = None
+    status: Literal["got_it", "need_again"] | None = None
+
+
 class WrittenItemUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -70,16 +120,38 @@ class WrittenItemUpdate(BaseModel):
     completed: bool | None = None
 
 
+class MapCheckUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    location_id: str = Field(min_length=1, max_length=100)
+    tapped_id: str = Field(min_length=1, max_length=100)
+
+
+class NeedAgainUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: str = Field(min_length=1, max_length=100)
+    need_again: bool
+
+
 class LessonProgressUpdate(BaseModel):
-    """Only accepts concrete study actions; percentages are computed strictly on the server."""
+    """Only accepts concrete study actions by ID; percentages and stars are computed on the server."""
 
     model_config = ConfigDict(extra="forbid")
 
+    completed_section_id: str | None = Field(default=None, min_length=1, max_length=100)
     completed_section_index: int | None = Field(default=None, ge=0)
+    completed_flashcard_id: str | None = Field(default=None, min_length=1, max_length=255)
     completed_flashcard: str | None = Field(default=None, min_length=1, max_length=255)
+    practice_answer: PracticeAnswerUpdate | None = None
     practice_items: list[PracticeItemUpdate] | None = Field(default=None, max_length=100)
     match_checked: bool | None = None
+    written_progress: WrittenProgressUpdate | None = None
     written_item: WrittenItemUpdate | None = None
+    timeline_explored_id: str | None = Field(default=None, min_length=1, max_length=100)
+    timeline_order_done: bool | None = None
+    map_check: MapCheckUpdate | None = None
+    need_again_update: NeedAgainUpdate | None = None
 
 
 class LessonProgressOut(BaseModel):
@@ -89,7 +161,22 @@ class LessonProgressOut(BaseModel):
     practice_pct: int
     write_pct: int
     total_pct: int
-    completed_sections: list[int] = Field(default_factory=list)
+    stars: int = 0
+    star_details: StarDetailsOut = Field(default_factory=StarDetailsOut)
+    completed_sections: list[str] = Field(default_factory=list)
     completed_flashcards: list[str] = Field(default_factory=list)
     practice_state: PracticeStateOut = Field(default_factory=PracticeStateOut)
     written_state: dict[str, WrittenItemStateOut] = Field(default_factory=dict)
+    remember_state: RememberStateOut = Field(default_factory=RememberStateOut)
+    map_state: MapStateOut = Field(default_factory=MapStateOut)
+    revision_items: list[str] = Field(default_factory=list)
+
+
+class RevisionItemOut(BaseModel):
+    subject: str
+    subject_name: str
+    lesson_number: int
+    lesson_title: str
+    item_id: str
+    item_type: Literal["practice", "written"]
+    label: str
