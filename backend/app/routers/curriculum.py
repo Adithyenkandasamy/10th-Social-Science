@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
+import random
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
@@ -29,9 +31,13 @@ from app.schemas.curriculum import (
     StarDetailsOut,
     SubjectDetailOut,
     SubjectOut,
+    TestOptionLessonOut,
+    TestOptionsOut,
+    TestOptionSubjectOut,
     TestPaperOut,
     TestQuestionOut,
     TestQuestionResultOut,
+    TestStartRequest,
     TestSubmitRequest,
     TestSubmitResultOut,
     TwoMarkStateOut,
@@ -1368,6 +1374,363 @@ def get_home_overview(
     return out
 
 
+_LOCAL_TEST_SESSIONS: dict[str, dict] = {}
+
+
+def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) -> list[dict]:
+    """Build complete question + answer pool for a lesson and cache in Redis."""
+    path = _lesson_json_path(slug, lesson_number)
+    cache_key = f"test:pool:{path}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, list) and cached:
+        return cached
+
+    pool: list[dict] = []
+
+    for i, item in enumerate(lesson_data.get("mcq", [])):
+        qid = _item_id("mcq", item, i)
+        pool.append({
+            "id": f"{slug}:{lesson_number}:{qid}",
+            "raw_id": qid,
+            "kind": "mcq",
+            "prompt": item["q"],
+            "items": [],
+            "options": list(item.get("options", [])),
+            "answer": item["answer"],
+            "explanation": item.get("explanation", ""),
+            "page": int(item.get("page", 0)),
+            "subject": slug,
+            "lesson_number": lesson_number,
+        })
+
+    for i, item in enumerate(lesson_data.get("fill", [])):
+        opts = list(item.get("options") or [])
+        if not opts:
+            # Generate 3 distractor options from other fill answers in the same lesson if needed
+            others = [f["answer"] for j, f in enumerate(lesson_data.get("fill", [])) if j != i and f.get("answer")]
+            opts = sorted(list({item["answer"], *others[:3]}))
+        if len(opts) < 2:
+            continue
+        qid = _item_id("fill", item, i)
+        pool.append({
+            "id": f"{slug}:{lesson_number}:{qid}",
+            "raw_id": qid,
+            "kind": "fill",
+            "prompt": item["q"],
+            "items": [],
+            "options": opts,
+            "answer": item["answer"],
+            "explanation": item.get("explanation", ""),
+            "page": int(item.get("page", 0)),
+            "subject": slug,
+            "lesson_number": lesson_number,
+        })
+
+    for i, item in enumerate(lesson_data.get("statements", [])):
+        qid = _item_id("stmt", item, i)
+        pool.append({
+            "id": f"{slug}:{lesson_number}:{qid}",
+            "raw_id": qid,
+            "kind": "stmt",
+            "prompt": item["q"],
+            "items": list(item.get("items", [])),
+            "options": list(item.get("options", [])),
+            "answer": item["answer"],
+            "explanation": item.get("explanation", ""),
+            "page": int(item.get("page", 0)),
+            "subject": slug,
+            "lesson_number": lesson_number,
+        })
+
+    match_list = lesson_data.get("match", [])
+    if len(match_list) >= 2:
+        all_rights = [m["right"] for m in match_list]
+        for i, m in enumerate(match_list):
+            qid = _item_id("match", m, i)
+            opts = sorted(list({m["right"], *[r for r in all_rights if r != m["right"]][:3]}))
+            pool.append({
+                "id": f"{slug}:{lesson_number}:{qid}",
+                "raw_id": qid,
+                "kind": "match",
+                "prompt": f"Match: {m['left']}",
+                "items": [],
+                "options": opts,
+                "answer": m["right"],
+                "explanation": m.get("explanation", ""),
+                "page": int(m.get("page", 0)),
+                "subject": slug,
+                "lesson_number": lesson_number,
+            })
+
+    tl_list = lesson_data.get("timeline", [])
+    distinct_years: list[dict] = []
+    seen_y: set[str] = set()
+    for t in tl_list:
+        yr = str(t.get("year", "")).strip()
+        if yr and yr not in seen_y:
+            seen_y.add(yr)
+            distinct_years.append(t)
+    if len(distinct_years) >= 4:
+        all_yrs = [t["year"] for t in distinct_years]
+        for i, t in enumerate(distinct_years):
+            qid = _item_id("tl", t, i)
+            distractors = [y for y in all_yrs if y != t["year"]][:3]
+            opts = sorted(list({t["year"], *distractors}))
+            pool.append({
+                "id": f"{slug}:{lesson_number}:{qid}",
+                "raw_id": qid,
+                "kind": "timeline",
+                "prompt": f"Which year fits this event? \"{t['event']}\"",
+                "items": [],
+                "options": opts,
+                "answer": t["year"],
+                "explanation": f"{t['year']}: {t['event']}",
+                "page": int(t.get("page", 0)),
+                "subject": slug,
+                "lesson_number": lesson_number,
+            })
+
+    cache_set_json(cache_key, pool, ttl_seconds=3600)
+    return pool
+
+
+@router.get("/test/options", response_model=TestOptionsOut)
+def get_test_options(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TestOptionsOut:
+    cache_key = f"test:options:{CONTENT_ROOT}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict):
+        return TestOptionsOut(**cached)
+
+    subjects = db.scalars(
+        select(Subject).options(selectinload(Subject.lessons)).order_by(Subject.display_order)
+    ).all()
+    out_subjects: list[TestOptionSubjectOut] = []
+    for subj in subjects:
+        open_lessons: list[TestOptionLessonOut] = []
+        for lesson in sorted(subj.lessons, key=lambda l: l.lesson_number):
+            data = _read_lesson_json(subj.slug, lesson.lesson_number)
+            if not data:
+                continue
+            pool = _build_full_lesson_pool(data, subj.slug, lesson.lesson_number)
+            if not pool:
+                continue
+            kinds = sorted({q["kind"] for q in pool})
+            open_lessons.append(
+                TestOptionLessonOut(
+                    lesson_number=lesson.lesson_number,
+                    title=data.get("title", lesson.title),
+                    question_count=len(pool),
+                    kinds=kinds,
+                )
+            )
+        if open_lessons:
+            out_subjects.append(
+                TestOptionSubjectOut(slug=subj.slug, name=subj.name, lessons=open_lessons)
+            )
+
+    res = TestOptionsOut(subjects=out_subjects)
+    cache_set_json(cache_key, res.model_dump(), ttl_seconds=600)
+    return res
+
+
+@router.post("/test/start", response_model=TestPaperOut)
+def start_random_test(
+    body: TestStartRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TestPaperOut:
+    slug = body.subject.strip().lower()
+    if slug != "all" and slug not in ALLOWED_SUBJECTS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
+
+    target_subjects = ["history", "geography", "civics", "economics"] if slug == "all" else [slug]
+    combined_pool: list[dict] = []
+
+    for s in target_subjects:
+        nums = body.lesson_numbers if (body.lesson_numbers and slug != "all") else list(range(1, 15))
+        for num in nums:
+            data = _read_lesson_json(s, num)
+            if not data:
+                continue
+            combined_pool.extend(_build_full_lesson_pool(data, s, num))
+
+    if body.kinds:
+        kind_set = {k.strip().lower() for k in body.kinds}
+        filtered = [q for q in combined_pool if q["kind"] in kind_set]
+        if filtered:
+            combined_pool = filtered
+
+    if not combined_pool:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No test questions found for selection")
+
+    sample_count = min(body.count, len(combined_pool))
+    picked = random.sample(combined_pool, sample_count)
+
+    test_id = uuid4().hex
+    questions_out: list[TestQuestionOut] = []
+    session_answers: dict[str, dict] = {}
+
+    for q in picked:
+        opts = list(q["options"])
+        random.shuffle(opts)
+        questions_out.append(
+            TestQuestionOut(
+                id=q["id"],
+                kind=q["kind"],
+                prompt=q["prompt"],
+                items=list(q.get("items", [])),
+                options=opts,
+                page=int(q.get("page", 0)),
+            )
+        )
+        session_answers[q["id"]] = {
+            "prompt": q["prompt"],
+            "answer": q["answer"],
+            "explanation": q.get("explanation", ""),
+            "subject": q["subject"],
+            "lesson_number": q["lesson_number"],
+            "raw_id": q["raw_id"],
+        }
+
+    session_payload = {"answers": session_answers, "order": [q.id for q in questions_out]}
+    session_key = f"test:session:{current_user.id}:{test_id}"
+    cache_set_json(session_key, session_payload, ttl_seconds=7200)
+    _LOCAL_TEST_SESSIONS[session_key] = session_payload
+
+    title_label = "All Subjects" if slug == "all" else slug.title()
+    lesson_num_display = body.lesson_numbers[0] if len(body.lesson_numbers) == 1 else 0
+    return TestPaperOut(
+        test_id=test_id,
+        subject=slug,
+        lesson_number=lesson_num_display,
+        lesson_title=f"{title_label} Random Practice Test ({sample_count} questions)",
+        questions=questions_out,
+    )
+
+
+@router.post("/test/submit", response_model=TestSubmitResultOut)
+def submit_random_test(
+    body: TestSubmitRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TestSubmitResultOut:
+    if not body.test_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="test_id is required")
+
+    session_key = f"test:session:{current_user.id}:{body.test_id}"
+    session_data = cache_get_json(session_key)
+    if not isinstance(session_data, dict):
+        session_data = _LOCAL_TEST_SESSIONS.get(session_key)
+    if not isinstance(session_data, dict):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test session expired or not found")
+
+    answers_lookup: dict = session_data.get("answers", {})
+    order_ids: list[str] = session_data.get("order") or list(answers_lookup.keys())
+    chosen_map = {a.id: a.answer for a in body.answers}
+
+    # Cache LessonProgress rows per (subject, lesson_number) during grading
+    progress_cache: dict[tuple[str, int], LessonProgress] = {}
+    lesson_id_cache: dict[tuple[str, int], int] = {}
+
+    results: list[TestQuestionResultOut] = []
+    score = 0
+    total_delta = 0
+    touched_subjects: set[str] = set()
+
+    for qid in order_ids:
+        meta = answers_lookup.get(qid)
+        if not meta:
+            continue
+        subj = str(meta["subject"])
+        lnum = int(meta["lesson_number"])
+        touched_subjects.add(subj)
+        key = (subj, lnum)
+        if key not in progress_cache:
+            lesson_row = db.scalar(
+                select(Lesson)
+                .join(Subject)
+                .where(Subject.slug == subj, Lesson.lesson_number == lnum)
+            )
+            if lesson_row is not None:
+                lesson_id_cache[key] = lesson_row.id
+                prog = db.scalar(
+                    select(LessonProgress).where(
+                        LessonProgress.user_id == current_user.id,
+                        LessonProgress.lesson_id == lesson_row.id,
+                    )
+                )
+                if prog is None:
+                    prog = LessonProgress(
+                        user_id=current_user.id,
+                        lesson_id=lesson_row.id,
+                        completed_sections="[]",
+                        completed_flashcards="[]",
+                        practice_state="{}",
+                        written_state="{}",
+                        remember_state="{}",
+                        map_state="{}",
+                        points_awarded="{}",
+                        one_mark_studied=False,
+                        two_mark_state="{}",
+                        five_mark_state="{}",
+                    )
+                    db.add(prog)
+                progress_cache[key] = prog
+
+        chosen = chosen_map.get(qid, "")
+        correct_ans = str(meta["answer"])
+        is_ok = chosen == correct_ans
+        if is_ok:
+            score += 1
+
+        pts = 0
+        prog_row = progress_cache.get(key)
+        if prog_row is not None:
+            pa = _parse_points_awarded(prog_row.points_awarded)
+            fms = _parse_five_mark_state(prog_row.five_mark_state)
+            tkey = f"test:{meta['raw_id']}"
+            prior = int(fms["attempts"].get(tkey, 0))
+            fms["attempts"][tkey] = prior + 1
+            pts = award_points(pa, tkey, is_ok, prior)
+            prog_row.points_awarded = json.dumps(pa)
+            prog_row.five_mark_state = json.dumps(fms)
+            record_daily_item(db, current_user.id, lesson_id_cache.get(key), "question", tkey, is_ok)
+
+        total_delta += pts
+        results.append(
+            TestQuestionResultOut(
+                id=qid,
+                prompt=str(meta["prompt"]),
+                chosen=chosen,
+                correct_answer=correct_ans,
+                is_correct=is_ok,
+                explanation=str(meta.get("explanation", "")),
+                points_earned=pts,
+            )
+        )
+
+    if total_delta > 0:
+        current_user.points = int(current_user.points or 0) + total_delta
+
+    db.commit()
+    db.refresh(current_user)
+    for subj in touched_subjects:
+        invalidate_user_cache(current_user.id, subj)
+
+    total = len(results)
+    return TestSubmitResultOut(
+        score=score,
+        total=total,
+        pct=round((score / total) * 100) if total > 0 else 0,
+        points_delta=total_delta,
+        user_points=int(current_user.points or 0),
+        results=results,
+    )
+
+
 def _build_mixed_test(lesson_data: dict) -> tuple[list[TestQuestionOut], dict[str, tuple[str, str]]]:
     questions: list[TestQuestionOut] = []
     answer_key: dict[str, tuple[str, str]] = {}
@@ -1485,8 +1848,23 @@ def submit_lesson_test(
     current_user: User = Depends(get_current_user),
 ) -> TestSubmitResultOut:
     slug = subject_slug.strip().lower()
-    data = _require_lesson_data(slug, lesson_number)
-    questions, answer_key = _build_mixed_test(data)
+    path = _lesson_json_path(slug, lesson_number)
+    ans_cache_key = f"test:answers:{path}"
+    cached_ans = cache_get_json(ans_cache_key)
+    if isinstance(cached_ans, dict) and "questions" in cached_ans and "answer_key" in cached_ans:
+        questions = [TestQuestionOut(**q) for q in cached_ans["questions"]]
+        answer_key = {k: tuple(v) for k, v in cached_ans["answer_key"].items()}
+    else:
+        data = _require_lesson_data(slug, lesson_number)
+        questions, answer_key = _build_mixed_test(data)
+        cache_set_json(
+            ans_cache_key,
+            {
+                "questions": [q.model_dump() for q in questions],
+                "answer_key": {k: list(v) for k, v in answer_key.items()},
+            },
+            ttl_seconds=3600,
+        )
 
     lesson_row = db.scalar(
         select(Lesson)

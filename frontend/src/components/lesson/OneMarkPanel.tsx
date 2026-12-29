@@ -4,6 +4,7 @@ import * as React from "react";
 import { ArrowRight, BookOpenCheck, CheckCircle2, Sparkles } from "lucide-react";
 import { CorrectPopCard, DrawTick, WrongShake } from "@/components/animations/feedback";
 import { SpeakButton } from "@/components/ui/speak-button";
+import { shuffleOptions } from "@/lib/utils";
 import type {
   LessonFill,
   LessonMatch,
@@ -99,6 +100,7 @@ export function OneMarkPanel({
   );
 
   const [chooseIdx, setChooseIdx] = React.useState(0);
+  const [chooseRetrySeed, setChooseRetrySeed] = React.useState(0);
   const [chooseFeedback, setChooseFeedback] = React.useState<{
     chosen: string;
     correct: boolean;
@@ -108,6 +110,7 @@ export function OneMarkPanel({
 
   // Fill items
   const [fillIdx, setFillIdx] = React.useState(0);
+  const [fillRetrySeed, setFillRetrySeed] = React.useState(0);
   const [fillFeedback, setFillFeedback] = React.useState<{
     chosen: string;
     correct: boolean;
@@ -132,6 +135,17 @@ export function OneMarkPanel({
 
   const currentChoose = chooseItems[chooseIdx];
   const currentFill = fill[fillIdx];
+  const displayedChooseOptions = React.useMemo(
+    () => (currentChoose ? shuffleOptions(currentChoose.options, chooseRetrySeed) : []),
+    [currentChoose, chooseRetrySeed],
+  );
+  const displayedFillOptions = React.useMemo(
+    () =>
+      currentFill
+        ? shuffleOptions(currentFill.options || [currentFill.answer], fillRetrySeed)
+        : [],
+    [currentFill, fillRetrySeed],
+  );
 
   async function handleChooseTap(option: string, el: HTMLButtonElement) {
     if (!currentChoose || chooseFeedback) return;
@@ -449,7 +463,7 @@ export function OneMarkPanel({
             )}
 
             <div className="grid grid-cols-2 gap-3">
-              {currentChoose.options.map((opt) => {
+              {displayedChooseOptions.map((opt) => {
                 const isRightOpt = opt === currentChoose.answer;
                 const isChosen = chooseFeedback?.chosen === opt;
                 let cls = "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]";
@@ -507,7 +521,10 @@ export function OneMarkPanel({
                   {!chooseFeedback.correct && (
                     <button
                       type="button"
-                      onClick={() => setChooseFeedback(null)}
+                      onClick={() => {
+                        setChooseFeedback(null);
+                        setChooseRetrySeed((s) => s + 1);
+                      }}
                       className="cursor-pointer rounded-xl border border-[#E2E7F3] bg-white px-4 py-2 text-sm font-semibold text-[#1E2A4A]"
                     >
                       Try again (+5)
@@ -517,6 +534,7 @@ export function OneMarkPanel({
                     type="button"
                     onClick={() => {
                       setChooseFeedback(null);
+                      setChooseRetrySeed(0);
                       if (chooseIdx < chooseItems.length - 1) {
                         setChooseIdx(chooseIdx + 1);
                       } else {
@@ -555,7 +573,7 @@ export function OneMarkPanel({
             <h3 className="text-xl font-bold text-[#1E2A4A]">{currentFill.q}</h3>
 
             <div className="grid grid-cols-2 gap-3">
-              {(currentFill.options || [currentFill.answer]).map((opt) => {
+              {displayedFillOptions.map((opt) => {
                 const isRight = opt.toLowerCase() === currentFill.answer.toLowerCase();
                 const isChosen = fillFeedback?.chosen === opt;
                 let cls = "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]";
@@ -605,7 +623,10 @@ export function OneMarkPanel({
                   {!fillFeedback.correct && (
                     <button
                       type="button"
-                      onClick={() => setFillFeedback(null)}
+                      onClick={() => {
+                        setFillFeedback(null);
+                        setFillRetrySeed((s) => s + 1);
+                      }}
                       className="cursor-pointer rounded-xl border border-[#E2E7F3] bg-white px-4 py-2 text-sm font-semibold"
                     >
                       Try again (+5)
@@ -615,6 +636,7 @@ export function OneMarkPanel({
                     type="button"
                     onClick={() => {
                       setFillFeedback(null);
+                      setFillRetrySeed(0);
                       if (fillIdx < fill.length - 1) {
                         setFillIdx(fillIdx + 1);
                       } else {

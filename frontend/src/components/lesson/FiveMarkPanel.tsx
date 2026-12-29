@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckCircle2, Lightbulb, ListOrdered } from "lucide-react";
 import { CorrectPopCard, DrawTick, WrongShake } from "@/components/animations/feedback";
 import { SpeakButton } from "@/components/ui/speak-button";
+import { shuffleOptions } from "@/lib/utils";
 import type { FiveMarkState, LessonWritten } from "@/lib/api";
 
 interface FiveMarkPanelProps {
@@ -61,8 +62,14 @@ export function FiveMarkPanel({ questions, fiveMarkState, onStep }: FiveMarkPane
     return { rightId: rightPt.id, rightText: rightPt.text, options: all };
   }, [current, points, questions, qIdx]);
   const [chosenOptId, setChosenOptId] = React.useState<string | null>(null);
+  const [chooseRetrySeed, setChooseRetrySeed] = React.useState(0);
   const [chooseResult, setChooseResult] = React.useState<{ ok: boolean; delta: number } | null>(null);
   const [chooseShake, setChooseShake] = React.useState(0);
+
+  const displayedFiveMarkChoose = React.useMemo(
+    () => (chooseOptions ? shuffleOptions(chooseOptions.options, chooseRetrySeed) : []),
+    [chooseOptions, chooseRetrySeed],
+  );
 
   // Arrange state (hide numbered points list and arrange shuffled points)
   const shuffledPoints = React.useMemo(
@@ -78,6 +85,7 @@ export function FiveMarkPanel({ questions, fiveMarkState, onStep }: FiveMarkPane
     setMatchedIds(new Set());
     setMatchMsg(null);
     setChosenOptId(null);
+    setChooseRetrySeed(0);
     setChooseResult(null);
     setArrangePicks([]);
     setArrangeResult(null);
@@ -318,7 +326,7 @@ export function FiveMarkPanel({ questions, fiveMarkState, onStep }: FiveMarkPane
               Which key point belongs directly to: &ldquo;{current.q}&rdquo;?
             </p>
             <div className="space-y-2.5">
-              {chooseOptions.options.map((opt) => {
+              {displayedFiveMarkChoose.map((opt) => {
                 const isRight = opt.id === chooseOptions.rightId;
                 const isPicked = chosenOptId === opt.id;
                 let cls = "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]";
@@ -363,6 +371,7 @@ export function FiveMarkPanel({ questions, fiveMarkState, onStep }: FiveMarkPane
                       onClick={() => {
                         setChosenOptId(null);
                         setChooseResult(null);
+                        setChooseRetrySeed((s) => s + 1);
                       }}
                       className="cursor-pointer rounded-lg border border-[#E2E7F3] bg-white px-3 py-1.5 text-xs font-semibold"
                     >

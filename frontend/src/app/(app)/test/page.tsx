@@ -1,63 +1,113 @@
 "use client";
 
 import * as React from "react";
-import { Award, CheckCircle2, ClipboardCheck } from "lucide-react";
+import { Award, CheckCircle2, ClipboardCheck, Shuffle } from "lucide-react";
 import { CorrectPopCard, DrawTick, WrongShake } from "@/components/animations/feedback";
 import { useAuth } from "@/components/auth-context";
 import {
-  fetchLessonTest,
-  submitLessonTest,
+  fetchTestOptions,
+  startRandomTest,
+  submitRandomTest,
+  type TestOptions,
   type TestPaper,
   type TestSubmitResult,
 } from "@/lib/api";
+import { shuffleOptions } from "@/lib/utils";
+
+const KIND_LABELS: Record<string, string> = {
+  mcq: "Choose (MCQ)",
+  fill: "Fill in the Blank",
+  stmt: "Statements",
+  match: "Match",
+  timeline: "Timeline Dates",
+};
 
 export default function TestPage() {
   const { setPointsDirect, awardPointsAnimation } = useAuth();
+  const [options, setOptions] = React.useState<TestOptions | null>(null);
   const [subject, setSubject] = React.useState("history");
-  const [lessonNumber, setLessonNumber] = React.useState(1);
+  const [selectedLessons, setSelectedLessons] = React.useState<number[]>([1]);
+  const [selectedKinds, setSelectedKinds] = React.useState<string[]>([]);
+  const [questionCount, setQuestionCount] = React.useState<number>(10);
+
   const [paper, setPaper] = React.useState<TestPaper | null>(null);
   const [answers, setAnswers] = React.useState<Record<string, string>>({});
   const [result, setResult] = React.useState<TestSubmitResult | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const [loadingPaper, setLoadingPaper] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [retakeSeed, setRetakeSeed] = React.useState(0);
   const [shakeKey, setShakeKey] = React.useState(0);
   const submitBtnRef = React.useRef<HTMLButtonElement | null>(null);
 
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    const s = sp.get("subject");
-    const l = Number(sp.get("lesson"));
-    if (s) setSubject(s);
-    if (l >= 1) setLessonNumber(l);
-  }, []);
+  const generateTest = React.useCallback(
+    async (subj: string, lessons: number[], kinds: string[], count: number) => {
+      setLoadingPaper(true);
+      setResult(null);
+      setAnswers({});
+      try {
+        const res = await startRandomTest({
+          subject: subj,
+          lesson_numbers: lessons,
+          kinds,
+          count,
+        });
+        setPaper(res);
+      } catch {
+        setPaper(null);
+      } finally {
+        setLoadingPaper(false);
+      }
+    },
+    [],
+  );
 
   React.useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setResult(null);
-    setAnswers({});
-    fetchLessonTest(subject, lessonNumber)
-      .then((res) => {
-        if (active) setPaper(res);
+    let initSubj = "history";
+    let initLesson = 1;
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const s = sp.get("subject");
+      const l = Number(sp.get("lesson"));
+      if (s) initSubj = s;
+      if (l >= 1) initLesson = l;
+    }
+    setSubject(initSubj);
+    setSelectedLessons([initLesson]);
+
+    fetchTestOptions()
+      .then((opts) => {
+        setOptions(opts);
+        void generateTest(initSubj, [initLesson], [], 10);
       })
-      .catch(() => {
-        if (active) setPaper(null);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [subject, lessonNumber]);
+      .catch(() => {});
+  }, [generateTest]);
+
+  const activeSubjectOpt = React.useMemo(
+    () => options?.subjects.find((s) => s.slug === subject) || null,
+    [options, subject],
+  );
+
+  function toggleLessonNum(num: number) {
+    setSelectedLessons((prev) => {
+      if (prev.includes(num)) {
+        return prev.length > 1 ? prev.filter((x) => x !== num) : prev;
+      }
+      return [...prev, num].sort((a, b) => a - b);
+    });
+  }
+
+  function toggleKind(kind: string) {
+    setSelectedKinds((prev) =>
+      prev.includes(kind) ? prev.filter((x) => x !== kind) : [...prev, kind],
+    );
+  }
 
   async function handleSubmit() {
     if (!paper) return;
     setSubmitting(true);
     try {
       const payload = Object.entries(answers).map(([id, answer]) => ({ id, answer }));
-      const res = await submitLessonTest(subject, lessonNumber, payload);
+      const res = await submitRandomTest(paper.test_id, payload);
       setResult(res);
       setPointsDirect(res.user_points);
       if (res.points_delta > 0) {
@@ -75,31 +125,149 @@ export default function TestPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex items-center justify-between rounded-2xl border border-[#E2E7F3] bg-white p-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF0FA] text-[#4F46E5]">
-            <ClipboardCheck className="h-5 w-5" />
+      {/* Header + Subject & Topic Selector */}
+      <section className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF0FA] text-[#4F46E5]">
+              <ClipboardCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-[#1E2A4A]">Random Practice Test</h1>
+              <p className="text-sm text-[#5B6785]">
+                Pick a subject and topics — a fresh set of random questions is generated every time.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-[#1E2A4A]">Mixed Lesson Test</h1>
-            <p className="text-sm text-[#5B6785]">
-              Pick a lesson and answer MCQ, Fill, Match, and Timeline questions together.
-            </p>
+
+          <button
+            type="button"
+            disabled={loadingPaper}
+            onClick={() => void generateTest(subject, selectedLessons, selectedKinds, questionCount)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:opacity-60"
+          >
+            <Shuffle className="h-4 w-4" />
+            <span>New Random Test</span>
+          </button>
+        </div>
+
+        {/* Subject Pills */}
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#5B6785]">1. Subject</p>
+          <div className="flex flex-wrap gap-2">
+            {(options?.subjects ?? []).map((subj) => (
+              <button
+                key={subj.slug}
+                type="button"
+                onClick={() => {
+                  setSubject(subj.slug);
+                  const first = subj.lessons[0]?.lesson_number || 1;
+                  setSelectedLessons([first]);
+                }}
+                className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                  subject === subj.slug
+                    ? "bg-[#4F46E5] text-white"
+                    : "border border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:bg-[#EEF0FA]"
+                }`}
+              >
+                {subj.name} ({subj.lessons.length})
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setSubject("all");
+                setSelectedLessons([]);
+              }}
+              className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                subject === "all"
+                  ? "bg-[#4F46E5] text-white"
+                  : "border border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:bg-[#EEF0FA]"
+              }`}
+            >
+              All Subjects
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="rounded-xl border border-[#E2E7F3] bg-[#F7F8FC] px-4 py-2 text-sm font-bold text-[#1E2A4A]">
-            History · Lesson 1
-          </span>
+        {/* Lessons / Topics */}
+        {activeSubjectOpt && (
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#5B6785]">
+              2. Lessons / Topics
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {activeSubjectOpt.lessons.map((l) => {
+                const active = selectedLessons.includes(l.lesson_number);
+                return (
+                  <button
+                    key={l.lesson_number}
+                    type="button"
+                    onClick={() => toggleLessonNum(l.lesson_number)}
+                    className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                      active
+                        ? "border-[#4F46E5] bg-[#EEF0FA] text-[#4F46E5]"
+                        : "border-[#E2E7F3] bg-white text-[#5B6785] hover:bg-[#F7F8FC]"
+                    }`}
+                  >
+                    Lesson {l.lesson_number}: {l.title} ({l.question_count} Qs)
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Question types & count */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E7F3] pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#5B6785]">
+              3. Question types:
+            </span>
+            {Object.entries(KIND_LABELS).map(([k, label]) => {
+              const active = selectedKinds.includes(k);
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => toggleKind(k)}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold ${
+                    active
+                      ? "bg-[#1E2A4A] text-white"
+                      : "bg-[#EFF2F9] text-[#5B6785] hover:bg-[#E2E7F3]"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase text-[#5B6785]">Count:</span>
+            {[5, 10, 15].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setQuestionCount(n)}
+                className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold ${
+                  questionCount === n
+                    ? "bg-[#4F46E5] text-white"
+                    : "bg-[#EFF2F9] text-[#5B6785]"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
-      {loading ? (
+      {loadingPaper ? (
         <div className="h-64 animate-pulse rounded-2xl bg-[#EFF2F9]" />
       ) : !paper ? (
         <div className="rounded-2xl border border-[#E2E7F3] bg-white p-8 text-sm text-[#5B6785]">
-          No test questions available for this lesson yet.
+          Pick a subject &amp; lesson above and click New Random Test.
         </div>
       ) : (
         <div className="space-y-5">
@@ -125,12 +293,12 @@ export default function TestPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setResult(null);
-                    setAnswers({});
+                    setRetakeSeed((s) => s + 1);
+                    void generateTest(subject, selectedLessons, selectedKinds, questionCount);
                   }}
                   className="cursor-pointer rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white"
                 >
-                  Retake Test
+                  New Random Set
                 </button>
               </CorrectPopCard>
             </WrongShake>
@@ -145,7 +313,7 @@ export default function TestPage() {
               >
                 <div className="flex items-center justify-between">
                   <span className="rounded-full bg-[#EEF0FA] px-3 py-0.5 text-xs font-bold uppercase text-[#4F46E5]">
-                    Q{idx + 1} · {q.kind}
+                    Q{idx + 1} · {KIND_LABELS[q.kind] || q.kind}
                   </span>
                   {resRow && (
                     <span
@@ -176,7 +344,7 @@ export default function TestPage() {
                 )}
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  {q.options.map((opt) => {
+                  {shuffleOptions(q.options, retakeSeed + idx).map((opt) => {
                     const selected = answers[q.id] === opt;
                     let cls = "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]";
                     if (resRow) {

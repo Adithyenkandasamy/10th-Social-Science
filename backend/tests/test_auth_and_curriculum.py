@@ -873,5 +873,32 @@ def test_redis_caching_hit_and_invalidation(client: TestClient):
     first_place = tn["places"][0]["id"]
     client.post("/maps/tamil_nadu/check", json={"action": "test", "place_id": first_place, "tapped_id": first_place})
     assert f"maps:list:{uid}" not in fake.store
+    assert "map:lookup:tamil_nadu" in fake.store
+    assert f"map:userstate:{uid}" in fake.store
+
+    # Random test with subject/topic selection + Redis test session answer key cache
+    opts_res = client.get("/test/options")
+    assert opts_res.status_code == 200
+    assert any(s["slug"] == "history" for s in opts_res.json()["subjects"])
+
+    start_res = client.post(
+        "/test/start",
+        json={"subject": "history", "lesson_numbers": [1], "kinds": ["mcq"], "count": 4},
+    )
+    assert start_res.status_code == 200
+    test_payload = start_res.json()
+    tid = test_payload["test_id"]
+    assert f"test:session:{uid}:{tid}" in fake.store
+    cached_session = json.loads(fake.store[f"test:session:{uid}:{tid}"])
+    q0 = test_payload["questions"][0]
+    ans0 = cached_session["answers"][q0["id"]]["answer"]
+
+    sub_res = client.post(
+        "/test/submit",
+        json={"test_id": tid, "answers": [{"id": q0["id"], "answer": ans0}]},
+    )
+    assert sub_res.status_code == 200
+    assert sub_res.json()["score"] >= 1
+    assert sub_res.json()["points_delta"] >= 5
 
     app_cache.reset_cache_client()

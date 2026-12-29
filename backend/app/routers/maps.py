@@ -38,12 +38,32 @@ def _read_map_json(map_id: str) -> dict:
     return data
 
 
-def _parse_user_maps(raw: str | None) -> dict[str, dict]:
+def _get_map_place_lookup(map_id: str) -> dict[str, dict]:
+    """Return place_id -> place dict cached in Redis so map checks never re-parse full JSON."""
+    if map_id not in MAP_ORDER:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Map not found")
+    cache_key = f"map:lookup:{map_id}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict) and cached:
+        return cached
+    data = _read_map_json(map_id)
+    lookup = {p["id"]: p for p in data.get("places", []) if isinstance(p, dict) and p.get("id")}
+    cache_set_json(cache_key, lookup, ttl_seconds=3600)
+    return lookup
+
+
+def _parse_user_maps(raw: str | None, user_id: int | None = None) -> dict[str, dict]:
+    if user_id is not None:
+        cached = cache_get_json(f"map:userstate:{user_id}")
+        if isinstance(cached, dict):
+            return cached
     if not raw:
         return {}
     try:
         parsed = json.loads(raw)
         if isinstance(parsed, dict):
+            if user_id is not None:
+                cache_set_json(f"map:userstate:{user_id}", parsed, ttl_seconds=300)
             return parsed
     except (json.JSONDecodeError, ValueError, TypeError):
         pass
@@ -67,7 +87,7 @@ def list_maps(current_user: User = Depends(get_current_user)) -> list[MapSummary
     if isinstance(cached, list):
         return [MapSummaryOut(**item) for item in cached]
 
-    user_maps = _parse_user_maps(current_user.global_map_state)
+    user_maps = _parse_user_maps(current_user.global_map_state, current_user.id)
     out: list[MapSummaryOut] = []
     for map_id in MAP_ORDER:
         data = _read_map_json(map_id)
@@ -99,7 +119,7 @@ def get_map_detail(
         return MapDetailOut(**cached)
 
     data = _read_map_json(map_id)
-    user_maps = _parse_user_maps(current_user.global_map_state)
+    user_maps = _parse_user_maps(current_user.global_map_state, current_user.id)
     prog = _map_progress_for(user_maps, map_id)
     res = MapDetailOut(
         id=data["id"],
@@ -126,12 +146,11 @@ def check_map_place(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> MapCheckResponse:
-    data = _read_map_json(map_id)
-    valid_ids = {p["id"] for p in data.get("places", [])}
-    if body.place_id not in valid_ids:
+    place_lookup = _get_map_place_lookup(map_id)
+    if body.place_id not in place_lookup:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Place ID not found in map")
 
-    user_maps = _parse_user_maps(current_user.global_map_state)
+    user_maps = _parse_user_maps(current_user.global_map_state, current_user.id)
     prog = _map_progress_for(user_maps, map_id)
 
     points_delta = 0
@@ -142,7 +161,7 @@ def check_map_place(
             prog["learned_ids"].append(body.place_id)
     else:
         tapped = body.tapped_id or ""
-        if tapped not in valid_ids:
+        if tapped not in place_lookup:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tapped pin not found in map")
         prior_attempts = int(prog["attempts"].get(body.place_id, 0))
         is_correct = tapped == body.place_id
@@ -167,6 +186,7 @@ def check_map_place(
     current_user.global_map_state = json.dumps(user_maps)
     db.commit()
     db.refresh(current_user)
+    cache_set_json(f"map:userstate:{current_user.id}", user_maps, ttl_seconds=300)
     invalidate_map_cache(current_user.id, map_id)
 
     return MapCheckResponse(

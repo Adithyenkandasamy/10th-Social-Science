@@ -264,7 +264,32 @@ class TestQuestionOut(BaseModel):
     page: int = 0
 
 
+class TestOptionLessonOut(BaseModel):
+    lesson_number: int
+    title: str
+    question_count: int
+    kinds: list[str] = Field(default_factory=list)
+
+
+class TestOptionSubjectOut(BaseModel):
+    slug: str
+    name: str
+    lessons: list[TestOptionLessonOut]
+
+
+class TestOptionsOut(BaseModel):
+    subjects: list[TestOptionSubjectOut]
+
+
+class TestStartRequest(BaseModel):
+    subject: str = "history"
+    lesson_numbers: list[int] = Field(default_factory=list)
+    kinds: list[str] = Field(default_factory=list)
+    count: int = Field(default=10, ge=1, le=30)
+
+
 class TestPaperOut(BaseModel):
+    test_id: str = ""
     subject: str
     lesson_number: int
     lesson_title: str
@@ -277,6 +302,7 @@ class TestAnswerSubmission(BaseModel):
 
 
 class TestSubmitRequest(BaseModel):
+    test_id: str | None = None
     answers: list[TestAnswerSubmission]
 
 

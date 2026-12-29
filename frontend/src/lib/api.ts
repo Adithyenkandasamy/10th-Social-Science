@@ -318,7 +318,25 @@ export interface TestQuestion {
   page: number;
 }
 
+export interface TestOptionLesson {
+  lesson_number: number;
+  title: string;
+  question_count: number;
+  kinds: string[];
+}
+
+export interface TestOptionSubject {
+  slug: string;
+  name: string;
+  lessons: TestOptionLesson[];
+}
+
+export interface TestOptions {
+  subjects: TestOptionSubject[];
+}
+
 export interface TestPaper {
+  test_id: string;
   subject: string;
   lesson_number: number;
   lesson_title: string;
@@ -482,6 +500,32 @@ export function checkMapPlace(
   return apiFetch(`/maps/${encodeURIComponent(mapId)}/check`, {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export function fetchTestOptions(): Promise<TestOptions> {
+  return apiFetch("/test/options");
+}
+
+export function startRandomTest(payload: {
+  subject: string;
+  lesson_numbers: number[];
+  kinds: string[];
+  count: number;
+}): Promise<TestPaper> {
+  return apiFetch("/test/start", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function submitRandomTest(
+  testId: string,
+  answers: { id: string; answer: string }[],
+): Promise<TestSubmitResult> {
+  return apiFetch("/test/submit", {
+    method: "POST",
+    body: JSON.stringify({ test_id: testId, answers }),
   });
 }
 
