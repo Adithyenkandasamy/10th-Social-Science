@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Tamil, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
+  weight: "400 700",
+  style: "normal",
   variable: "--font-jakarta",
   display: "swap",
 });
 
-const notoSansTamil = Noto_Sans_Tamil({
-  subsets: ["tamil"],
-  weight: ["400", "500", "600", "700"],
+const notoSansTamil = localFont({
+  src: "./fonts/noto-sans-tamil.woff2",
+  weight: "400 700",
+  style: "normal",
   variable: "--font-tamil",
   display: "swap",
 });

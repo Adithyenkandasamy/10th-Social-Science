@@ -2,17 +2,30 @@
 
 type Listener = (activeId: string | null) => void;
 
+const MAX_AUDIO_CACHE_ENTRIES = 60;
+
 let currentSpeechId: string | null = null;
 let activeToken = 0;
 let pendingTimer: number | null = null;
 let pendingVoicesHandler: (() => void) | null = null;
+let currentAudio: HTMLAudioElement | null = null;
+let activeFetchController: AbortController | null = null;
 const listeners = new Set<Listener>();
+const audioUrlCache = new Map<string, string>();
 let cachedVoices: SpeechSynthesisVoice[] = [];
 
 function notify() {
   for (const listener of listeners) {
     listener(currentSpeechId);
   }
+}
+
+function isSynthesisSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof SpeechSynthesisUtterance !== "undefined"
+  );
 }
 
 function clearPendingVoicesWait() {
@@ -26,6 +39,48 @@ function clearPendingVoicesWait() {
   }
 }
 
+function stopCurrentPlayback() {
+  if (activeFetchController) {
+    activeFetchController.abort();
+    activeFetchController = null;
+  }
+  if (currentAudio) {
+    currentAudio.onended = null;
+    currentAudio.onerror = null;
+    try {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+    } catch {
+      // Ignore media pause failures
+    }
+    currentAudio = null;
+  }
+  clearPendingVoicesWait();
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore synthesis cancel failures on restricted browsers
+    }
+  }
+}
+
+function cacheAudioUrl(cleanText: string, objectUrl: string) {
+  if (audioUrlCache.has(cleanText)) {
+    audioUrlCache.delete(cleanText);
+  }
+  audioUrlCache.set(cleanText, objectUrl);
+  while (audioUrlCache.size > MAX_AUDIO_CACHE_ENTRIES) {
+    const oldestKey = audioUrlCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldestUrl = audioUrlCache.get(oldestKey);
+    audioUrlCache.delete(oldestKey);
+    if (oldestUrl) {
+      URL.revokeObjectURL(oldestUrl);
+    }
+  }
+}
+
 export function getCurrentSpeechId(): string | null {
   return currentSpeechId;
 }
@@ -33,13 +88,12 @@ export function getCurrentSpeechId(): string | null {
 export function isSpeechSupported(): boolean {
   return (
     typeof window !== "undefined" &&
-    "speechSynthesis" in window &&
-    typeof SpeechSynthesisUtterance !== "undefined"
+    (typeof Audio !== "undefined" || isSynthesisSupported())
   );
 }
 
 function loadVoices(): SpeechSynthesisVoice[] {
-  if (!isSpeechSupported()) return [];
+  if (!isSynthesisSupported()) return [];
   const voices = window.speechSynthesis.getVoices();
   if (voices.length > 0) {
     cachedVoices = voices;
@@ -141,41 +195,25 @@ export function subscribeSpeech(listener: Listener): () => void {
 
 export function stopSpeech(): void {
   activeToken += 1;
-  clearPendingVoicesWait();
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // Ignore synthesis cancel failures on restricted browsers
-    }
-  }
+  stopCurrentPlayback();
   if (currentSpeechId !== null) {
     currentSpeechId = null;
     notify();
   }
 }
 
-export function toggleSpeech(id: string, text: string): void {
-  if (!isSpeechSupported()) return;
-  const cleanText = text.replace(/_{2,}/g, " blank ").replace(/\s+/g, " ").trim();
-  if (!cleanText) return;
+function speakWithSynthesis(id: string, cleanText: string, myToken: number): void {
+  const clearIfCurrent = () => {
+    if (activeToken === myToken && currentSpeechId === id) {
+      currentSpeechId = null;
+      notify();
+    }
+  };
 
-  if (currentSpeechId === id) {
-    stopSpeech();
+  if (!isSynthesisSupported()) {
+    clearIfCurrent();
     return;
   }
-
-  const myToken = ++activeToken;
-  clearPendingVoicesWait();
-
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Ignore
-  }
-
-  currentSpeechId = id;
-  notify();
 
   const speakNow = () => {
     if (activeToken !== myToken) return;
@@ -190,12 +228,6 @@ export function toggleSpeech(id: string, text: string): void {
     utterance.rate = 0.98;
     utterance.pitch = 1.04;
 
-    const clearIfCurrent = () => {
-      if (activeToken === myToken && currentSpeechId === id) {
-        currentSpeechId = null;
-        notify();
-      }
-    };
     utterance.onend = clearIfCurrent;
     utterance.onerror = clearIfCurrent;
 
@@ -221,4 +253,107 @@ export function toggleSpeech(id: string, text: string): void {
   } else {
     speakNow();
   }
+}
+
+async function playNeuralAudio(id: string, cleanText: string, myToken: number): Promise<void> {
+  if (typeof Audio === "undefined") {
+    speakWithSynthesis(id, cleanText, myToken);
+    return;
+  }
+
+  let controller: AbortController | null = null;
+  try {
+    let objectUrl = audioUrlCache.get(cleanText);
+    if (objectUrl) {
+      // Refresh LRU ordering
+      audioUrlCache.delete(cleanText);
+      audioUrlCache.set(cleanText, objectUrl);
+    } else {
+      controller = new AbortController();
+      activeFetchController = controller;
+      const res = await fetch("/backend/tts", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: cleanText }),
+        signal: controller.signal,
+      });
+      if (activeFetchController === controller) {
+        activeFetchController = null;
+      }
+      if (activeToken !== myToken) return;
+      if (!res.ok) {
+        throw new Error(`TTS request failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      if (activeToken !== myToken) return;
+      if (blob.size === 0) {
+        throw new Error("Empty TTS audio");
+      }
+      objectUrl = URL.createObjectURL(blob);
+      cacheAudioUrl(cleanText, objectUrl);
+    }
+
+    if (activeToken !== myToken) return;
+
+    const audio = new Audio(objectUrl);
+    currentAudio = audio;
+
+    const clearIfCurrent = () => {
+      if (currentAudio === audio) {
+        currentAudio = null;
+      }
+      if (activeToken === myToken && currentSpeechId === id) {
+        currentSpeechId = null;
+        notify();
+      }
+    };
+
+    audio.onended = clearIfCurrent;
+    audio.onerror = () => {
+      if (currentAudio === audio) {
+        currentAudio = null;
+      }
+      if (audioUrlCache.get(cleanText) === objectUrl) {
+        audioUrlCache.delete(cleanText);
+        URL.revokeObjectURL(objectUrl);
+      }
+      if (activeToken === myToken) {
+        speakWithSynthesis(id, cleanText, myToken);
+      }
+    };
+
+    await audio.play();
+  } catch (err) {
+    if (controller && activeFetchController === controller) {
+      activeFetchController = null;
+    }
+    if (activeToken !== myToken) return;
+    if (
+      (err instanceof Error && err.name === "AbortError") ||
+      controller?.signal.aborted
+    ) {
+      return;
+    }
+    speakWithSynthesis(id, cleanText, myToken);
+  }
+}
+
+export function toggleSpeech(id: string, text: string): void {
+  if (!isSpeechSupported()) return;
+  const cleanText = text.replace(/_{2,}/g, " blank ").replace(/\s+/g, " ").trim();
+  if (!cleanText) return;
+
+  if (currentSpeechId === id) {
+    stopSpeech();
+    return;
+  }
+
+  const myToken = ++activeToken;
+  stopCurrentPlayback();
+
+  currentSpeechId = id;
+  notify();
+
+  void playNeuralAudio(id, cleanText, myToken);
 }

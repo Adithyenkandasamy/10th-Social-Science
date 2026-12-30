@@ -15,6 +15,7 @@ from app.routers.auth import router as auth_router
 from app.routers.curriculum import router as curriculum_router
 from app.routers.maps import router as maps_router
 from app.routers.tracking import router as tracking_router
+from app.routers.tts import router as tts_router
 from app.seed import seed_syllabus
 
 
@@ -79,12 +80,14 @@ def create_app() -> FastAPI:
     app.include_router(curriculum_router)
     app.include_router(maps_router)
     app.include_router(tracking_router)
+    app.include_router(tts_router)
     # Also support /api prefix in case NEXT_PUBLIC_API_URL includes /api
     app.include_router(admin_router, prefix="/api", include_in_schema=False)
     app.include_router(auth_router, prefix="/api", include_in_schema=False)
     app.include_router(curriculum_router, prefix="/api", include_in_schema=False)
     app.include_router(maps_router, prefix="/api", include_in_schema=False)
     app.include_router(tracking_router, prefix="/api", include_in_schema=False)
+    app.include_router(tts_router, prefix="/api", include_in_schema=False)
 
     @app.get("/health")
     @app.get("/api/health", include_in_schema=False)
