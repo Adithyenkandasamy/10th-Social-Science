@@ -25,8 +25,8 @@ const KIND_LABELS: Record<string, string> = {
 export default function TestPage() {
   const { setPointsDirect, awardPointsAnimation } = useAuth();
   const [options, setOptions] = React.useState<TestOptions | null>(null);
-  const [subject, setSubject] = React.useState("history");
-  const [selectedLessons, setSelectedLessons] = React.useState<number[]>([1]);
+  const [subject, setSubject] = React.useState("");
+  const [selectedLessons, setSelectedLessons] = React.useState<number[]>([]);
   const [selectedKinds, setSelectedKinds] = React.useState<string[]>([]);
   const [questionCount, setQuestionCount] = React.useState<number>(10);
 
@@ -66,24 +66,36 @@ export default function TestPage() {
   );
 
   React.useEffect(() => {
-    let initSubj = "history";
-    let initLesson = 1;
+    let initSubj = "";
+    let initLesson = 0;
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
-      const s = sp.get("subject");
+      const s = sp.get("subject")?.trim().toLowerCase() || "";
       const l = Number(sp.get("lesson"));
       if (s) initSubj = s;
-      if (l >= 1) initLesson = l;
+      if (Number.isFinite(l) && l >= 1) initLesson = l;
     }
-    setSubject(initSubj);
-    setSelectedLessons([initLesson]);
+
+    if (initSubj === "all") {
+      setSubject("all");
+      setSelectedLessons([]);
+    } else if (initSubj) {
+      setSubject(initSubj);
+      setSelectedLessons(initLesson >= 1 ? [initLesson] : []);
+    }
 
     fetchTestOptions()
       .then((opts) => {
         setOptions(opts);
-        void generateTest(initSubj, [initLesson], [], 10);
+        if (initSubj === "all") {
+          void generateTest("all", [], [], 10);
+        } else if (initSubj && initLesson >= 1) {
+          void generateTest(initSubj, [initLesson], [], 10);
+        }
       })
-      .catch(() => {});
+      .catch((err) => {
+        setTestError(err instanceof Error ? err.message : "Could not load test options.");
+      });
   }, [generateTest]);
 
   const activeSubjectOpt = React.useMemo(
@@ -91,13 +103,19 @@ export default function TestPage() {
     [options, subject],
   );
 
+  function clearStalePaper() {
+    setPaper(null);
+    setResult(null);
+    setAnswers({});
+    setTestError(null);
+    setRetakeSeed(0);
+  }
+
   function toggleLessonNum(num: number) {
-    setSelectedLessons((prev) => {
-      if (prev.includes(num)) {
-        return prev.length > 1 ? prev.filter((x) => x !== num) : prev;
-      }
-      return [...prev, num].sort((a, b) => a - b);
-    });
+    setSelectedLessons((prev) =>
+      prev.includes(num) ? prev.filter((x) => x !== num) : [...prev, num].sort((a, b) => a - b),
+    );
+    clearStalePaper();
   }
 
   function toggleKind(kind: string) {
@@ -129,6 +147,7 @@ export default function TestPage() {
   }
 
   const answeredCount = Object.keys(answers).length;
+  const canStart = subject === "all" || (subject !== "" && selectedLessons.length > 0);
 
   return (
     <div className="space-y-6">
@@ -149,12 +168,12 @@ export default function TestPage() {
 
           <button
             type="button"
-            disabled={loadingPaper}
+            disabled={!canStart || loadingPaper}
             onClick={() => void generateTest(subject, selectedLessons, selectedKinds, questionCount)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Shuffle className="h-4 w-4" />
-            <span>New Random Test</span>
+            <span>{paper ? "New Random Test" : "Start Test"}</span>
           </button>
         </div>
 
@@ -162,29 +181,36 @@ export default function TestPage() {
         <div className="space-y-2">
           <p className="text-xs font-bold uppercase tracking-wider text-[#5B6785]">1. Subject</p>
           <div className="flex flex-wrap gap-2">
-            {(options?.subjects ?? []).map((subj) => (
-              <button
-                key={subj.slug}
-                type="button"
-                onClick={() => {
-                  setSubject(subj.slug);
-                  const first = subj.lessons[0]?.lesson_number || 1;
-                  setSelectedLessons([first]);
-                }}
-                className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-                  subject === subj.slug
-                    ? "bg-[#4F46E5] text-white"
-                    : "border border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:bg-[#EEF0FA]"
-                }`}
-              >
-                {subj.name} ({subj.lessons.length})
-              </button>
-            ))}
+            {(options?.subjects ?? []).map((subj) => {
+              const empty = subj.lessons.length === 0;
+              return (
+                <button
+                  key={subj.slug}
+                  type="button"
+                  disabled={empty}
+                  onClick={() => {
+                    setSubject(subj.slug);
+                    setSelectedLessons([]);
+                    clearStalePaper();
+                  }}
+                  className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                    empty
+                      ? "cursor-not-allowed border border-[#E2E7F3] bg-[#EFF2F9] text-[#94A3B8]"
+                      : subject === subj.slug
+                        ? "cursor-pointer bg-[#4F46E5] text-white"
+                        : "cursor-pointer border border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:bg-[#EEF0FA]"
+                  }`}
+                >
+                  {subj.name} ({subj.lessons.length})
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={() => {
                 setSubject("all");
                 setSelectedLessons([]);
+                clearStalePaper();
               }}
               className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
                 subject === "all"
@@ -200,9 +226,12 @@ export default function TestPage() {
         {/* Lessons / Topics */}
         {activeSubjectOpt && (
           <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#5B6785]">
-              2. Lessons / Topics
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5B6785]">
+                2. Lessons / Topics
+              </p>
+              <span className="text-xs text-[#5B6785]">Select one or more lessons</span>
+            </div>
             <div className="flex flex-wrap gap-2">
               {activeSubjectOpt.lessons.map((l) => {
                 const active = selectedLessons.includes(l.lesson_number);
@@ -280,7 +309,7 @@ export default function TestPage() {
         <div className="h-64 animate-pulse rounded-2xl bg-[#EFF2F9]" />
       ) : !paper ? (
         <div className="rounded-2xl border border-[#E2E7F3] bg-white p-8 text-sm text-[#5B6785]">
-          Pick a subject &amp; lesson above and click New Random Test.
+          Choose a subject and at least one lesson above, then click Start Test.
         </div>
       ) : (
         <div className="space-y-5">
