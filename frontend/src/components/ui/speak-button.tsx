@@ -3,7 +3,13 @@
 import * as React from "react";
 import { Square, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isSpeechSupported, stopSpeech, subscribeSpeech, toggleSpeech } from "@/lib/speech";
+import {
+  getCurrentSpeechId,
+  isSpeechSupported,
+  stopSpeech,
+  subscribeSpeech,
+  toggleSpeech,
+} from "@/lib/speech";
 import { cn } from "@/lib/utils";
 
 interface SpeakButtonProps {
@@ -23,23 +29,19 @@ export function SpeakButton({
 }: SpeakButtonProps) {
   const [supported, setSupported] = React.useState(false);
   const [playing, setPlaying] = React.useState(false);
-  const playingRef = React.useRef(false);
-  playingRef.current = playing;
 
   React.useEffect(() => {
     setSupported(isSpeechSupported());
-    return subscribeSpeech((activeId) => {
+    const unsub = subscribeSpeech((activeId) => {
       setPlaying(activeId === speechId);
     });
-  }, [speechId]);
-
-  React.useEffect(() => {
     return () => {
-      if (playingRef.current) {
+      unsub();
+      if (getCurrentSpeechId() === speechId) {
         stopSpeech();
       }
     };
-  }, []);
+  }, [speechId]);
 
   if (!supported || !text.trim()) return null;
 

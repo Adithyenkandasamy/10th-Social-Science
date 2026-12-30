@@ -35,6 +35,7 @@ export default function TestPage() {
   const [result, setResult] = React.useState<TestSubmitResult | null>(null);
   const [loadingPaper, setLoadingPaper] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [testError, setTestError] = React.useState<string | null>(null);
   const [retakeSeed, setRetakeSeed] = React.useState(0);
   const [shakeKey, setShakeKey] = React.useState(0);
   const submitBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -42,8 +43,10 @@ export default function TestPage() {
   const generateTest = React.useCallback(
     async (subj: string, lessons: number[], kinds: string[], count: number) => {
       setLoadingPaper(true);
+      setTestError(null);
       setResult(null);
       setAnswers({});
+      setRetakeSeed(0);
       try {
         const res = await startRandomTest({
           subject: subj,
@@ -52,8 +55,9 @@ export default function TestPage() {
           count,
         });
         setPaper(res);
-      } catch {
+      } catch (err) {
         setPaper(null);
+        setTestError(err instanceof Error ? err.message : "Could not load test questions.");
       } finally {
         setLoadingPaper(false);
       }
@@ -105,6 +109,7 @@ export default function TestPage() {
   async function handleSubmit() {
     if (!paper) return;
     setSubmitting(true);
+    setTestError(null);
     try {
       const payload = Object.entries(answers).map(([id, answer]) => ({ id, answer }));
       const res = await submitRandomTest(paper.test_id, payload);
@@ -116,6 +121,8 @@ export default function TestPage() {
       if (res.score < res.total) {
         setShakeKey((k) => k + 1);
       }
+    } catch (err) {
+      setTestError(err instanceof Error ? err.message : "Could not submit test. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -263,6 +270,12 @@ export default function TestPage() {
         </div>
       </section>
 
+      {testError && (
+        <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#E5484D]">
+          {testError}
+        </div>
+      )}
+
       {loadingPaper ? (
         <div className="h-64 animate-pulse rounded-2xl bg-[#EFF2F9]" />
       ) : !paper ? (
@@ -290,16 +303,29 @@ export default function TestPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRetakeSeed((s) => s + 1);
-                    void generateTest(subject, selectedLessons, selectedKinds, questionCount);
-                  }}
-                  className="cursor-pointer rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white"
-                >
-                  New Random Set
-                </button>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnswers({});
+                      setResult(null);
+                      setTestError(null);
+                      setRetakeSeed((s) => s + 1);
+                    }}
+                    className="cursor-pointer rounded-xl border border-[#E2E7F3] bg-white px-4 py-2.5 text-sm font-semibold text-[#1E2A4A] hover:bg-[#F7F8FC]"
+                  >
+                    Try Again (Reshuffle)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void generateTest(subject, selectedLessons, selectedKinds, questionCount);
+                    }}
+                    className="cursor-pointer rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white"
+                  >
+                    New Random Set
+                  </button>
+                </div>
               </CorrectPopCard>
             </WrongShake>
           )}

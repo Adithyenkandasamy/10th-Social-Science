@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
@@ -206,12 +206,26 @@ def get_admin_dashboard(db: Session = Depends(get_db)) -> AdminDashboardOut:
 
 
 @router.get("/students", response_model=list[AdminStudentSummaryOut])
-def list_admin_students(db: Session = Depends(get_db)) -> list[AdminStudentSummaryOut]:
+def list_admin_students(
+    search: str | None = Query(default=None),
+    inactive_only: bool = Query(default=False),
+    db: Session = Depends(get_db),
+) -> list[AdminStudentSummaryOut]:
     today = _today_ist()
     students = db.scalars(
         select(User).where(User.role != "admin").order_by(User.created_at.desc())
     ).all()
-    total_lesson_count = len(db.scalars(select(Lesson.id)).all())
+    q = (search or "").strip().lower()
+    if q:
+        students = [
+            s
+            for s in students
+            if q in (s.name or "").lower()
+            or q in (s.email or "").lower()
+            or q in (s.school or "").lower()
+        ]
+
+    total_lesson_count = int(db.scalar(select(func.count(Lesson.id))) or 0)
 
     all_progress = db.scalars(select(LessonProgress)).all()
     all_summaries = db.scalars(select(DailySummary)).all()
@@ -224,7 +238,7 @@ def list_admin_students(db: Session = Depends(get_db)) -> list[AdminStudentSumma
     for row in all_summaries:
         summary_by_user.setdefault(row.user_id, []).append(row)
 
-    return [
+    summaries = [
         _compute_student_summary(
             student,
             total_lesson_count,
@@ -234,6 +248,9 @@ def list_admin_students(db: Session = Depends(get_db)) -> list[AdminStudentSumma
         )
         for student in students
     ]
+    if inactive_only:
+        summaries = [s for s in summaries if s.inactive_3_plus_days]
+    return summaries
 
 
 @router.get("/students/{user_id}", response_model=AdminStudentDetailOut)

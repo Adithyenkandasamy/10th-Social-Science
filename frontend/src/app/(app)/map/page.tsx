@@ -20,6 +20,7 @@ export default function MapsWorkspacePage() {
   const [activeMapId, setActiveMapId] = React.useState<MapId>("world");
   const [detail, setDetail] = React.useState<MapDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     fetchMapsList()
@@ -27,12 +28,35 @@ export default function MapsWorkspacePage() {
       .catch(() => {});
   }, []);
 
+  const loadMap = React.useCallback((mapId: MapId) => {
+    setLoading(true);
+    setError(null);
+    return fetchMapDetail(mapId)
+      .then((d) => {
+        setDetail(d);
+      })
+      .catch((err) => {
+        setDetail(null);
+        setError(err instanceof Error ? err.message : "Could not load map.");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
+
   React.useEffect(() => {
     let active = true;
     setLoading(true);
+    setError(null);
     fetchMapDetail(activeMapId)
       .then((d) => {
         if (active) setDetail(d);
+      })
+      .catch((err) => {
+        if (active) {
+          setDetail(null);
+          setError(err instanceof Error ? err.message : "Could not load map.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -89,8 +113,19 @@ export default function MapsWorkspacePage() {
         })}
       </div>
 
-      {loading || !detail ? (
+      {loading ? (
         <div className="h-[520px] animate-pulse rounded-2xl bg-[#EFF2F9]" />
+      ) : error || !detail ? (
+        <div className="flex items-center justify-between rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] p-6 text-sm font-semibold text-[#E5484D]">
+          <span>{error || "Could not load map."}</span>
+          <button
+            type="button"
+            onClick={() => void loadMap(activeMapId)}
+            className="cursor-pointer rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#1E2A4A] border border-[#E2E7F3]"
+          >
+            Retry
+          </button>
+        </div>
       ) : (
         <InteractiveMapCanvas
           mapDetail={detail}
@@ -102,6 +137,13 @@ export default function MapsWorkspacePage() {
               place_id: place.id,
             });
             setDetail((prev) => (prev ? { ...prev, progress: res.progress } : prev));
+            setSummaries((prev) =>
+              prev.map((s) =>
+                s.id === activeMapId
+                  ? { ...s, learned_count: res.progress.learned_ids.length }
+                  : s,
+              ),
+            );
           }}
           onTestPin={async (place: MapPlace, tapped: MapPlace, el) => {
             const res = await checkMapPlace(activeMapId, {

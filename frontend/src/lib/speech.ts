@@ -3,6 +3,9 @@
 type Listener = (activeId: string | null) => void;
 
 let currentSpeechId: string | null = null;
+let activeToken = 0;
+let pendingTimer: number | null = null;
+let pendingVoicesHandler: (() => void) | null = null;
 const listeners = new Set<Listener>();
 let cachedVoices: SpeechSynthesisVoice[] = [];
 
@@ -10,6 +13,21 @@ function notify() {
   for (const listener of listeners) {
     listener(currentSpeechId);
   }
+}
+
+function clearPendingVoicesWait() {
+  if (pendingTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(pendingTimer);
+    pendingTimer = null;
+  }
+  if (pendingVoicesHandler && typeof window !== "undefined" && "speechSynthesis" in window) {
+    window.speechSynthesis.removeEventListener?.("voiceschanged", pendingVoicesHandler);
+    pendingVoicesHandler = null;
+  }
+}
+
+export function getCurrentSpeechId(): string | null {
+  return currentSpeechId;
 }
 
 export function isSpeechSupported(): boolean {
@@ -122,6 +140,8 @@ export function subscribeSpeech(listener: Listener): () => void {
 }
 
 export function stopSpeech(): void {
+  activeToken += 1;
+  clearPendingVoicesWait();
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     try {
       window.speechSynthesis.cancel();
@@ -137,7 +157,7 @@ export function stopSpeech(): void {
 
 export function toggleSpeech(id: string, text: string): void {
   if (!isSpeechSupported()) return;
-  const cleanText = text.trim();
+  const cleanText = text.replace(/_{2,}/g, " blank ").replace(/\s+/g, " ").trim();
   if (!cleanText) return;
 
   if (currentSpeechId === id) {
@@ -145,13 +165,20 @@ export function toggleSpeech(id: string, text: string): void {
     return;
   }
 
+  const myToken = ++activeToken;
+  clearPendingVoicesWait();
+
   try {
     window.speechSynthesis.cancel();
   } catch {
     // Ignore
   }
 
+  currentSpeechId = id;
+  notify();
+
   const speakNow = () => {
+    if (activeToken !== myToken) return;
     const utterance = new SpeechSynthesisUtterance(cleanText);
     const voice = pickPreferredVoice();
     if (voice) {
@@ -163,11 +190,8 @@ export function toggleSpeech(id: string, text: string): void {
     utterance.rate = 0.98;
     utterance.pitch = 1.04;
 
-    currentSpeechId = id;
-    notify();
-
     const clearIfCurrent = () => {
-      if (currentSpeechId === id) {
+      if (activeToken === myToken && currentSpeechId === id) {
         currentSpeechId = null;
         notify();
       }
@@ -188,11 +212,12 @@ export function toggleSpeech(id: string, text: string): void {
     const handleVoices = () => {
       if (done) return;
       done = true;
-      window.speechSynthesis.removeEventListener?.("voiceschanged", handleVoices);
+      clearPendingVoicesWait();
       speakNow();
     };
+    pendingVoicesHandler = handleVoices;
     window.speechSynthesis.addEventListener?.("voiceschanged", handleVoices);
-    window.setTimeout(handleVoices, 120);
+    pendingTimer = window.setTimeout(handleVoices, 120);
   } else {
     speakNow();
   }

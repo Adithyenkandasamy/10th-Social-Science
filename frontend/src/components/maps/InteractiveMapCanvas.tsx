@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Compass, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Compass, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { CorrectPopCard, DrawTick, WrongShake } from "@/components/animations/feedback";
 import { SpeakButton } from "@/components/ui/speak-button";
 import indiaRiversGeom from "@/data/maps/india_rivers.json";
@@ -163,10 +163,34 @@ export function InteractiveMapCanvas({
     tappedName: string;
   } | null>(null);
   const [shakeKey, setShakeKey] = React.useState(0);
+  const [mapError, setMapError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) =>
+        e.deltaY < 0
+          ? Math.min(6, Number((z + 0.35).toFixed(2)))
+          : Math.max(1, Number((z - 0.35).toFixed(2))),
+      );
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
 
   const testTarget = visiblePlaces[testIndex % Math.max(1, visiblePlaces.length)];
   const learnedSet = React.useMemo(() => new Set(learnedIds), [learnedIds]);
   const correctSet = React.useMemo(() => new Set(correctIds), [correctIds]);
+  const learnedCount = React.useMemo(
+    () => places.filter((p) => learnedSet.has(p.id)).length,
+    [places, learnedSet],
+  );
+  const testedCount = React.useMemo(
+    () => places.filter((p) => correctSet.has(p.id)).length,
+    [places, correctSet],
+  );
 
   function resetZoom() {
     setZoom(initialViewZoom);
@@ -181,9 +205,14 @@ export function InteractiveMapCanvas({
   }
 
   async function handlePinTap(place: MapPlace) {
+    setMapError(null);
     if (mode === "learn") {
       setSelectedLearnPlace(place);
-      await onLearnPin(place);
+      try {
+        await onLearnPin(place);
+      } catch (err) {
+        setMapError(err instanceof Error ? err.message : "Could not save learned place.");
+      }
     } else if (!testResult) {
       setTappedId(place.id);
     }
@@ -191,15 +220,20 @@ export function InteractiveMapCanvas({
 
   async function handleCheckTest() {
     if (!testTarget || !tappedId || testResult) return;
+    setMapError(null);
     const tappedPlace = places.find((p) => p.id === tappedId) || testTarget;
-    const res = await onTestPin(testTarget, tappedPlace, checkBtnRef.current);
-    setTestResult({
-      correct: res.correct,
-      points_delta: res.points_delta,
-      tappedName: tappedPlace.name,
-    });
-    if (!res.correct) {
-      setShakeKey((k) => k + 1);
+    try {
+      const res = await onTestPin(testTarget, tappedPlace, checkBtnRef.current);
+      setTestResult({
+        correct: res.correct,
+        points_delta: res.points_delta,
+        tappedName: tappedPlace.name,
+      });
+      if (!res.correct) {
+        setShakeKey((k) => k + 1);
+      }
+    } catch (err) {
+      setMapError(err instanceof Error ? err.message : "Could not check pin. Please try again.");
     }
   }
 
@@ -214,85 +248,60 @@ export function InteractiveMapCanvas({
 
   return (
     <div className="space-y-4">
-      {/* Toolbar: Learn / Test + Category Filters + Zoom */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E7F3] bg-white p-4">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("learn");
-              setTappedId(null);
-              setTestResult(null);
-            }}
-            className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-              mode === "learn"
-                ? "bg-[#4F46E5] text-white"
-                : "border border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:bg-[#EEF0FA]"
-            }`}
-          >
-            Learn Places ({learnedIds.length}/{places.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("test");
-              setTappedId(null);
-              setTestResult(null);
-            }}
-            className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-              mode === "test"
-                ? "bg-[#4F46E5] text-white"
-                : "border border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:bg-[#EEF0FA]"
-            }`}
-          >
-            Test Mode ({correctIds.length}/{places.length})
-          </button>
-        </div>
+      {/* Compact Toolbar: Category Filters + Zoom */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E7F3] bg-white px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-[#5B6785]">
+            {mode === "learn"
+              ? `Explored ${learnedCount}/${places.length}`
+              : `Tested ${testedCount}/${places.length}`}
+          </span>
 
-        {categories.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setCategoryFilter("all");
-                setTestIndex(0);
-                setTappedId(null);
-                setTestResult(null);
-              }}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold ${
-                categoryFilter === "all"
-                  ? "bg-[#1E2A4A] text-white"
-                  : "bg-[#EFF2F9] text-[#5B6785] hover:bg-[#E2E7F3]"
-              }`}
-            >
-              All ({places.length})
-            </button>
-            {categories.map((cat) => (
+          {categories.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-l border-[#E2E7F3] pl-3">
               <button
-                key={cat}
                 type="button"
                 onClick={() => {
-                  setCategoryFilter(cat);
+                  setCategoryFilter("all");
                   setTestIndex(0);
                   setTappedId(null);
                   setTestResult(null);
                 }}
-                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold capitalize ${
-                  categoryFilter === cat
-                    ? "text-white"
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold ${
+                  categoryFilter === "all"
+                    ? "bg-[#1E2A4A] text-white"
                     : "bg-[#EFF2F9] text-[#5B6785] hover:bg-[#E2E7F3]"
                 }`}
-                style={
-                  categoryFilter === cat
-                    ? { backgroundColor: CATEGORY_COLORS[cat] || "#4F46E5" }
-                    : undefined
-                }
               >
-                {cat}
+                All ({places.length})
               </button>
-            ))}
-          </div>
-        )}
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setCategoryFilter(cat);
+                    setTestIndex(0);
+                    setTappedId(null);
+                    setTestResult(null);
+                  }}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                    categoryFilter === cat
+                      ? "text-white"
+                      : "bg-[#EFF2F9] text-[#5B6785] hover:bg-[#E2E7F3]"
+                  }`}
+                  style={
+                    categoryFilter === cat
+                      ? { backgroundColor: CATEGORY_COLORS[cat] || "#4F46E5" }
+                      : undefined
+                  }
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -353,14 +362,6 @@ export function InteractiveMapCanvas({
               }}
               onPointerLeave={() => {
                 dragRef.current = null;
-              }}
-              onWheel={(e) => {
-                e.preventDefault();
-                setZoom((z) =>
-                  e.deltaY < 0
-                    ? Math.min(6, Number((z + 0.35).toFixed(2)))
-                    : Math.max(1, Number((z - 0.35).toFixed(2))),
-                );
               }}
               role="img"
               aria-label={mapDetail.title}
@@ -463,28 +464,37 @@ export function InteractiveMapCanvas({
                       strokeWidth={1.5 / Math.sqrt(zoom)}
                     />
 
-                    {showLabel && (
-                      <g transform={`translate(${px}, ${py - pinRadius * 2.2})`}>
-                        <rect
-                          x={-(place.name.length * fontSize * 0.34 + 8)}
-                          y={-fontSize * 1.3}
-                          width={place.name.length * fontSize * 0.68 + 16}
-                          height={fontSize * 1.5}
-                          rx={4 / Math.sqrt(zoom)}
-                          fill={isRevealedRight ? "#16A34A" : isRevealedWrong ? "#E5484D" : "#1E2A4A"}
-                        />
-                        <text
-                          x={0}
-                          y={-fontSize * 0.25}
-                          textAnchor="middle"
-                          fontSize={fontSize}
-                          fontWeight="700"
-                          fill="#FFFFFF"
-                        >
-                          {place.name}
-                        </text>
-                      </g>
-                    )}
+                    {showLabel && (() => {
+                      const boxW = place.name.length * fontSize * 0.68 + 16;
+                      const halfW = boxW / 2;
+                      const labelX = Math.max(halfW + 4, Math.min(vectors.width - halfW - 4, px));
+                      const placeBelow = py - pinRadius * 2.2 - fontSize * 1.4 < vy;
+                      const labelY = placeBelow
+                        ? py + pinRadius * 2.2 + fontSize * 1.3
+                        : py - pinRadius * 2.2;
+                      return (
+                        <g transform={`translate(${labelX}, ${labelY})`}>
+                          <rect
+                            x={-halfW}
+                            y={-fontSize * 1.3}
+                            width={boxW}
+                            height={fontSize * 1.5}
+                            rx={4 / Math.sqrt(zoom)}
+                            fill={isRevealedRight ? "#16A34A" : isRevealedWrong ? "#E5484D" : "#1E2A4A"}
+                          />
+                          <text
+                            x={0}
+                            y={-fontSize * 0.25}
+                            textAnchor="middle"
+                            fontSize={fontSize}
+                            fontWeight="700"
+                            fill="#FFFFFF"
+                          >
+                            {place.name}
+                          </text>
+                        </g>
+                      );
+                    })()}
                   </g>
                 );
               })}
@@ -497,6 +507,11 @@ export function InteractiveMapCanvas({
 
         {/* Right Side Control & Explanation Panel */}
         <div className="col-span-4 space-y-4">
+          {mapError && (
+            <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#E5484D]">
+              {mapError}
+            </div>
+          )}
           {mode === "learn" ? (
             <div className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-4">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0F766E]">
@@ -578,14 +593,47 @@ export function InteractiveMapCanvas({
                   })}
                 </div>
               </div>
+
+              <div className="border-t border-[#E2E7F3] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("test");
+                    setTappedId(null);
+                    setTestResult(null);
+                  }}
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#4F46E5] text-sm font-semibold text-white hover:bg-[#4338CA]"
+                >
+                  <span>Check yourself on map</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           ) : (
             <div className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("learn");
+                    setTappedId(null);
+                    setTestResult(null);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#5B6785] hover:text-[#4F46E5]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Back to explore</span>
+                </button>
+                <span className="text-xs font-semibold text-[#5B6785]">
+                  {testedCount}/{places.length} done
+                </span>
+              </div>
+
               {testTarget ? (
                 <>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
-                      Map Test · {(testIndex % visiblePlaces.length) + 1} / {visiblePlaces.length}
+                      Place {(testIndex % visiblePlaces.length) + 1} of {visiblePlaces.length}
                     </span>
                     <SpeakButton
                       speechId={`map-test-${testTarget.id}`}

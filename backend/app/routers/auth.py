@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.cache import invalidate_user_cache
+from app.cache import invalidate_auth_cache, invalidate_user_cache
 from app.config import get_settings
 from app.database import get_db
 from app.models.user import User
@@ -10,6 +10,7 @@ from app.schemas.auth import AuthResponse, GoogleLoginRequest, ProfileUpdateRequ
 from app.security import (
     create_session_token,
     decode_session_token,
+    get_current_mutable_user,
     get_current_user,
     verify_firebase_google_token,
 )
@@ -73,6 +74,7 @@ def google_login(
 
     db.commit()
     db.refresh(user)
+    invalidate_auth_cache(user.id)
 
     token = create_session_token(user)
     _set_session_cookie(response, token)
@@ -89,7 +91,7 @@ def get_me(response: Response, current_user: User = Depends(get_current_user)) -
 @router.patch("/profile", response_model=AuthResponse)
 def update_profile(
     body: ProfileUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_mutable_user),
     db: Session = Depends(get_db),
 ) -> AuthResponse:
     current_user.name = body.name
@@ -117,7 +119,8 @@ def logout(
             if user is not None:
                 user.session_version = (user.session_version or 1) + 1
                 db.commit()
-        except (HTTPException, KeyError, ValueError):
+                invalidate_auth_cache(user.id)
+        except (HTTPException, KeyError, ValueError, TypeError):
             pass
 
     for cookie_path in ("/", "/backend"):

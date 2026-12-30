@@ -1,20 +1,29 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 import json
 from pathlib import Path
 import random
+import threading
+import time
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.cache import cache_get_json, cache_set_json, invalidate_user_cache
+from app.cache import (
+    _CACHE_MISS,
+    cache_get_json,
+    cache_set_json,
+    invalidate_user_cache,
+    l1_get,
+    l1_set,
+    register_cache_reset_hook,
+)
 from app.database import get_db
 from app.models.curriculum import Lesson, LessonProgress, Subject
 from app.models.tracking import ActivityLog, DailySummary
 from app.models.user import User
-from app.points import award_points, record_daily_item, today_ist
+from app.points import award_points, record_daily_item, record_daily_items, today_ist
 from app.schemas.curriculum import (
     FiveMarkStateOut,
     HomeOut,
@@ -43,7 +52,7 @@ from app.schemas.curriculum import (
     TwoMarkStateOut,
     WrittenItemStateOut,
 )
-from app.security import get_current_user, get_optional_user
+from app.security import get_current_mutable_user, get_current_user, get_optional_user
 
 
 router = APIRouter(tags=["curriculum"])
@@ -65,16 +74,24 @@ def _lesson_json_path(subject_slug: str, lesson_number: int) -> Path:
 
 def _read_lesson_json(subject_slug: str, lesson_number: int) -> dict | None:
     path = _lesson_json_path(subject_slug, lesson_number)
+    l1_key = f"l1:lesson:json:{path}"
+    cached_l1 = l1_get(l1_key)
+    if cached_l1 is not _CACHE_MISS:
+        return cached_l1 if isinstance(cached_l1, dict) else None
+
     cache_key = f"lesson:json:{path}"
     cached = cache_get_json(cache_key)
     if isinstance(cached, dict):
+        l1_set(l1_key, cached, ttl_seconds=3600)
         return cached
     if not path.is_file():
+        l1_set(l1_key, None, ttl_seconds=60)
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, dict):
             cache_set_json(cache_key, data, ttl_seconds=3600)
+            l1_set(l1_key, data, ttl_seconds=3600)
         return data
     except (OSError, json.JSONDecodeError):
         return None
@@ -772,17 +789,17 @@ def get_lesson_content(
                 LessonProgress.lesson_id == lesson_row.id,
             )
         )
-        today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        today = today_ist()
         today_logs = db.scalars(
-            select(ActivityLog).where(
+            select(ActivityLog.item_key).where(
                 ActivityLog.user_id == current_user.id,
                 ActivityLog.lesson_id == lesson_row.id,
                 ActivityLog.kind == "question",
-                ActivityLog.activity_date == today_ist,
+                ActivityLog.activity_date == today,
                 ActivityLog.item_key.is_not(None),
             )
         ).all()
-        answered_keys_today = sorted({row.item_key for row in today_logs if row.item_key})
+        answered_keys_today = sorted({key for key in today_logs if key})
 
     return {
         **data,
@@ -805,7 +822,7 @@ def get_lesson_image(
     slug = subject_slug.strip().lower()
     _require_lesson_data(slug, lesson_number)
 
-    if Path(filename).name != filename or Path(filename).suffix.lower() not in ALLOWED_IMAGE_EXTS:
+    if Path(filename).name != filename or "/" in filename or "\\" in filename or Path(filename).suffix.lower() not in ALLOWED_IMAGE_EXTS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image filename")
 
     img_path = CONTENT_ROOT / slug / f"{lesson_number:02d}" / "images" / filename
@@ -820,7 +837,7 @@ def update_lesson_progress(
     lesson_number: int,
     body: LessonProgressUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_mutable_user),
 ) -> LessonProgressOut:
     slug = subject_slug.strip().lower()
     lesson_data = _require_lesson_data(slug, lesson_number)
@@ -921,7 +938,7 @@ def update_lesson_progress(
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid fill option selected")
             accepted = [qitem.get("answer", "")] + list(qitem.get("accepted") or [])
             norm_input = pa.answer.strip().lower()
-            is_correct = any(a.strip().lower() == norm_input for a in accepted if a) if pa.is_correct is None else bool(pa.is_correct)
+            is_correct = any(a.strip().lower() == norm_input for a in accepted if a)
         else:
             is_correct = pa.answer == qitem.get("right")
 
@@ -1328,7 +1345,7 @@ def get_home_overview(
     ]
 
     recently_studied: list[HomeRecentLessonOut] = []
-    for row in progress_rows[:4]:
+    for row in progress_rows:
         lesson = row.lesson
         subj = lesson.subject
         data = _read_lesson_json(subj.slug, lesson.lesson_number)
@@ -1344,6 +1361,8 @@ def get_home_overview(
                 stars=_compute_stars_for_row(data, row),
             )
         )
+        if len(recently_studied) >= 4:
+            break
 
     subject_list = [
         SubjectOut(
@@ -1374,20 +1393,65 @@ def get_home_overview(
     return out
 
 
-_LOCAL_TEST_SESSIONS: dict[str, dict] = {}
+_LOCAL_TEST_SESSIONS_LOCK = threading.Lock()
+_LOCAL_TEST_SESSIONS: dict[str, tuple[float, dict]] = {}
+_LOCAL_TEST_SESSIONS_MAX = 2000
+
+
+def _clear_local_test_sessions() -> None:
+    with _LOCAL_TEST_SESSIONS_LOCK:
+        _LOCAL_TEST_SESSIONS.clear()
+
+
+register_cache_reset_hook(_clear_local_test_sessions)
+
+
+def _store_local_test_session(session_key: str, payload: dict, ttl_seconds: int = 7200) -> None:
+    now = time.monotonic()
+    with _LOCAL_TEST_SESSIONS_LOCK:
+        if len(_LOCAL_TEST_SESSIONS) >= _LOCAL_TEST_SESSIONS_MAX and session_key not in _LOCAL_TEST_SESSIONS:
+            expired = [k for k, (exp, _) in _LOCAL_TEST_SESSIONS.items() if exp <= now]
+            for k in expired:
+                _LOCAL_TEST_SESSIONS.pop(k, None)
+            if len(_LOCAL_TEST_SESSIONS) >= _LOCAL_TEST_SESSIONS_MAX:
+                oldest = next(iter(_LOCAL_TEST_SESSIONS), None)
+                if oldest is not None:
+                    _LOCAL_TEST_SESSIONS.pop(oldest, None)
+        _LOCAL_TEST_SESSIONS[session_key] = (now + ttl_seconds, payload)
+
+
+def _get_local_test_session(session_key: str) -> dict | None:
+    now = time.monotonic()
+    with _LOCAL_TEST_SESSIONS_LOCK:
+        entry = _LOCAL_TEST_SESSIONS.get(session_key)
+        if entry is None:
+            return None
+        expires_at, payload = entry
+        if expires_at <= now:
+            _LOCAL_TEST_SESSIONS.pop(session_key, None)
+            return None
+        return payload
 
 
 def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) -> list[dict]:
-    """Build complete question + answer pool for a lesson and cache in Redis."""
+    """Build complete question + answer pool for a lesson and cache in L1 RAM and Redis."""
     path = _lesson_json_path(slug, lesson_number)
+    l1_key = f"l1:test:pool:{path}"
+    cached_l1 = l1_get(l1_key)
+    if cached_l1 is not _CACHE_MISS and isinstance(cached_l1, list) and cached_l1:
+        return cached_l1
+
     cache_key = f"test:pool:{path}"
     cached = cache_get_json(cache_key)
     if isinstance(cached, list) and cached:
+        l1_set(l1_key, cached, ttl_seconds=3600)
         return cached
 
     pool: list[dict] = []
 
     for i, item in enumerate(lesson_data.get("mcq", [])):
+        if not item.get("q") or not item.get("answer"):
+            continue
         qid = _item_id("mcq", item, i)
         pool.append({
             "id": f"{slug}:{lesson_number}:{qid}",
@@ -1404,11 +1468,19 @@ def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) ->
         })
 
     for i, item in enumerate(lesson_data.get("fill", [])):
+        ans = item.get("answer")
+        if not item.get("q") or not ans:
+            continue
         opts = list(item.get("options") or [])
         if not opts:
-            # Generate 3 distractor options from other fill answers in the same lesson if needed
-            others = [f["answer"] for j, f in enumerate(lesson_data.get("fill", [])) if j != i and f.get("answer")]
-            opts = sorted(list({item["answer"], *others[:3]}))
+            others = list(
+                dict.fromkeys(
+                    f["answer"]
+                    for j, f in enumerate(lesson_data.get("fill", []))
+                    if j != i and f.get("answer") and f["answer"] != ans
+                )
+            )
+            opts = sorted([ans, *others[:3]])
         if len(opts) < 2:
             continue
         qid = _item_id("fill", item, i)
@@ -1419,7 +1491,7 @@ def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) ->
             "prompt": item["q"],
             "items": [],
             "options": opts,
-            "answer": item["answer"],
+            "answer": ans,
             "explanation": item.get("explanation", ""),
             "page": int(item.get("page", 0)),
             "subject": slug,
@@ -1427,6 +1499,8 @@ def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) ->
         })
 
     for i, item in enumerate(lesson_data.get("statements", [])):
+        if not item.get("q") or not item.get("answer"):
+            continue
         qid = _item_id("stmt", item, i)
         pool.append({
             "id": f"{slug}:{lesson_number}:{qid}",
@@ -1444,10 +1518,15 @@ def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) ->
 
     match_list = lesson_data.get("match", [])
     if len(match_list) >= 2:
-        all_rights = [m["right"] for m in match_list]
+        all_rights = list(dict.fromkeys(m["right"] for m in match_list if m.get("right")))
         for i, m in enumerate(match_list):
+            if not m.get("left") or not m.get("right"):
+                continue
             qid = _item_id("match", m, i)
-            opts = sorted(list({m["right"], *[r for r in all_rights if r != m["right"]][:3]}))
+            distractors = [r for r in all_rights if r != m["right"]][:3]
+            opts = sorted([m["right"], *distractors])
+            if len(opts) < 2:
+                continue
             pool.append({
                 "id": f"{slug}:{lesson_number}:{qid}",
                 "raw_id": qid,
@@ -1475,7 +1554,7 @@ def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) ->
         for i, t in enumerate(distinct_years):
             qid = _item_id("tl", t, i)
             distractors = [y for y in all_yrs if y != t["year"]][:3]
-            opts = sorted(list({t["year"], *distractors}))
+            opts = sorted([t["year"], *distractors])
             pool.append({
                 "id": f"{slug}:{lesson_number}:{qid}",
                 "raw_id": qid,
@@ -1491,6 +1570,7 @@ def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) ->
             })
 
     cache_set_json(cache_key, pool, ttl_seconds=3600)
+    l1_set(l1_key, pool, ttl_seconds=3600)
     return pool
 
 
@@ -1499,9 +1579,15 @@ def get_test_options(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> TestOptionsOut:
+    l1_key = f"l1:test:options:{CONTENT_ROOT}"
+    cached_l1 = l1_get(l1_key)
+    if cached_l1 is not _CACHE_MISS and isinstance(cached_l1, dict):
+        return TestOptionsOut(**cached_l1)
+
     cache_key = f"test:options:{CONTENT_ROOT}"
     cached = cache_get_json(cache_key)
     if isinstance(cached, dict):
+        l1_set(l1_key, cached, ttl_seconds=600)
         return TestOptionsOut(**cached)
 
     subjects = db.scalars(
@@ -1532,7 +1618,9 @@ def get_test_options(
             )
 
     res = TestOptionsOut(subjects=out_subjects)
-    cache_set_json(cache_key, res.model_dump(), ttl_seconds=600)
+    dumped = res.model_dump()
+    cache_set_json(cache_key, dumped, ttl_seconds=600)
+    l1_set(l1_key, dumped, ttl_seconds=600)
     return res
 
 
@@ -1549,8 +1637,9 @@ def start_random_test(
     target_subjects = ["history", "geography", "civics", "economics"] if slug == "all" else [slug]
     combined_pool: list[dict] = []
 
+    dedup_nums = list(dict.fromkeys(n for n in body.lesson_numbers if isinstance(n, int) and n > 0))
     for s in target_subjects:
-        nums = body.lesson_numbers if (body.lesson_numbers and slug != "all") else list(range(1, 15))
+        nums = dedup_nums if (dedup_nums and slug != "all") else list(range(1, 15))
         for num in nums:
             data = _read_lesson_json(s, num)
             if not data:
@@ -1558,10 +1647,9 @@ def start_random_test(
             combined_pool.extend(_build_full_lesson_pool(data, s, num))
 
     if body.kinds:
-        kind_set = {k.strip().lower() for k in body.kinds}
-        filtered = [q for q in combined_pool if q["kind"] in kind_set]
-        if filtered:
-            combined_pool = filtered
+        kind_set = {k.strip().lower() for k in body.kinds if k.strip()}
+        if kind_set:
+            combined_pool = [q for q in combined_pool if q["kind"] in kind_set]
 
     if not combined_pool:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No test questions found for selection")
@@ -1598,10 +1686,10 @@ def start_random_test(
     session_payload = {"answers": session_answers, "order": [q.id for q in questions_out]}
     session_key = f"test:session:{current_user.id}:{test_id}"
     cache_set_json(session_key, session_payload, ttl_seconds=7200)
-    _LOCAL_TEST_SESSIONS[session_key] = session_payload
+    _store_local_test_session(session_key, session_payload, ttl_seconds=7200)
 
     title_label = "All Subjects" if slug == "all" else slug.title()
-    lesson_num_display = body.lesson_numbers[0] if len(body.lesson_numbers) == 1 else 0
+    lesson_num_display = dedup_nums[0] if (slug != "all" and len(dedup_nums) == 1) else 0
     return TestPaperOut(
         test_id=test_id,
         subject=slug,
@@ -1615,7 +1703,7 @@ def start_random_test(
 def submit_random_test(
     body: TestSubmitRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_mutable_user),
 ) -> TestSubmitResultOut:
     if not body.test_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="test_id is required")
@@ -1623,7 +1711,7 @@ def submit_random_test(
     session_key = f"test:session:{current_user.id}:{body.test_id}"
     session_data = cache_get_json(session_key)
     if not isinstance(session_data, dict):
-        session_data = _LOCAL_TEST_SESSIONS.get(session_key)
+        session_data = _get_local_test_session(session_key)
     if not isinstance(session_data, dict):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test session expired or not found")
 
@@ -1634,6 +1722,9 @@ def submit_random_test(
     # Cache LessonProgress rows per (subject, lesson_number) during grading
     progress_cache: dict[tuple[str, int], LessonProgress] = {}
     lesson_id_cache: dict[tuple[str, int], int] = {}
+    parsed_pa: dict[tuple[str, int], dict[str, int]] = {}
+    parsed_fms: dict[tuple[str, int], dict] = {}
+    daily_items: list[tuple[int | None, str, str, bool]] = []
 
     results: list[TestQuestionResultOut] = []
     score = 0
@@ -1679,6 +1770,8 @@ def submit_random_test(
                     )
                     db.add(prog)
                 progress_cache[key] = prog
+                parsed_pa[key] = _parse_points_awarded(prog.points_awarded)
+                parsed_fms[key] = _parse_five_mark_state(prog.five_mark_state)
 
         chosen = chosen_map.get(qid, "")
         correct_ans = str(meta["answer"])
@@ -1688,16 +1781,14 @@ def submit_random_test(
 
         pts = 0
         prog_row = progress_cache.get(key)
-        if prog_row is not None:
-            pa = _parse_points_awarded(prog_row.points_awarded)
-            fms = _parse_five_mark_state(prog_row.five_mark_state)
+        if prog_row is not None and chosen != "":
+            pa = parsed_pa[key]
+            fms = parsed_fms[key]
             tkey = f"test:{meta['raw_id']}"
             prior = int(fms["attempts"].get(tkey, 0))
             fms["attempts"][tkey] = prior + 1
             pts = award_points(pa, tkey, is_ok, prior)
-            prog_row.points_awarded = json.dumps(pa)
-            prog_row.five_mark_state = json.dumps(fms)
-            record_daily_item(db, current_user.id, lesson_id_cache.get(key), "question", tkey, is_ok)
+            daily_items.append((lesson_id_cache.get(key), "question", tkey, is_ok))
 
         total_delta += pts
         results.append(
@@ -1711,6 +1802,12 @@ def submit_random_test(
                 points_earned=pts,
             )
         )
+
+    for key, prog_row in progress_cache.items():
+        prog_row.points_awarded = json.dumps(parsed_pa[key])
+        prog_row.five_mark_state = json.dumps(parsed_fms[key])
+
+    record_daily_items(db, current_user.id, daily_items)
 
     if total_delta > 0:
         current_user.points = int(current_user.points or 0) + total_delta
@@ -1845,26 +1942,32 @@ def submit_lesson_test(
     lesson_number: int,
     body: TestSubmitRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_mutable_user),
 ) -> TestSubmitResultOut:
     slug = subject_slug.strip().lower()
     path = _lesson_json_path(slug, lesson_number)
+    l1_ans_key = f"l1:test:answers:{path}"
     ans_cache_key = f"test:answers:{path}"
-    cached_ans = cache_get_json(ans_cache_key)
+    cached_l1_ans = l1_get(l1_ans_key)
+    cached_ans = (
+        cached_l1_ans
+        if cached_l1_ans is not _CACHE_MISS
+        else cache_get_json(ans_cache_key)
+    )
     if isinstance(cached_ans, dict) and "questions" in cached_ans and "answer_key" in cached_ans:
         questions = [TestQuestionOut(**q) for q in cached_ans["questions"]]
         answer_key = {k: tuple(v) for k, v in cached_ans["answer_key"].items()}
+        if cached_l1_ans is _CACHE_MISS:
+            l1_set(l1_ans_key, cached_ans, ttl_seconds=3600)
     else:
         data = _require_lesson_data(slug, lesson_number)
         questions, answer_key = _build_mixed_test(data)
-        cache_set_json(
-            ans_cache_key,
-            {
-                "questions": [q.model_dump() for q in questions],
-                "answer_key": {k: list(v) for k, v in answer_key.items()},
-            },
-            ttl_seconds=3600,
-        )
+        ans_payload = {
+            "questions": [q.model_dump() for q in questions],
+            "answer_key": {k: list(v) for k, v in answer_key.items()},
+        }
+        cache_set_json(ans_cache_key, ans_payload, ttl_seconds=3600)
+        l1_set(l1_ans_key, ans_payload, ttl_seconds=3600)
 
     lesson_row = db.scalar(
         select(Lesson)
@@ -1903,6 +2006,7 @@ def submit_lesson_test(
     chosen_map = {a.id: a.answer for a in body.answers}
 
     results: list[TestQuestionResultOut] = []
+    daily_items: list[tuple[int | None, str, str, bool]] = []
     score = 0
     total_delta = 0
 
@@ -1912,12 +2016,14 @@ def submit_lesson_test(
         is_ok = chosen == correct_ans
         if is_ok:
             score += 1
-        tkey = f"test:{q.id}"
-        prior = int(test_attempts.get(tkey, 0))
-        test_attempts[tkey] = prior + 1
-        pts = award_points(points_awarded, tkey, is_ok, prior)
-        total_delta += pts
-        record_daily_item(db, current_user.id, lesson_row.id, "question", tkey, is_ok)
+        pts = 0
+        if chosen != "":
+            tkey = f"test:{q.id}"
+            prior = int(test_attempts.get(tkey, 0))
+            test_attempts[tkey] = prior + 1
+            pts = award_points(points_awarded, tkey, is_ok, prior)
+            total_delta += pts
+            daily_items.append((lesson_row.id, "question", tkey, is_ok))
         results.append(
             TestQuestionResultOut(
                 id=q.id,
@@ -1929,6 +2035,8 @@ def submit_lesson_test(
                 points_earned=pts,
             )
         )
+
+    record_daily_items(db, current_user.id, daily_items)
 
     if total_delta > 0:
         current_user.points = int(current_user.points or 0) + total_delta

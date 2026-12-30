@@ -23,6 +23,7 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 import app.cache as app_cache  # noqa: E402
 import app.routers.curriculum as curriculum_router  # noqa: E402
+import app.routers.maps as maps_router  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
@@ -41,6 +42,8 @@ def client(tmp_path: Path, monkeypatch):
     temp_content = tmp_path / "content"
     shutil.copytree(curriculum_router.CONTENT_ROOT, temp_content)
     monkeypatch.setattr(curriculum_router, "CONTENT_ROOT", temp_content)
+    if (temp_content / "maps").is_dir():
+        monkeypatch.setattr(maps_router, "MAPS_ROOT", temp_content / "maps")
 
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
@@ -57,8 +60,11 @@ def client(tmp_path: Path, monkeypatch):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as test_client:
-        yield test_client
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app_cache.reset_cache_client()
 
 
 def _login(client: TestClient, sub: str, email: str, name: str):
@@ -245,6 +251,18 @@ def test_read_only_admin_dashboard_and_student_progress(client: TestClient):
     assert by_email["kavya@example.edu"]["inactive_3_plus_days"] is False
     assert by_email["arjun@example.edu"]["last_active_date"] is None
     assert by_email["arjun@example.edu"]["inactive_3_plus_days"] is True
+
+    # Verify search (name, email, school) and inactive_only query filters on GET /admin/students
+    by_name = client.get("/admin/students", params={"search": "KAVYA"}).json()
+    assert [row["email"] for row in by_name] == ["kavya@example.edu"]
+    by_school = client.get("/admin/students", params={"search": "salem"}).json()
+    assert [row["email"] for row in by_school] == ["arjun@example.edu"]
+    by_email_q = client.get("/admin/students", params={"search": "arjun@"}).json()
+    assert [row["email"] for row in by_email_q] == ["arjun@example.edu"]
+    inactive_only = client.get("/admin/students", params={"inactive_only": "true"}).json()
+    assert [row["email"] for row in inactive_only] == ["arjun@example.edu"]
+    combined = client.get("/admin/students", params={"search": "kavya", "inactive_only": "true"}).json()
+    assert combined == []
 
     detail = client.get(f"/admin/students/{s1_id}").json()
     assert detail["lessons"][0]["learn_pct"] == 100
@@ -902,3 +920,235 @@ def test_redis_caching_hit_and_invalidation(client: TestClient):
     assert sub_res.json()["points_delta"] >= 5
 
     app_cache.reset_cache_client()
+
+
+def test_redis_circuit_breaker_l1_fallback_and_recovery(client: TestClient, monkeypatch):
+    class FlakyRedis:
+        def __init__(self):
+            self.fail = True
+            self.calls = 0
+            self.store: dict[str, str] = {}
+
+        def ping(self):
+            self.calls += 1
+            if self.fail:
+                raise ConnectionError("NXDOMAIN / connection refused")
+            return True
+
+        def get(self, key: str):
+            self.calls += 1
+            if self.fail:
+                raise ConnectionError("NXDOMAIN / connection refused")
+            return self.store.get(key)
+
+        def set(self, key: str, value: str, ex: int | None = None):
+            self.calls += 1
+            if self.fail:
+                raise ConnectionError("NXDOMAIN / connection refused")
+            self.store[key] = value
+            return True
+
+        def delete(self, *keys: str):
+            self.calls += 1
+            if self.fail:
+                raise ConnectionError("NXDOMAIN / connection refused")
+            for k in keys:
+                self.store.pop(k, None)
+            return len(keys)
+
+    now = [1000.0]
+    monkeypatch.setattr(app_cache.time, "monotonic", lambda: now[0])
+
+    flaky = FlakyRedis()
+    app_cache.set_cache_client_for_tests(flaky)
+
+    # First call hits Redis once, fails, and trips the 60s circuit breaker
+    health1 = client.get("/health")
+    assert health1.status_code == 200
+    assert health1.json()["redis"] == "unavailable"
+    assert flaky.calls == 1
+
+    # Subsequent calls during cooldown must NOT call Redis at all, and static L1 cache works
+    _login(client, "firebase-cb-1", "cb@example.edu", "Circuit User")
+    calls_after_login = flaky.calls
+    assert calls_after_login == 1
+
+    assert client.get("/health").json()["redis"] == "unavailable"
+    assert client.get("/subjects").status_code == 200
+    assert client.get("/subjects/history").status_code == 200
+    assert client.get("/home").status_code == 200
+    assert client.get("/maps").status_code == 200
+    assert client.get("/maps/tamil_nadu").status_code == 200
+    assert flaky.calls == 1  # Zero Redis attempts during 60s cooldown
+
+    # Verify L1 RAM cache serves lesson & map JSON without re-reading disk
+    with patch.object(Path, "read_text", side_effect=AssertionError("Should hit L1 cache")):
+        assert client.get("/subjects").status_code == 200
+        assert client.get("/maps/tamil_nadu").status_code == 200
+
+    # Advance past 60s cooldown while Redis is still down: retries ONCE, then re-opens
+    now[0] += 61.0
+    assert client.get("/health").json()["redis"] == "unavailable"
+    assert flaky.calls == 2
+    assert client.get("/health").json()["redis"] == "unavailable"
+    assert flaky.calls == 2
+
+    # Advance past second 60s cooldown after Redis recovers -> circuit closes
+    flaky.fail = False
+    now[0] += 61.0
+    assert client.get("/health").json()["redis"] == "connected"
+    assert flaky.calls == 3
+
+
+def test_auth_cache_hit_and_invalidation(client: TestClient):
+    res = _login(client, "firebase-auth-cache", "authcache@example.edu", "Auth Cache User")
+    uid = res.json()["user"]["id"]
+
+    # First /auth/me populates L1 auth cache
+    me1 = client.get("/auth/me")
+    assert me1.status_code == 200
+    assert me1.json()["user"]["name"] == "Auth Cache User"
+    assert app_cache.l1_get(f"l1:auth:user:{uid}") is not app_cache._CACHE_MISS
+
+    # Profile update invalidates auth cache immediately
+    upd = client.patch("/auth/profile", json={"name": "Updated Name", "school": "GHSS Chennai"})
+    assert upd.status_code == 200
+    assert app_cache.l1_get(f"l1:auth:user:{uid}") is app_cache._CACHE_MISS
+
+    me2 = client.get("/auth/me")
+    assert me2.status_code == 200
+    assert me2.json()["user"]["name"] == "Updated Name"
+
+    # Points update invalidates auth cache immediately
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+    mcq0 = l1["mcq"][0]
+    p_res = client.post(
+        "/lessons/history/1/progress",
+        json={"practice_answer": {"question_id": mcq0["id"], "kind": "mcq", "answer": mcq0["answer"]}},
+    )
+    assert p_res.json()["user_points"] == 10
+    assert client.get("/auth/me").json()["user"]["points"] == 10
+
+
+def test_fresh_student_test_submit_no_500_and_unanswered_not_penalized(client: TestClient):
+    # Regression test: brand new user with no DailySummary row submitting a multi-question test
+    _login(client, "firebase-fresh-test", "freshtest@example.edu", "Fresh Tester")
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+
+    # 1) Mixed lesson test submit on fresh user (submitting only 2 answers out of ~20 questions)
+    paper = client.get("/test/history/1").json()
+    q0 = paper["questions"][0]
+    q1 = paper["questions"][1]
+    q2 = paper["questions"][2]
+    mcq0 = next(m for m in l1["mcq"] if m["id"] == q0["id"])
+    mcq1 = next(m for m in l1["mcq"] if m["id"] == q1["id"])
+    mcq2 = next(m for m in l1["mcq"] if m["id"] == q2["id"])
+    wrong_opt1 = next(opt for opt in mcq1["options"] if opt != mcq1["answer"])
+
+    sub1 = client.post(
+        "/test/history/1/submit",
+        json={
+            "answers": [
+                {"id": q0["id"], "answer": mcq0["answer"]},
+                {"id": q1["id"], "answer": wrong_opt1},
+            ]
+        },
+    )
+    assert sub1.status_code == 200
+    d1 = sub1.json()
+    assert d1["score"] == 1
+    assert d1["points_delta"] == 10
+    assert d1["user_points"] == 10
+
+    # DailySummary must count ONLY the 2 answered questions, NOT the unanswered ones
+    today_summary = client.get("/tracking/today").json()
+    assert today_summary["questions_answered"] == 2
+    assert today_summary["questions_correct"] == 1
+
+    # Retrying q1 gets +5, answering previously-skipped q2 still gets +10 (first try!), repeating q0 gets 0
+    sub2 = client.post(
+        "/test/history/1/submit",
+        json={
+            "answers": [
+                {"id": q0["id"], "answer": mcq0["answer"]},
+                {"id": q1["id"], "answer": mcq1["answer"]},
+                {"id": q2["id"], "answer": mcq2["answer"]},
+            ]
+        },
+    )
+    assert sub2.status_code == 200
+    d2 = sub2.json()
+    assert d2["points_delta"] == 15
+    assert d2["user_points"] == 25
+
+    # 2) Random test submit on a second fresh user with duplicate lesson_numbers deduplicated
+    _login(client, "firebase-fresh-rand", "freshrand@example.edu", "Fresh Random")
+    start = client.post(
+        "/test/start",
+        json={"subject": "history", "lesson_numbers": [1, 1], "kinds": ["mcq"], "count": 5},
+    )
+    assert start.status_code == 200
+    rpaper = start.json()
+    ids = [q["id"] for q in rpaper["questions"]]
+    assert len(ids) == len(set(ids))
+
+    ans_lookup = {f"history:1:{m['id']}": m["answer"] for m in l1["mcq"]}
+    rsub = client.post(
+        "/test/submit",
+        json={
+            "test_id": rpaper["test_id"],
+            "answers": [
+                {"id": ids[0], "answer": ans_lookup[ids[0]]},
+                {"id": ids[1], "answer": ans_lookup[ids[1]]},
+            ],
+        },
+    )
+    assert rsub.status_code == 200
+    assert rsub.json()["points_delta"] == 20
+    assert client.get("/tracking/today").json()["questions_answered"] == 2
+
+
+def test_fill_server_side_grading_and_tracking_streak_preservation(client: TestClient):
+    _login(client, "firebase-sec-1", "sec1@example.edu", "Security Student")
+    l1 = json.loads(
+        (curriculum_router.CONTENT_ROOT / "history" / "01" / "lesson.json").read_text(encoding="utf-8")
+    )
+    fill0 = l1["fill"][0]
+    wrong_fill = next(opt for opt in fill0["options"] if opt != fill0["answer"])
+
+    # Spoofed is_correct=True on a wrong fill answer must NOT award points
+    spoof = client.post(
+        "/lessons/history/1/progress",
+        json={
+            "practice_answer": {
+                "question_id": fill0["id"],
+                "kind": "fill",
+                "answer": wrong_fill,
+                "is_correct": True,
+            }
+        },
+    )
+    assert spoof.status_code == 200
+    assert spoof.json()["points_delta"] == 0
+    assert spoof.json()["practice_state"]["answers"][fill0["id"]]["correct"] is False
+
+    # Answer 2 more questions -> 3 questions today qualifies streak
+    for q in l1["mcq"][:2]:
+        client.post(
+            "/lessons/history/1/progress",
+            json={"practice_answer": {"question_id": q["id"], "kind": "mcq", "answer": q["answer"]}},
+        )
+    assert client.get("/tracking/today").json()["streak_qualified"] is True
+
+    # Posting minutes via /tracking/activity must preserve streak_qualified=True
+    tr = client.post(
+        "/tracking/activity",
+        json={"subject": "history", "lesson_number": 1, "kind": "minutes", "amount": 2},
+    )
+    assert tr.status_code == 200
+    assert tr.json()["streak_qualified"] is True
+    assert tr.json()["minutes_spent"] == 2

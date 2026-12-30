@@ -3,7 +3,14 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.cache import cache_get_json, cache_set_json, invalidate_map_cache
+from app.cache import (
+    _CACHE_MISS,
+    cache_get_json,
+    cache_set_json,
+    invalidate_map_cache,
+    l1_get,
+    l1_set,
+)
 from app.database import get_db
 from app.models.user import User
 from app.points import award_points, record_daily_item
@@ -15,7 +22,7 @@ from app.schemas.maps import (
     MapProgressOut,
     MapSummaryOut,
 )
-from app.security import get_current_user
+from app.security import get_current_mutable_user, get_current_user
 
 router = APIRouter(prefix="/maps", tags=["maps"])
 
@@ -26,29 +33,49 @@ MAP_ORDER = ["world", "india_political", "india_rivers_lakes", "tamil_nadu"]
 def _read_map_json(map_id: str) -> dict:
     if map_id not in MAP_ORDER:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Map not found")
+    l1_key = f"l1:map:static:{MAPS_ROOT}:{map_id}"
+    cached_l1 = l1_get(l1_key)
+    if cached_l1 is not _CACHE_MISS and isinstance(cached_l1, dict):
+        return cached_l1
+
     cache_key = f"map:static:{map_id}"
     cached = cache_get_json(cache_key)
     if isinstance(cached, dict):
+        l1_set(l1_key, cached, ttl_seconds=3600)
         return cached
+
     path = MAPS_ROOT / f"{map_id}.json"
     if not path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Map data missing")
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Map data invalid") from exc
+
     cache_set_json(cache_key, data, ttl_seconds=3600)
+    l1_set(l1_key, data, ttl_seconds=3600)
     return data
 
 
 def _get_map_place_lookup(map_id: str) -> dict[str, dict]:
-    """Return place_id -> place dict cached in Redis so map checks never re-parse full JSON."""
+    """Return place_id -> place dict cached in L1 RAM and Redis so map checks never re-parse full JSON."""
     if map_id not in MAP_ORDER:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Map not found")
+    l1_key = f"l1:map:lookup:{MAPS_ROOT}:{map_id}"
+    cached_l1 = l1_get(l1_key)
+    if cached_l1 is not _CACHE_MISS and isinstance(cached_l1, dict) and cached_l1:
+        return cached_l1
+
     cache_key = f"map:lookup:{map_id}"
     cached = cache_get_json(cache_key)
     if isinstance(cached, dict) and cached:
+        l1_set(l1_key, cached, ttl_seconds=3600)
         return cached
+
     data = _read_map_json(map_id)
     lookup = {p["id"]: p for p in data.get("places", []) if isinstance(p, dict) and p.get("id")}
     cache_set_json(cache_key, lookup, ttl_seconds=3600)
+    l1_set(l1_key, lookup, ttl_seconds=3600)
     return lookup
 
 
@@ -144,7 +171,7 @@ def check_map_place(
     map_id: str,
     body: MapCheckRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_mutable_user),
 ) -> MapCheckResponse:
     place_lookup = _get_map_place_lookup(map_id)
     if body.place_id not in place_lookup:

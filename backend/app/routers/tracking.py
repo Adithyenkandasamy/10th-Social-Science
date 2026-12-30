@@ -181,7 +181,8 @@ def record_activity(
             summary.questions_answered += body.amount
             summary.questions_correct += correct
 
-    summary.streak_qualified = (summary.sections_completed >= 1) or (summary.questions_answered >= 10)
+    if summary.sections_completed >= 1 or summary.questions_answered >= 3 or summary.minutes_spent >= 5:
+        summary.streak_qualified = True
     db.commit()
     invalidate_user_cache(current_user.id, body.subject.strip().lower() if body.subject else None)
 

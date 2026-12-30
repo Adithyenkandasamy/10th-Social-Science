@@ -24,6 +24,7 @@ import { TimelinePanel } from "@/components/lesson/TimelinePanel";
 import { TwoMarkPanel } from "@/components/lesson/TwoMarkPanel";
 import { InteractiveMapCanvas } from "@/components/maps/InteractiveMapCanvas";
 import {
+  checkMapPlace,
   fetchLessonDetail,
   fetchMapDetail,
   saveLessonProgress,
@@ -38,6 +39,9 @@ type LessonTab = "learn" | "one_mark" | "two_mark" | "five_mark" | "timeline" | 
 
 interface QueuedSave {
   payload: Record<string, unknown>;
+  triggerEl?: HTMLElement | null;
+  resolve: (result: { points_delta: number }) => void;
+  settled: boolean;
 }
 
 export default function LessonWorkspacePage() {
@@ -59,12 +63,21 @@ export default function LessonWorkspacePage() {
 
   const queueRef = React.useRef<QueuedSave[]>([]);
   const flushingRef = React.useRef(false);
+  const sessionTokenRef = React.useRef(0);
 
   React.useEffect(() => {
     let active = true;
+    const token = ++sessionTokenRef.current;
     setLoading(true);
     setError(null);
+    for (const item of queueRef.current) {
+      if (!item.settled) {
+        item.settled = true;
+        item.resolve({ points_delta: 0 });
+      }
+    }
     queueRef.current = [];
+    flushingRef.current = false;
     setPendingCount(0);
     setSaveStatus("idle");
 
@@ -73,7 +86,7 @@ export default function LessonWorkspacePage() {
       fetchMapDetail("world").catch(() => null),
     ])
       .then(([data, mapData]) => {
-        if (!active) return;
+        if (!active || sessionTokenRef.current !== token) return;
         setLesson(data);
         setProgress(data.progress);
         setWorldMap(mapData);
@@ -82,63 +95,79 @@ export default function LessonWorkspacePage() {
         }
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || sessionTokenRef.current !== token) return;
         setError(err instanceof Error ? err.message : "Could not load this lesson.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && sessionTokenRef.current === token) setLoading(false);
       });
 
     return () => {
       active = false;
+      sessionTokenRef.current += 1;
     };
   }, [subjectSlug, lessonNumber, setPointsDirect]);
 
-  async function flushQueue(): Promise<LessonProgressState | null> {
-    if (flushingRef.current) return null;
+  async function flushQueue(): Promise<void> {
+    if (flushingRef.current) return;
     if (queueRef.current.length === 0) {
       setPendingCount(0);
-      return null;
+      return;
     }
+    const token = sessionTokenRef.current;
     flushingRef.current = true;
     setSaveStatus("saving");
-    let latest: LessonProgressState | null = null;
 
-    while (queueRef.current.length > 0) {
-      const head = queueRef.current[0];
-      try {
-        const res = await saveLessonProgress(subjectSlug, lessonNumber, head.payload);
-        latest = res;
-        setProgress(res);
-        setPointsDirect(res.user_points);
-        queueRef.current.shift();
-        setPendingCount(queueRef.current.length);
-      } catch {
-        setPendingCount(queueRef.current.length);
-        setSaveStatus("error");
+    try {
+      while (queueRef.current.length > 0 && sessionTokenRef.current === token) {
+        const head = queueRef.current[0];
+        try {
+          const res = await saveLessonProgress(subjectSlug, lessonNumber, head.payload);
+          if (sessionTokenRef.current !== token) return;
+          setProgress(res);
+          setPointsDirect(res.user_points);
+          queueRef.current.shift();
+          setPendingCount(queueRef.current.length);
+          const delta = res.points_delta ?? 0;
+          if (delta > 0) {
+            awardPointsAnimation(delta, head.triggerEl);
+          }
+          if (!head.settled) {
+            head.settled = true;
+            head.resolve({ points_delta: delta });
+          }
+        } catch {
+          if (sessionTokenRef.current !== token) return;
+          setPendingCount(queueRef.current.length);
+          setSaveStatus("error");
+          if (!head.settled) {
+            head.settled = true;
+            head.resolve({ points_delta: 0 });
+          }
+          return;
+        }
+      }
+
+      if (sessionTokenRef.current === token) {
+        setPendingCount(0);
+        setSaveStatus("saved");
+      }
+    } finally {
+      if (sessionTokenRef.current === token) {
         flushingRef.current = false;
-        return null;
       }
     }
-
-    setPendingCount(0);
-    setSaveStatus("saved");
-    flushingRef.current = false;
-    return latest;
   }
 
-  async function sendProgress(
+  function sendProgress(
     payload: Record<string, unknown>,
     triggerEl?: HTMLElement | null,
   ): Promise<{ points_delta: number }> {
-    queueRef.current.push({ payload });
-    setPendingCount(queueRef.current.length);
-    const latest = await flushQueue();
-    const delta = latest?.points_delta ?? 0;
-    if (delta > 0) {
-      awardPointsAnimation(delta, triggerEl);
-    }
-    return { points_delta: delta };
+    return new Promise((resolve) => {
+      queueRef.current.push({ payload, triggerEl, resolve, settled: false });
+      setPendingCount(queueRef.current.length);
+      void flushQueue();
+    });
   }
 
   if (loading) {
@@ -295,6 +324,7 @@ export default function LessonWorkspacePage() {
           onCompleteSection={async (secId, idx) => {
             await sendProgress({ completed_section_id: secId, completed_section_index: idx });
           }}
+          onNextStage={() => setTab("one_mark")}
         />
       )}
 
@@ -310,6 +340,7 @@ export default function LessonWorkspacePage() {
             await sendProgress({ one_mark_studied: true });
           }}
           onAnswer={async (payload, el) => sendProgress({ practice_answer: payload }, el)}
+          onNextStage={() => setTab("two_mark")}
         />
       )}
 
@@ -318,6 +349,7 @@ export default function LessonWorkspacePage() {
           questions={twoMarkQs}
           twoMarkState={progress.two_mark_state}
           onAction={async (payload, el) => sendProgress({ two_mark_action: payload }, el)}
+          onNextStage={() => setTab("five_mark")}
         />
       )}
 
@@ -326,6 +358,7 @@ export default function LessonWorkspacePage() {
           questions={fiveMarkQs}
           fiveMarkState={progress.five_mark_state}
           onStep={async (payload, el) => sendProgress({ five_mark_action: payload }, el)}
+          onNextStage={() => setTab("timeline")}
         />
       )}
 
@@ -342,46 +375,61 @@ export default function LessonWorkspacePage() {
           onOrderDone={async (ok, el) =>
             sendProgress({ timeline_order_done: ok, timeline_order_correct: ok }, el)
           }
+          onNextStage={hasMap ? () => setTab("map") : undefined}
         />
       )}
 
-      {tab === "map" && hasMap && worldMap && (
-        <InteractiveMapCanvas
-          mapDetail={worldMap}
-          learnedIds={progress.remember_state.timeline_explored.filter((id) =>
-            id.startsWith("w-"),
-          )}
-          correctIds={progress.map_state.correct_ids}
-          filterLesson={lessonFilterKey}
-          initialViewZoom={2.5}
-          initialCenterPct={{ x: 54, y: 26 }}
-          onLearnPin={async () => {}}
-          onTestPin={async (place: MapPlace, tapped: MapPlace, el) => {
-            // Map History Lesson 1 content/maps place ID -> lesson.json map ID if needed
-            const lessonLoc =
-              lesson.map?.locations.find(
-                (loc) => loc.name.toLowerCase() === place.name.toLowerCase(),
-              ) || lesson.map?.locations[0];
-            const tappedLoc =
-              lesson.map?.locations.find(
-                (loc) => loc.name.toLowerCase() === tapped.name.toLowerCase(),
-              ) || lesson.map?.locations[1];
-            const ok = place.id === tapped.id;
-            const res = lessonLoc
-              ? await sendProgress(
-                  {
-                    map_check: {
-                      location_id: lessonLoc.id,
-                      tapped_id: ok ? lessonLoc.id : tappedLoc?.id || "other",
+      {tab === "map" && hasMap && worldMap && (() => {
+        const lessonLocs = lesson.map?.locations || [];
+        const locByName = new Map(lessonLocs.map((loc) => [loc.name.toLowerCase(), loc]));
+        const scopedPlaces = worldMap.places.filter((p) => locByName.has(p.name.toLowerCase()));
+        const scopedWorldMap: MapDetail = {
+          ...worldMap,
+          places: scopedPlaces.length > 0 ? scopedPlaces : worldMap.places,
+        };
+        const correctLocIds = new Set(progress.map_state.correct_ids);
+        const syncedCorrectWorldIds = scopedWorldMap.places
+          .filter((p) => {
+            const loc = locByName.get(p.name.toLowerCase());
+            return loc ? correctLocIds.has(loc.id) : false;
+          })
+          .map((p) => p.id);
+
+        return (
+          <InteractiveMapCanvas
+            mapDetail={scopedWorldMap}
+            learnedIds={worldMap.progress.learned_ids}
+            correctIds={syncedCorrectWorldIds}
+            filterLesson={lessonFilterKey}
+            initialViewZoom={2.5}
+            initialCenterPct={{ x: 54, y: 26 }}
+            onLearnPin={async (place: MapPlace) => {
+              const res = await checkMapPlace("world", {
+                action: "learn",
+                place_id: place.id,
+              });
+              setWorldMap((prev) => (prev ? { ...prev, progress: res.progress } : prev));
+            }}
+            onTestPin={async (place: MapPlace, tapped: MapPlace, el) => {
+              const lessonLoc = locByName.get(place.name.toLowerCase());
+              const tappedLoc = locByName.get(tapped.name.toLowerCase());
+              const ok = place.id === tapped.id;
+              const res = lessonLoc
+                ? await sendProgress(
+                    {
+                      map_check: {
+                        location_id: lessonLoc.id,
+                        tapped_id: ok ? lessonLoc.id : tappedLoc?.id || "other",
+                      },
                     },
-                  },
-                  el,
-                )
-              : { points_delta: 0 };
-            return { correct: ok, points_delta: res.points_delta };
-          }}
-        />
-      )}
+                    el,
+                  )
+                : { points_delta: 0 };
+              return { correct: ok, points_delta: res.points_delta };
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

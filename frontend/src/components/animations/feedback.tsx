@@ -134,43 +134,31 @@ export function LessonStarsBanner({
   ];
 
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-[#E2E7F3] bg-white px-5 py-3.5">
-      <div className="flex items-center gap-1.5" aria-label={`${stars} of 3 stars`}>
-        {[0, 1, 2].map((i) => {
-          const filled = i < stars;
-          return (
-            <motion.div
-              key={`${i}-${filled ? "y" : "n"}`}
-              initial={filled ? { scale: 0.4, opacity: 0 } : false}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: filled ? i * 0.2 : 0, duration: 0.3 }}
-            >
-              <Star
-                className={
-                  filled
-                    ? "h-6 w-6 fill-[#F59E0B] text-[#F59E0B]"
-                    : "h-6 w-6 text-[#CBD5E1]"
-                }
-              />
-            </motion.div>
-          );
-        })}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        {milestones.map((m) => (
-          <span
-            key={m.label}
-            className={
-              m.done
-                ? "rounded-full bg-[#DCFCE7] px-2.5 py-1 font-semibold text-[#16A34A]"
-                : "rounded-full bg-[#F1F5F9] px-2.5 py-1 font-medium text-[#5B6785]"
-            }
+    <div
+      className="inline-flex items-center gap-2 rounded-xl border border-[#E2E7F3] bg-white px-4 py-2.5"
+      aria-label={`${stars} of 3 stars`}
+    >
+      {[0, 1, 2].map((i) => {
+        const filled = i < stars;
+        const m = milestones[i];
+        return (
+          <motion.div
+            key={`${i}-${filled ? "y" : "n"}`}
+            title={`${m.label}${m.done ? " (Done)" : ""}`}
+            initial={filled ? { scale: 0.4, opacity: 0 } : false}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ delay: filled ? i * 0.2 : 0, duration: 0.3 }}
           >
-            {m.done ? "✓ " : ""}
-            {m.label}
-          </span>
-        ))}
-      </div>
+            <Star
+              className={
+                filled
+                  ? "h-6 w-6 fill-[#F59E0B] text-[#F59E0B]"
+                  : "h-6 w-6 text-[#CBD5E1]"
+              }
+            />
+          </motion.div>
+        );
+      })}
     </div>
   );
 }

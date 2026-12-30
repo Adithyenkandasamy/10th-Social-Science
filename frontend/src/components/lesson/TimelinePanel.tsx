@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDownUp, CalendarClock, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, ArrowRight, CalendarClock, RotateCcw } from "lucide-react";
 import { CorrectPopCard, DrawTick, WrongShake } from "@/components/animations/feedback";
 import { SpeakButton } from "@/components/ui/speak-button";
+import { shuffleOptions } from "@/lib/utils";
 import type { LessonTimelineItem, RememberState } from "@/lib/api";
 
 interface TimelinePanelProps {
@@ -12,6 +13,7 @@ interface TimelinePanelProps {
   onExplore: (id: string) => Promise<void>;
   onMatchDone: (isCorrect: boolean, el?: HTMLElement | null) => Promise<{ points_delta: number }>;
   onOrderDone: (isCorrect: boolean, el?: HTMLElement | null) => Promise<{ points_delta: number }>;
+  onNextStage?: () => void;
 }
 
 export function TimelinePanel({
@@ -20,6 +22,7 @@ export function TimelinePanel({
   onExplore,
   onMatchDone,
   onOrderDone,
+  onNextStage,
 }: TimelinePanelProps) {
   const [subMode, setSubMode] = React.useState<"learn" | "match" | "reorder">("learn");
   const exploredSet = React.useMemo(
@@ -47,10 +50,7 @@ export function TimelinePanel({
   const [matchedIds, setMatchedIds] = React.useState<Set<string>>(new Set());
   const [matchResult, setMatchResult] = React.useState<{ ok: boolean; msg: string } | null>(null);
   const [matchShake, setMatchShake] = React.useState(0);
-  const shuffledEvents = React.useMemo(
-    () => [...gameSet].sort((a, b) => a.event.localeCompare(b.event)),
-    [gameSet],
-  );
+  const shuffledEvents = React.useMemo(() => shuffleOptions(gameSet, 1), [gameSet]);
 
   // Reorder state
   const [picks, setPicks] = React.useState<string[]>([]);
@@ -59,43 +59,9 @@ export function TimelinePanel({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between rounded-2xl border border-[#E2E7F3] bg-white p-4">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSubMode("learn")}
-            className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold ${
-              subMode === "learn" ? "bg-[#4F46E5] text-white" : "bg-[#F7F8FC] text-[#1E2A4A]"
-            }`}
-          >
-            1. Learn Timeline ({exploredSet.size}/{timeline.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubMode("match")}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold ${
-              subMode === "match" ? "bg-[#4F46E5] text-white" : "bg-[#F7F8FC] text-[#1E2A4A]"
-            }`}
-          >
-            2. Match Year
-            {rememberState.timeline_match_done && <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubMode("reorder")}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold ${
-              subMode === "reorder" ? "bg-[#4F46E5] text-white" : "bg-[#F7F8FC] text-[#1E2A4A]"
-            }`}
-          >
-            3. Reorder
-            {rememberState.timeline_order_done && <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />}
-          </button>
-        </div>
-      </div>
-
-      {/* 1. Learn Timeline */}
+      {/* 1. Explore Timeline (opens directly, one bottom CTA) */}
       {subMode === "learn" && (
-        <div className="rounded-2xl border border-[#E2E7F3] bg-white p-6">
+        <div className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-6">
           <ol className="relative space-y-3 pl-6 before:absolute before:bottom-3 before:left-[9px] before:top-3 before:w-0.5 before:bg-[#E2E7F3]">
             {timeline.map((item, idx) => {
               const id = item.id || `tl-${idx}`;
@@ -132,6 +98,20 @@ export function TimelinePanel({
               );
             })}
           </ol>
+
+          <div className="flex items-center justify-between border-t border-[#E2E7F3] pt-4">
+            <span className="text-xs font-medium text-[#5B6785]">
+              {exploredSet.size} of {timeline.length} events explored
+            </span>
+            <button
+              type="button"
+              onClick={() => setSubMode("match")}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]"
+            >
+              <span>Check yourself</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -139,9 +119,19 @@ export function TimelinePanel({
       {subMode === "match" && (
         <WrongShake shakeKey={matchShake}>
           <div className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#1E2A4A]">
-              <CalendarClock className="h-4 w-4 text-[#B45309]" />
-              <span>Tap a Year, then tap the Event that happened in that year</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#1E2A4A]">
+                <CalendarClock className="h-4 w-4 text-[#B45309]" />
+                <span>Tap a Year, then tap the Event that happened in that year</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSubMode("learn")}
+                className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#5B6785] hover:text-[#4F46E5]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>View timeline</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-12 gap-5">
@@ -249,17 +239,27 @@ export function TimelinePanel({
                 <ArrowDownUp className="h-4 w-4 text-[#4F46E5]" />
                 <span>Tap events from earliest to latest ({picks.length}/{gameSet.length})</span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPicks([]);
-                  setOrderResult(null);
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E7F3] px-3 py-1.5 text-xs font-semibold text-[#5B6785]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSubMode("learn")}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#5B6785] hover:text-[#4F46E5]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>View timeline</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicks([]);
+                    setOrderResult(null);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E7F3] px-3 py-1.5 text-xs font-semibold text-[#5B6785]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -328,19 +328,31 @@ export function TimelinePanel({
                     : "border-[#FECACA] bg-[#FEF2F2]"
                 }`}
               >
-                <div className="flex items-center gap-2 font-bold">
-                  {orderResult.ok ? (
-                    <>
-                      <DrawTick />
-                      <span className="text-[#16A34A]">
-                        Right timeline order!{" "}
-                        {orderResult.delta > 0 ? `+${orderResult.delta} pts` : ""}
+                <div className="flex items-center justify-between gap-3 font-bold">
+                  <div className="flex items-center gap-2">
+                    {orderResult.ok ? (
+                      <>
+                        <DrawTick />
+                        <span className="text-[#16A34A]">
+                          Right timeline order!{" "}
+                          {orderResult.delta > 0 ? `+${orderResult.delta} pts` : ""}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[#E5484D]">
+                        Years shown above — tap Reset to try again (+5 pts).
                       </span>
-                    </>
-                  ) : (
-                    <span className="text-[#E5484D]">
-                      Years shown above — tap Reset to try again (+5 pts).
-                    </span>
+                    )}
+                  </div>
+                  {orderResult.ok && (
+                    <button
+                      type="button"
+                      onClick={() => (onNextStage ? onNextStage() : setSubMode("learn"))}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#4F46E5] px-4 py-1.5 text-xs font-semibold text-white"
+                    >
+                      <span>{onNextStage ? "Continue to Map" : "View Timeline"}</span>
+                      {onNextStage && <ArrowRight className="h-3.5 w-3.5" />}
+                    </button>
                   )}
                 </div>
               </div>

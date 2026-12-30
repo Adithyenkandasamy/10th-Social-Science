@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, BookOpenCheck, CheckCircle2, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, Sparkles } from "lucide-react";
 import { CorrectPopCard, DrawTick, WrongShake } from "@/components/animations/feedback";
 import { SpeakButton } from "@/components/ui/speak-button";
 import { shuffleOptions } from "@/lib/utils";
@@ -22,12 +22,82 @@ interface OneMarkPanelProps {
   practiceState: PracticeState;
   onMarkStudied: () => Promise<void>;
   onAnswer: (
-    payload: { question_id: string; kind: "mcq" | "fill" | "stmt" | "match"; answer: string; is_correct: boolean },
+    payload: {
+      question_id: string;
+      kind: "mcq" | "fill" | "stmt" | "match";
+      answer: string;
+      is_correct: boolean;
+    },
     triggerEl?: HTMLElement | null,
   ) => Promise<{ points_delta: number }>;
+  onNextStage?: () => void;
 }
 
-type OneMarkMode = "study" | "choose" | "fill" | "match";
+type ChoiceOrFillItem =
+  | {
+      type: "choice";
+      id: string;
+      kind: "mcq" | "stmt";
+      question: string;
+      items: string[];
+      options: string[];
+      answer: string;
+      explanation: string;
+      studyPrompt: string;
+      studyAnswer: string;
+    }
+  | {
+      type: "fill";
+      id: string;
+      kind: "fill";
+      question: string;
+      options: string[];
+      answer: string;
+      accepted: string[];
+      explanation: string;
+      studyPrompt: string;
+      studyAnswer: string;
+    };
+
+type MatchStudyItem = {
+  type: "match";
+  id: string;
+  kind: "match";
+  left: string;
+  right: string;
+  explanation: string;
+  studyPrompt: string;
+  studyAnswer: string;
+};
+
+type BatchItem = ChoiceOrFillItem | MatchStudyItem;
+
+type PracticeStep =
+  | { kind: "single"; item: ChoiceOrFillItem }
+  | { kind: "match_group"; items: MatchStudyItem[] };
+
+const BATCH_SIZE = 5;
+
+function buildPracticeSteps(items: BatchItem[]): PracticeStep[] {
+  const steps: PracticeStep[] = [];
+  let matchBuffer: MatchStudyItem[] = [];
+
+  for (const item of items) {
+    if (item.type === "match") {
+      matchBuffer.push(item);
+    } else {
+      if (matchBuffer.length > 0) {
+        steps.push({ kind: "match_group", items: matchBuffer });
+        matchBuffer = [];
+      }
+      steps.push({ kind: "single", item });
+    }
+  }
+  if (matchBuffer.length > 0) {
+    steps.push({ kind: "match_group", items: matchBuffer });
+  }
+  return steps;
+}
 
 export function OneMarkPanel({
   mcq,
@@ -38,158 +108,184 @@ export function OneMarkPanel({
   practiceState,
   onMarkStudied,
   onAnswer,
+  onNextStage,
 }: OneMarkPanelProps) {
-  const [mode, setMode] = React.useState<OneMarkMode>(studiedFirst ? "choose" : "study");
-
-  // Study Q&A list shown as calm paragraphs in sets of 5, requiring 3 reads per question
-  const studyItems = React.useMemo(
+  const allItems: BatchItem[] = React.useMemo(
     () => [
       ...mcq.map((m, i) => ({
-        id: m.id || `mcq-${i}`,
-        label: `Choose ${i + 1}`,
-        question: m.q,
-        answerText: m.explanation || m.answer,
-        answerWord: m.answer,
-      })),
-      ...statements.map((s, i) => ({
-        id: s.id || `stmt-${i}`,
-        label: `Statement ${i + 1}`,
-        question: `${s.q} ${s.items.join(" ")}`,
-        answerText: s.explanation || s.answer,
-        answerWord: s.answer,
-      })),
-      ...fill.map((f, i) => ({
-        id: f.id || `fill-${i}`,
-        label: `Fill ${i + 1}`,
-        question: f.q.replace(/_{3,}/g, `(${f.answer})`),
-        answerText: f.explanation || `Answer: ${f.answer}.`,
-        answerWord: f.answer,
-      })),
-    ],
-    [mcq, statements, fill],
-  );
-  const SET_SIZE = 5;
-  const totalSets = Math.max(1, Math.ceil(studyItems.length / SET_SIZE));
-  const [studySetIdx, setStudySetIdx] = React.useState(0);
-  const [activeInSet, setActiveInSet] = React.useState(0);
-  const [readCounts, setReadCounts] = React.useState<Record<string, number>>({});
-
-  // Choose items = MCQ + Statements
-  const chooseItems = React.useMemo(
-    () => [
-      ...mcq.map((m, i) => ({
+        type: "choice" as const,
         id: m.id || `mcq-${i}`,
         kind: "mcq" as const,
-        q: m.q,
+        question: m.q,
         items: [] as string[],
         options: m.options,
         answer: m.answer,
         explanation: m.explanation || "",
+        studyPrompt: m.q,
+        studyAnswer: m.explanation || m.answer,
       })),
       ...statements.map((s, i) => ({
+        type: "choice" as const,
         id: s.id || `stmt-${i}`,
         kind: "stmt" as const,
-        q: s.q,
+        question: s.q,
         items: s.items,
         options: s.options,
         answer: s.answer,
         explanation: s.explanation || "",
+        studyPrompt: `${s.q} ${s.items.join(" ")}`,
+        studyAnswer: s.explanation || s.answer,
+      })),
+      ...fill.map((f, i) => ({
+        type: "fill" as const,
+        id: f.id || `fill-${i}`,
+        kind: "fill" as const,
+        question: f.q,
+        options: f.options && f.options.length > 0 ? f.options : [f.answer],
+        answer: f.answer,
+        accepted: f.accepted || [],
+        explanation: f.explanation || "",
+        studyPrompt: f.q,
+        studyAnswer: f.explanation ? `${f.answer} — ${f.explanation}` : f.answer,
+      })),
+      ...match.map((m, i) => ({
+        type: "match" as const,
+        id: m.id || `match-${i}`,
+        kind: "match" as const,
+        left: m.left,
+        right: m.right,
+        explanation: m.explanation || "",
+        studyPrompt: m.left,
+        studyAnswer: m.explanation ? `${m.right} — ${m.explanation}` : m.right,
       })),
     ],
-    [mcq, statements],
+    [mcq, statements, fill, match],
   );
 
-  const [chooseIdx, setChooseIdx] = React.useState(0);
-  const [chooseRetrySeed, setChooseRetrySeed] = React.useState(0);
-  const [chooseFeedback, setChooseFeedback] = React.useState<{
+  const batches = React.useMemo(() => {
+    const out: BatchItem[][] = [];
+    for (let i = 0; i < allItems.length; i += BATCH_SIZE) {
+      out.push(allItems.slice(i, i + BATCH_SIZE));
+    }
+    return out;
+  }, [allItems]);
+
+  const firstUnansweredBatch = React.useMemo(() => {
+    const idx = batches.findIndex((batch) =>
+      batch.some((item) => !practiceState.answers?.[item.id]?.correct),
+    );
+    return idx >= 0 ? idx : 0;
+  }, [batches, practiceState.answers]);
+
+  const [phase, setPhase] = React.useState<"study" | "practice">(
+    studiedFirst ? "practice" : "study",
+  );
+  const [batchIdx, setBatchIdx] = React.useState<number>(
+    studiedFirst ? firstUnansweredBatch : 0,
+  );
+  const [studyIdx, setStudyIdx] = React.useState(0);
+  const [readCounts, setReadCounts] = React.useState<Record<string, number>>({});
+
+  // Practice step state
+  const [practiceStepIdx, setPracticeStepIdx] = React.useState(0);
+  const [retrySeed, setRetrySeed] = React.useState(0);
+  const [feedback, setFeedback] = React.useState<{
     chosen: string;
     correct: boolean;
     delta: number;
   } | null>(null);
-  const [chooseShake, setChooseShake] = React.useState(0);
+  const [showAnswer, setShowAnswer] = React.useState(false);
+  const [shakeKey, setShakeKey] = React.useState(0);
 
-  // Fill items
-  const [fillIdx, setFillIdx] = React.useState(0);
-  const [fillRetrySeed, setFillRetrySeed] = React.useState(0);
-  const [fillFeedback, setFillFeedback] = React.useState<{
-    chosen: string;
-    correct: boolean;
-    delta: number;
-  } | null>(null);
-  const [fillShake, setFillShake] = React.useState(0);
-
-  // Match items (tap left, then tap right)
+  // Match-group state inside Step B
   const [selectedLeftId, setSelectedLeftId] = React.useState<string | null>(null);
-  const [matchedPairs, setMatchedPairs] = React.useState<Record<string, boolean>>({});
+  const [matchedInGroup, setMatchedInGroup] = React.useState<Record<string, boolean>>({});
+  const [revealedMatchPairs, setRevealedMatchPairs] = React.useState<Record<string, boolean>>({});
   const [matchFeedback, setMatchFeedback] = React.useState<{
     correct: boolean;
     message: string;
     delta: number;
   } | null>(null);
-  const [matchShake, setMatchShake] = React.useState(0);
 
-  const shuffledRights = React.useMemo(() => {
-    const rights = match.map((m, i) => ({ id: m.id || `match-${i}`, right: m.right }));
-    return [...rights].sort((a, b) => a.right.localeCompare(b.right));
-  }, [match]);
+  const currentBatch = React.useMemo(() => batches[batchIdx] || [], [batches, batchIdx]);
+  const practiceSteps = React.useMemo(() => buildPracticeSteps(currentBatch), [currentBatch]);
+  const currentStep = practiceSteps[practiceStepIdx];
+  const currentSingle = currentStep?.kind === "single" ? currentStep.item : null;
 
-  const currentChoose = chooseItems[chooseIdx];
-  const currentFill = fill[fillIdx];
-  const displayedChooseOptions = React.useMemo(
-    () => (currentChoose ? shuffleOptions(currentChoose.options, chooseRetrySeed) : []),
-    [currentChoose, chooseRetrySeed],
-  );
-  const displayedFillOptions = React.useMemo(
-    () =>
-      currentFill
-        ? shuffleOptions(currentFill.options || [currentFill.answer], fillRetrySeed)
-        : [],
-    [currentFill, fillRetrySeed],
-  );
+  const displayedOptions = React.useMemo(() => {
+    if (!currentSingle) return [];
+    return shuffleOptions(currentSingle.options, retrySeed);
+  }, [currentSingle, retrySeed]);
 
-  async function handleChooseTap(option: string, el: HTMLButtonElement) {
-    if (!currentChoose || chooseFeedback) return;
-    const isCorrect = option === currentChoose.answer;
-    const res = await onAnswer(
-      {
-        question_id: currentChoose.id,
-        kind: currentChoose.kind,
-        answer: option,
-        is_correct: isCorrect,
-      },
-      el,
+  const shuffledGroupRights = React.useMemo(() => {
+    if (!currentStep || currentStep.kind !== "match_group") return [];
+    return shuffleOptions(
+      currentStep.items.map((m) => ({ id: m.id, right: m.right })),
+      1,
     );
-    setChooseFeedback({ chosen: option, correct: isCorrect, delta: res.points_delta });
-    if (!isCorrect) setChooseShake((k) => k + 1);
+  }, [currentStep]);
+
+  function resetPracticeTransient() {
+    setFeedback(null);
+    setShowAnswer(false);
+    setRetrySeed(0);
+    setSelectedLeftId(null);
+    setMatchedInGroup({});
+    setRevealedMatchPairs({});
+    setMatchFeedback(null);
   }
 
-  async function handleFillTap(option: string, el: HTMLButtonElement) {
-    if (!currentFill || fillFeedback) return;
-    const fillId = currentFill.id || `fill-${fillIdx}`;
-    const accepted = [currentFill.answer, ...(currentFill.accepted || [])];
-    const isCorrect = accepted.some((a) => a.trim().toLowerCase() === option.trim().toLowerCase());
+  function advanceAfterPracticeStep() {
+    resetPracticeTransient();
+    if (practiceStepIdx < practiceSteps.length - 1) {
+      setPracticeStepIdx(practiceStepIdx + 1);
+      return;
+    }
+    if (batchIdx < batches.length - 1) {
+      setBatchIdx(batchIdx + 1);
+      setStudyIdx(0);
+      setPracticeStepIdx(0);
+      setPhase("study");
+      return;
+    }
+    if (onNextStage) {
+      onNextStage();
+    }
+  }
+
+  async function handleOptionTap(option: string, el: HTMLButtonElement) {
+    if (!currentSingle || feedback) return;
+    let isCorrect = false;
+    if (currentSingle.type === "choice") {
+      isCorrect = option === currentSingle.answer;
+    } else {
+      const accepted = [currentSingle.answer, ...currentSingle.accepted];
+      isCorrect = accepted.some((a) => a.trim().toLowerCase() === option.trim().toLowerCase());
+    }
     const res = await onAnswer(
       {
-        question_id: fillId,
-        kind: "fill",
+        question_id: currentSingle.id,
+        kind: currentSingle.kind,
         answer: option,
         is_correct: isCorrect,
       },
       el,
     );
-    setFillFeedback({ chosen: option, correct: isCorrect, delta: res.points_delta });
-    if (!isCorrect) setFillShake((k) => k + 1);
+    setFeedback({ chosen: option, correct: isCorrect, delta: res.points_delta });
+    if (!isCorrect) {
+      setShowAnswer(false);
+      setShakeKey((k) => k + 1);
+    }
   }
 
   async function handleMatchRightTap(rightText: string, el: HTMLButtonElement) {
-    if (!selectedLeftId) return;
-    const mIdx = match.findIndex((m, i) => (m.id || `match-${i}`) === selectedLeftId);
-    const mItem = match[mIdx];
+    if (!currentStep || currentStep.kind !== "match_group" || !selectedLeftId) return;
+    const mItem = currentStep.items.find((m) => m.id === selectedLeftId);
     if (!mItem) return;
     const isCorrect = rightText === mItem.right;
     const res = await onAnswer(
       {
-        question_id: selectedLeftId,
+        question_id: mItem.id,
         kind: "match",
         answer: rightText,
         is_correct: isCorrect,
@@ -197,557 +293,490 @@ export function OneMarkPanel({
       el,
     );
     if (isCorrect) {
-      setMatchedPairs((prev) => ({ ...prev, [selectedLeftId]: true }));
+      setMatchedInGroup((prev) => ({ ...prev, [mItem.id]: true }));
       setMatchFeedback({
         correct: true,
-        message: `${mItem.left} = ${mItem.right}. ${mItem.explanation || ""}`,
+        message: `${mItem.left} = ${mItem.right}${mItem.explanation ? `. ${mItem.explanation}` : ""}`,
         delta: res.points_delta,
       });
       setSelectedLeftId(null);
     } else {
-      setMatchShake((k) => k + 1);
+      setShakeKey((k) => k + 1);
       setMatchFeedback({
         correct: false,
-        message: `Not "${rightText}". ${mItem.left} matches "${mItem.right}".`,
+        message: "Not a match — try another pair.",
         delta: 0,
       });
     }
   }
 
-  return (
-    <div className="space-y-5">
-      {/* Sub-navigation */}
-      <div className="flex items-center justify-between rounded-2xl border border-[#E2E7F3] bg-white p-4">
-        <div className="flex items-center gap-2">
-          {(
-            [
-              { id: "study", label: "1. Study Answers First" },
-              { id: "choose", label: `2. Choose (${chooseItems.length})` },
-              { id: "fill", label: `3. Fill (${fill.length})` },
-              { id: "match", label: `4. Match (${match.length})` },
-            ] as const
-          ).map((t) => (
+  if (batches.length === 0) {
+    return (
+      <div className="rounded-2xl border border-[#E2E7F3] bg-white p-7 text-sm text-[#5B6785]">
+        No 1-mark questions available in this lesson yet.
+      </div>
+    );
+  }
+
+  const totalAnswered = allItems.filter((it) => practiceState.answers?.[it.id]?.correct).length;
+
+  // STEP A: Read & Remember 5
+  if (phase === "study") {
+    const item = currentBatch[studyIdx] || currentBatch[0];
+    if (!item) return null;
+    const reads = readCounts[item.id] || 0;
+    const isLastInBatch = studyIdx >= currentBatch.length - 1;
+    const batchPct = Math.round(((studyIdx + 1) / currentBatch.length) * 100);
+
+    const primaryLabel =
+      reads === 0
+        ? "Read again (1/3)"
+        : reads === 1
+          ? "Read again (2/3)"
+          : isLastInBatch
+            ? `Practice these ${currentBatch.length} →`
+            : "Next";
+
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        {/* Thin progress + subtle shortcut */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs text-[#5B6785]">
+            <span className="font-semibold">
+              Batch {batchIdx + 1} of {batches.length} · {studyIdx + 1} of {currentBatch.length}
+            </span>
             <button
-              key={t.id}
               type="button"
-              onClick={() => setMode(t.id)}
-              className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-                mode === t.id
-                  ? "bg-[#4F46E5] text-white"
-                  : "bg-[#F7F8FC] text-[#1E2A4A] hover:bg-[#EEF0FA]"
-              }`}
+              onClick={() => {
+                resetPracticeTransient();
+                setBatchIdx(firstUnansweredBatch);
+                setPracticeStepIdx(0);
+                setPhase("practice");
+              }}
+              className="cursor-pointer font-semibold text-[#5B6785] underline-offset-2 hover:text-[#4F46E5] hover:underline"
             >
-              {t.label}
+              Practice remaining ({allItems.length - totalAnswered})
             </button>
-          ))}
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E7F3]">
+            <div
+              className="h-full rounded-full bg-[#4F46E5] transition-all"
+              style={{ width: `${batchPct}%` }}
+            />
+          </div>
         </div>
 
-        <span className="text-xs font-semibold text-[#5B6785]">
-          Answered:{" "}
-          {Object.values(practiceState.answers || {}).filter((a) => a.correct).length}/
-          {chooseItems.length + fill.length + match.length}
-        </span>
+        {/* Clean Single Study Card */}
+        <div className="rounded-2xl border border-[#E2E7F3] bg-white p-7 space-y-5">
+          <div className="flex items-start justify-between gap-4">
+            <h3 className="text-xl font-bold leading-snug text-[#1E2A4A]">
+              {item.studyPrompt}
+            </h3>
+            <SpeakButton
+              speechId={`1m-study-${item.id}`}
+              text={`${item.studyPrompt}. ${item.studyAnswer}`}
+              label="Listen"
+            />
+          </div>
+
+          {item.type === "choice" && item.items.length > 0 && (
+            <ul className="space-y-1.5 rounded-xl bg-[#F7F8FC] p-4 text-sm text-[#1E2A4A]">
+              {item.items.map((st, idx) => (
+                <li key={idx}>{st}</li>
+              ))}
+            </ul>
+          )}
+
+          <p className="rounded-xl bg-[#F7F8FC] p-4 text-base leading-relaxed text-[#475569]">
+            {item.studyAnswer}
+          </p>
+
+          <div className="flex items-center justify-between border-t border-[#E2E7F3] pt-4">
+            <button
+              type="button"
+              disabled={batchIdx === 0 && studyIdx === 0}
+              onClick={() => {
+                if (studyIdx > 0) {
+                  setStudyIdx(studyIdx - 1);
+                } else if (batchIdx > 0) {
+                  const prevBatch = batches[batchIdx - 1];
+                  setBatchIdx(batchIdx - 1);
+                  setStudyIdx(Math.max(0, prevBatch.length - 1));
+                }
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E7F3] bg-white px-4 py-2.5 text-sm font-semibold text-[#5B6785] disabled:opacity-40"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                if (reads < 2) {
+                  setReadCounts((prev) => ({
+                    ...prev,
+                    [item.id]: reads + 1,
+                  }));
+                  return;
+                }
+                setReadCounts((prev) => ({ ...prev, [item.id]: 3 }));
+                if (!isLastInBatch) {
+                  setStudyIdx(studyIdx + 1);
+                } else {
+                  if (!studiedFirst) {
+                    await onMarkStudied();
+                  }
+                  resetPracticeTransient();
+                  setPracticeStepIdx(0);
+                  setPhase("practice");
+                }
+              }}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]"
+            >
+              <span>{primaryLabel}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // STEP B: Immediate Recall on the batch (no loud mode banners)
+  const completedInBatch =
+    currentStep?.kind === "single"
+      ? practiceStepIdx + 1
+      : currentBatch.length;
+  const practicePct = Math.round((completedInBatch / Math.max(1, currentBatch.length)) * 100);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      {/* Quiet progress indicator + subtle Review studied link */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-xs text-[#5B6785]">
+          <span className="font-semibold">
+            {currentStep?.kind === "single"
+              ? `Question ${practiceStepIdx + 1} of ${currentBatch.length} · Batch ${batchIdx + 1} of ${batches.length}`
+              : `Batch ${batchIdx + 1} of ${batches.length} · ${
+                  currentStep?.kind === "match_group" ? currentStep.items.length : currentBatch.length
+                } pairs`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              resetPracticeTransient();
+              setStudyIdx(0);
+              setPhase("study");
+            }}
+            className="cursor-pointer font-semibold text-[#5B6785] underline-offset-2 hover:text-[#4F46E5] hover:underline"
+          >
+            Review studied
+          </button>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E7F3]">
+          <div
+            className="h-full rounded-full bg-[#4F46E5] transition-all"
+            style={{ width: `${practicePct}%` }}
+          />
+        </div>
       </div>
 
-      {/* MODE 1: Study answers first as normal readable paragraphs (3 reads per question) */}
-      {mode === "study" && (
-        <div className="space-y-5">
-          <div className="flex items-center justify-between rounded-2xl border border-[#E2E7F3] bg-white p-6">
-            <div className="flex items-center gap-3">
-              <BookOpenCheck className="h-6 w-6 text-[#4F46E5]" />
-              <div>
-                <h2 className="text-lg font-bold text-[#1E2A4A]">
-                  Read each question &amp; answer 3 times to remember it
-                </h2>
-                <p className="text-sm text-[#5B6785]">
-                  Studied in small sets of {SET_SIZE}. Tap &ldquo;I read it&rdquo; 3 times to unlock the next question.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {Array.from({ length: totalSets }).map((_, sIdx) => (
-                <button
-                  key={sIdx}
-                  type="button"
-                  onClick={() => {
-                    setStudySetIdx(sIdx);
-                    setActiveInSet(0);
-                  }}
-                  className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold ${
-                    studySetIdx === sIdx
-                      ? "bg-[#1E2A4A] text-white"
-                      : "bg-[#EFF2F9] text-[#5B6785] hover:bg-[#E2E7F3]"
-                  }`}
-                >
-                  Set {sIdx + 1}
-                </button>
-              ))}
-              {studiedFirst && (
-                <button
-                  type="button"
-                  onClick={() => setMode("choose")}
-                  className="ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white"
-                >
-                  Go to Practice →
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Calm normal paragraph study sheet for the current set */}
-          <div className="rounded-2xl border border-[#E2E7F3] bg-white divide-y divide-[#E2E7F3]">
-            {studyItems
-              .slice(studySetIdx * SET_SIZE, (studySetIdx + 1) * SET_SIZE)
-              .map((item, localIdx) => {
-                const reads = readCounts[item.id] || 0;
-                const isActive = localIdx === activeInSet;
-                const isCompleted = reads >= 3;
-                const setLength = studyItems.slice(
-                  studySetIdx * SET_SIZE,
-                  (studySetIdx + 1) * SET_SIZE,
-                ).length;
-                const isLastInSet = localIdx === setLength - 1;
-                const isLastSet = studySetIdx === totalSets - 1;
-
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => setActiveInSet(localIdx)}
-                    className={`cursor-pointer p-6 transition-colors ${
-                      isActive
-                        ? "border-l-4 border-l-[#4F46E5] bg-[#FAFBFD]"
-                        : isCompleted
-                          ? "opacity-85 hover:bg-[#F7F8FC]"
-                          : "opacity-65 hover:bg-[#F7F8FC]"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
-                            {item.label}
-                          </span>
-                          {isCompleted && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#16A34A]">
-                              <CheckCircle2 className="h-3 w-3" />
-                              Read 3/3
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-base font-semibold leading-relaxed text-[#1E2A4A]">
-                          {item.question}
-                        </p>
-                        <p className="text-[15px] leading-relaxed text-[#475569]">
-                          <span className="font-semibold text-[#16A34A]">Answer: </span>
-                          {item.answerText}
-                        </p>
-                      </div>
-
-                      <SpeakButton
-                        speechId={`1m-study-${item.id}`}
-                        text={`${item.question} ${item.answerText}`}
-                        label="Listen"
-                      />
-                    </div>
-
-                    {isActive && (
-                      <div className="mt-4 flex items-center justify-between border-t border-[#E2E7F3] pt-4">
-                        <div className="flex items-center gap-2">
-                          {[1, 2, 3].map((step) => (
-                            <span
-                              key={step}
-                              className={`rounded-full px-3 py-1 text-xs font-bold ${
-                                reads >= step
-                                  ? "bg-[#16A34A] text-white"
-                                  : "bg-[#EFF2F9] text-[#5B6785]"
-                              }`}
-                            >
-                              Read {step}
-                            </span>
-                          ))}
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                          {reads < 3 ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setReadCounts((prev) => ({
-                                  ...prev,
-                                  [item.id]: Math.min(3, (prev[item.id] || 0) + 1),
-                                }));
-                              }}
-                              className="cursor-pointer rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]"
-                            >
-                              I read this ({reads}/3)
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                if (!isLastInSet) {
-                                  setActiveInSet(localIdx + 1);
-                                } else if (!isLastSet) {
-                                  setStudySetIdx(studySetIdx + 1);
-                                  setActiveInSet(0);
-                                } else {
-                                  await onMarkStudied();
-                                  setMode("choose");
-                                }
-                              }}
-                              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#16A34A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#15803D]"
-                            >
-                              <span>
-                                {!isLastInSet
-                                  ? "Next Question"
-                                  : !isLastSet
-                                    ? `Next Set (Set ${studySetIdx + 2})`
-                                    : "Start Choose, Fill & Match"}
-                              </span>
-                              <ArrowRight className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-          </div>
-
-          {/* Match pairs reference shown cleanly below as plain lines */}
-          <div className="rounded-2xl border border-[#E2E7F3] bg-white p-6 space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#B45309]">
-              Match Pairs Reference
-            </p>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm text-[#1E2A4A]">
-              {match.map((m, idx) => (
-                <p key={m.id || idx} className="py-1">
-                  <span className="font-semibold">{idx + 1}. {m.left}</span> — {m.right}
-                </p>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODE 2: Choose (MCQ + Statements) */}
-      {mode === "choose" && currentChoose && (
-        <WrongShake shakeKey={chooseShake}>
+      {/* Single Question (MCQ / Statement / Fill — no mode banner) */}
+      {currentSingle && (
+        <WrongShake shakeKey={shakeKey}>
           <CorrectPopCard
-            popping={Boolean(chooseFeedback?.correct)}
+            popping={Boolean(feedback?.correct)}
             className="rounded-2xl border border-[#E2E7F3] bg-white p-7 space-y-5"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
-                Choose · Question {chooseIdx + 1} of {chooseItems.length}
-              </span>
+            <div className="flex items-start justify-between gap-4">
+              <h3 className="text-xl font-bold leading-snug text-[#1E2A4A]">
+                {currentSingle.question}
+              </h3>
               <SpeakButton
-                speechId={`1m-c-${currentChoose.id}`}
-                text={`${currentChoose.q} ${currentChoose.items.join(" ")}`}
-                label="question"
+                speechId={`1m-p-${currentSingle.id}`}
+                text={`${currentSingle.question} ${
+                  currentSingle.type === "choice" ? currentSingle.items.join(" ") : ""
+                }`}
+                label="Listen"
               />
             </div>
 
-            <h3 className="text-xl font-bold text-[#1E2A4A]">{currentChoose.q}</h3>
-
-            {currentChoose.items.length > 0 && (
+            {currentSingle.type === "choice" && currentSingle.items.length > 0 && (
               <ul className="space-y-1.5 rounded-xl bg-[#F7F8FC] p-4 text-sm text-[#1E2A4A]">
-                {currentChoose.items.map((st, idx) => (
+                {currentSingle.items.map((st, idx) => (
                   <li key={idx}>{st}</li>
                 ))}
               </ul>
             )}
 
             <div className="grid grid-cols-2 gap-3">
-              {displayedChooseOptions.map((opt) => {
-                const isRightOpt = opt === currentChoose.answer;
-                const isChosen = chooseFeedback?.chosen === opt;
+              {displayedOptions.map((opt) => {
+                const isRightOpt =
+                  currentSingle.type === "choice"
+                    ? opt === currentSingle.answer
+                    : opt.trim().toLowerCase() === currentSingle.answer.trim().toLowerCase();
+                const isChosen = feedback?.chosen === opt;
+                const revealRight = Boolean(feedback && (feedback.correct || showAnswer));
+
                 let cls = "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]";
-                if (chooseFeedback) {
-                  if (isRightOpt) {
+                if (feedback) {
+                  if (revealRight && isRightOpt) {
                     cls = "border-[#16A34A] bg-[#F0FDF4] text-[#16A34A] ring-2 ring-[#16A34A]/20";
-                  } else if (isChosen) {
+                  } else if (isChosen && !feedback.correct) {
                     cls = "border-[#E5484D] bg-[#FEF2F2] text-[#E5484D]";
                   }
                 }
+
                 return (
                   <button
                     key={opt}
                     type="button"
-                    disabled={Boolean(chooseFeedback)}
-                    onClick={(e) => void handleChooseTap(opt, e.currentTarget)}
+                    disabled={Boolean(feedback)}
+                    onClick={(e) => void handleOptionTap(opt, e.currentTarget)}
                     className={`flex min-h-14 cursor-pointer items-center justify-between rounded-xl border p-4 text-left text-sm font-semibold transition-colors ${cls}`}
                   >
                     <span>{opt}</span>
-                    {chooseFeedback && isRightOpt && <DrawTick className="h-5 w-5 shrink-0" />}
+                    {revealRight && isRightOpt && <DrawTick className="h-5 w-5 shrink-0" />}
                   </button>
                 );
               })}
             </div>
 
-            {chooseFeedback && (
+            {feedback && (
               <div
                 className={`rounded-xl border p-4 space-y-3 ${
-                  chooseFeedback.correct
+                  feedback.correct
                     ? "border-[#BBF7D0] bg-[#F0FDF4]"
-                    : "border-[#FECACA] bg-[#FEF2F2]"
+                    : showAnswer
+                      ? "border-[#E2E7F3] bg-[#F7F8FC]"
+                      : "border-[#FECACA] bg-[#FEF2F2]"
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <p
-                    className={`text-sm font-bold ${
-                      chooseFeedback.correct ? "text-[#16A34A]" : "text-[#E5484D]"
-                    }`}
-                  >
-                    {chooseFeedback.correct
-                      ? `Correct! ${chooseFeedback.delta > 0 ? `+${chooseFeedback.delta} pts` : ""}`
-                      : `Not quite — right answer: ${currentChoose.answer}`}
-                  </p>
-                  <SpeakButton
-                    speechId={`1m-cexp-${currentChoose.id}`}
-                    text={currentChoose.explanation || currentChoose.answer}
-                    label="explanation"
-                    compact
-                  />
-                </div>
-                {currentChoose.explanation && (
-                  <p className="text-sm text-[#1E2A4A]">{currentChoose.explanation}</p>
-                )}
-                <div className="flex gap-2">
-                  {!chooseFeedback.correct && (
+                {feedback.correct ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-bold text-[#16A34A]">
+                        Correct! {feedback.delta > 0 ? `+${feedback.delta} pts` : ""}
+                      </p>
+                      {currentSingle.explanation && (
+                        <SpeakButton
+                          speechId={`1m-exp-${currentSingle.id}`}
+                          text={currentSingle.explanation}
+                          label="explanation"
+                          compact
+                        />
+                      )}
+                    </div>
+                    {currentSingle.explanation && (
+                      <p className="text-sm text-[#1E2A4A]">{currentSingle.explanation}</p>
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        setChooseFeedback(null);
-                        setChooseRetrySeed((s) => s + 1);
-                      }}
-                      className="cursor-pointer rounded-xl border border-[#E2E7F3] bg-white px-4 py-2 text-sm font-semibold text-[#1E2A4A]"
+                      onClick={advanceAfterPracticeStep}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2 text-sm font-semibold text-white"
                     >
-                      Try again (+5)
+                      <span>
+                        {practiceStepIdx < practiceSteps.length - 1
+                          ? "Next →"
+                          : batchIdx < batches.length - 1
+                            ? `Next Batch (${batchIdx + 2}/${batches.length}) →`
+                            : onNextStage
+                              ? "Continue to 2 Marks →"
+                              : "Finish →"}
+                      </span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChooseFeedback(null);
-                      setChooseRetrySeed(0);
-                      if (chooseIdx < chooseItems.length - 1) {
-                        setChooseIdx(chooseIdx + 1);
-                      } else {
-                        setMode("fill");
-                      }
-                    }}
-                    className="cursor-pointer rounded-xl bg-[#4F46E5] px-5 py-2 text-sm font-semibold text-white"
-                  >
-                    {chooseIdx < chooseItems.length - 1 ? "Next Question →" : "Go to Fill →"}
-                  </button>
-                </div>
+                  </>
+                ) : !showAnswer ? (
+                  <>
+                    <p className="text-sm font-bold text-[#E5484D]">
+                      Not quite — take another look and try again.
+                    </p>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFeedback(null);
+                          setRetrySeed((s) => s + 1);
+                        }}
+                        className="cursor-pointer rounded-xl bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]"
+                      >
+                        Try again (+5)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowAnswer(true)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E7F3] bg-white px-4 py-2 text-sm font-semibold text-[#5B6785] hover:text-[#1E2A4A]"
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span>Show answer</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-bold text-[#1E2A4A]">
+                      Answer: <span className="text-[#16A34A]">{currentSingle.answer}</span>
+                    </p>
+                    {currentSingle.explanation && (
+                      <p className="text-sm text-[#475569]">{currentSingle.explanation}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={advanceAfterPracticeStep}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2 text-sm font-semibold text-white"
+                    >
+                      <span>
+                        {practiceStepIdx < practiceSteps.length - 1
+                          ? "Next →"
+                          : batchIdx < batches.length - 1
+                            ? `Next Batch (${batchIdx + 2}/${batches.length}) →`
+                            : onNextStage
+                              ? "Continue to 2 Marks →"
+                              : "Finish →"}
+                      </span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </CorrectPopCard>
         </WrongShake>
       )}
 
-      {/* MODE 3: Fill by tapping options */}
-      {mode === "fill" && currentFill && (
-        <WrongShake shakeKey={fillShake}>
-          <CorrectPopCard
-            popping={Boolean(fillFeedback?.correct)}
-            className="rounded-2xl border border-[#E2E7F3] bg-white p-7 space-y-5"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-                Fill in the Blank · {fillIdx + 1} of {fill.length}
-              </span>
-              <SpeakButton
-                speechId={`1m-f-${currentFill.id || fillIdx}`}
-                text={currentFill.q}
-                label="question"
-              />
-            </div>
+      {/* Match Group (clean left/right cards without mode banner) */}
+      {currentStep?.kind === "match_group" && (() => {
+        const items = currentStep.items;
+        const allResolved = items.every(
+          (m) => matchedInGroup[m.id] || revealedMatchPairs[m.id],
+        );
 
-            <h3 className="text-xl font-bold text-[#1E2A4A]">{currentFill.q}</h3>
+        return (
+          <WrongShake shakeKey={shakeKey}>
+            <div className="rounded-2xl border border-[#E2E7F3] bg-white p-7 space-y-5">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-[#5B6785]">
+                  Tap an item on the left, then tap its match on the right
+                </p>
+                <span className="text-xs font-bold text-[#16A34A]">
+                  {items.filter((m) => matchedInGroup[m.id] || revealedMatchPairs[m.id]).length}/
+                  {items.length}
+                </span>
+              </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              {displayedFillOptions.map((opt) => {
-                const isRight = opt.toLowerCase() === currentFill.answer.toLowerCase();
-                const isChosen = fillFeedback?.chosen === opt;
-                let cls = "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]";
-                if (fillFeedback) {
-                  if (isRight) {
-                    cls = "border-[#16A34A] bg-[#F0FDF4] text-[#16A34A] ring-2 ring-[#16A34A]/20";
-                  } else if (isChosen) {
-                    cls = "border-[#E5484D] bg-[#FEF2F2] text-[#E5484D]";
-                  }
-                }
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    disabled={Boolean(fillFeedback)}
-                    onClick={(e) => void handleFillTap(opt, e.currentTarget)}
-                    className={`flex min-h-14 cursor-pointer items-center justify-between rounded-xl border p-4 text-left text-sm font-semibold ${cls}`}
-                  >
-                    <span>{opt}</span>
-                    {fillFeedback && isRight && <DrawTick className="h-5 w-5 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2.5">
+                  {items.map((m) => {
+                    const done = Boolean(matchedInGroup[m.id] || revealedMatchPairs[m.id]);
+                    const selected = selectedLeftId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={done}
+                        onClick={() => {
+                          setSelectedLeftId(m.id);
+                          setMatchFeedback(null);
+                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-xl border p-4 text-left text-sm font-semibold transition-colors ${
+                          done
+                            ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"
+                            : selected
+                              ? "border-[#4F46E5] bg-[#EEF0FA] text-[#4F46E5] ring-2 ring-[#4F46E5]/20"
+                              : "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]"
+                        }`}
+                      >
+                        <span>{m.left}</span>
+                        {done && <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            {fillFeedback && (
-              <div
-                className={`rounded-xl border p-4 space-y-3 ${
-                  fillFeedback.correct
-                    ? "border-[#BBF7D0] bg-[#F0FDF4]"
-                    : "border-[#FECACA] bg-[#FEF2F2]"
-                }`}
-              >
-                <p
-                  className={`text-sm font-bold ${
-                    fillFeedback.correct ? "text-[#16A34A]" : "text-[#E5484D]"
+                <div className="space-y-2.5">
+                  {shuffledGroupRights.map((r) => {
+                    const alreadyUsed = items.some(
+                      (m) => (matchedInGroup[m.id] || revealedMatchPairs[m.id]) && m.right === r.right,
+                    );
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        disabled={alreadyUsed || !selectedLeftId}
+                        onClick={(e) => void handleMatchRightTap(r.right, e.currentTarget)}
+                        className={`w-full cursor-pointer rounded-xl border p-4 text-left text-sm font-semibold transition-colors ${
+                          alreadyUsed
+                            ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"
+                            : selectedLeftId
+                              ? "border-[#E2E7F3] bg-white text-[#1E2A4A] hover:border-[#4F46E5] hover:bg-[#EEF0FA]"
+                              : "border-[#E2E7F3] bg-[#F7F8FC] text-[#5B6785]"
+                        }`}
+                      >
+                        {r.right}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {matchFeedback && (
+                <div
+                  className={`flex items-center justify-between gap-3 rounded-xl border p-4 text-sm font-semibold ${
+                    matchFeedback.correct
+                      ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"
+                      : "border-[#FECACA] bg-[#FEF2F2] text-[#E5484D]"
                   }`}
                 >
-                  {fillFeedback.correct
-                    ? `Correct! ${fillFeedback.delta > 0 ? `+${fillFeedback.delta} pts` : ""}`
-                    : `Right answer: ${currentFill.answer}`}
-                </p>
-                {currentFill.explanation && (
-                  <p className="text-sm text-[#1E2A4A]">{currentFill.explanation}</p>
-                )}
-                <div className="flex gap-2">
-                  {!fillFeedback.correct && (
+                  <div className="flex items-center gap-2">
+                    {matchFeedback.correct ? <DrawTick /> : <Sparkles className="h-4 w-4 shrink-0" />}
+                    <span>
+                      {matchFeedback.message}{" "}
+                      {matchFeedback.delta > 0 ? `(+${matchFeedback.delta} pts)` : ""}
+                    </span>
+                  </div>
+                  {!matchFeedback.correct && selectedLeftId && (
                     <button
                       type="button"
                       onClick={() => {
-                        setFillFeedback(null);
-                        setFillRetrySeed((s) => s + 1);
+                        const mItem = items.find((m) => m.id === selectedLeftId);
+                        if (!mItem) return;
+                        setRevealedMatchPairs((prev) => ({ ...prev, [mItem.id]: true }));
+                        setSelectedLeftId(null);
+                        setMatchFeedback({
+                          correct: true,
+                          message: `${mItem.left} = ${mItem.right}`,
+                          delta: 0,
+                        });
                       }}
-                      className="cursor-pointer rounded-xl border border-[#E2E7F3] bg-white px-4 py-2 text-sm font-semibold"
+                      className="shrink-0 cursor-pointer rounded-lg border border-[#E2E7F3] bg-white px-3 py-1.5 text-xs font-semibold text-[#5B6785]"
                     >
-                      Try again (+5)
+                      Show answer
                     </button>
                   )}
+                </div>
+              )}
+
+              {allResolved && (
+                <div className="flex justify-end border-t border-[#E2E7F3] pt-4">
                   <button
                     type="button"
-                    onClick={() => {
-                      setFillFeedback(null);
-                      setFillRetrySeed(0);
-                      if (fillIdx < fill.length - 1) {
-                        setFillIdx(fillIdx + 1);
-                      } else {
-                        setMode("match");
-                      }
-                    }}
-                    className="cursor-pointer rounded-xl bg-[#4F46E5] px-5 py-2 text-sm font-semibold text-white"
+                    onClick={advanceAfterPracticeStep}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]"
                   >
-                    {fillIdx < fill.length - 1 ? "Next Blank →" : "Go to Match →"}
+                    <span>
+                      {batchIdx < batches.length - 1
+                        ? `Next Batch (${batchIdx + 2}/${batches.length})`
+                        : onNextStage
+                          ? "Continue to 2 Marks"
+                          : "Done"}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
-              </div>
-            )}
-          </CorrectPopCard>
-        </WrongShake>
-      )}
-
-      {/* MODE 4: Tap-to-Match */}
-      {mode === "match" && (
-        <WrongShake shakeKey={matchShake}>
-          <div className="rounded-2xl border border-[#E2E7F3] bg-white p-7 space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#B45309]">
-                  Match by Tapping
-                </span>
-                <h3 className="mt-1 text-lg font-bold text-[#1E2A4A]">
-                  Tap one item on the left, then tap its match on the right
-                </h3>
-              </div>
-              <span className="text-sm font-bold text-[#16A34A]">
-                {Object.keys(matchedPairs).length}/{match.length} matched
-              </span>
+              )}
             </div>
-
-            <div className="grid grid-cols-2 gap-6">
-              <div className="space-y-2.5">
-                {match.map((m, idx) => {
-                  const mid = m.id || `match-${idx}`;
-                  const done = Boolean(matchedPairs[mid]) || Boolean(practiceState.answers[mid]?.correct);
-                  const selected = selectedLeftId === mid;
-                  return (
-                    <button
-                      key={mid}
-                      type="button"
-                      disabled={done}
-                      onClick={() => {
-                        setSelectedLeftId(mid);
-                        setMatchFeedback(null);
-                      }}
-                      className={`flex w-full cursor-pointer items-center justify-between rounded-xl border p-4 text-left text-sm font-semibold transition-colors ${
-                        done
-                          ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"
-                          : selected
-                            ? "border-[#4F46E5] bg-[#EEF0FA] text-[#4F46E5] ring-2 ring-[#4F46E5]/20"
-                            : "border-[#E2E7F3] bg-[#F7F8FC] text-[#1E2A4A] hover:border-[#4F46E5]"
-                      }`}
-                    >
-                      <span>{m.left}</span>
-                      {done && <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-2.5">
-                {shuffledRights.map((r) => {
-                  const alreadyUsed = match.some((m, i) => {
-                    const mid = m.id || `match-${i}`;
-                    const done = Boolean(matchedPairs[mid]) || Boolean(practiceState.answers[mid]?.correct);
-                    return done && m.right === r.right;
-                  });
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      disabled={alreadyUsed || !selectedLeftId}
-                      onClick={(e) => void handleMatchRightTap(r.right, e.currentTarget)}
-                      className={`w-full cursor-pointer rounded-xl border p-4 text-left text-sm font-semibold transition-colors ${
-                        alreadyUsed
-                          ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"
-                          : selectedLeftId
-                            ? "border-[#E2E7F3] bg-white text-[#1E2A4A] hover:border-[#4F46E5] hover:bg-[#EEF0FA]"
-                            : "border-[#E2E7F3] bg-[#F7F8FC] text-[#5B6785]"
-                      }`}
-                    >
-                      {r.right}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {matchFeedback && (
-              <div
-                className={`flex items-center gap-2 rounded-xl border p-4 text-sm font-semibold ${
-                  matchFeedback.correct
-                    ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"
-                    : "border-[#FECACA] bg-[#FEF2F2] text-[#E5484D]"
-                }`}
-              >
-                {matchFeedback.correct ? <DrawTick /> : <Sparkles className="h-4 w-4 shrink-0" />}
-                <span>
-                  {matchFeedback.message}{" "}
-                  {matchFeedback.delta > 0 ? `(+${matchFeedback.delta} pts)` : ""}
-                </span>
-              </div>
-            )}
-          </div>
-        </WrongShake>
-      )}
+          </WrongShake>
+        );
+      })()}
     </div>
   );
 }

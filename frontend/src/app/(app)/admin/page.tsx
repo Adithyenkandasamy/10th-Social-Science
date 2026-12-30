@@ -15,21 +15,42 @@ export default function AdminPage() {
   const [dashboard, setDashboard] = React.useState<AdminDashboard | null>(null);
   const [students, setStudents] = React.useState<AdminStudentSummary[]>([]);
   const [search, setSearch] = React.useState("");
+  const [debouncedSearch, setDebouncedSearch] = React.useState("");
   const [inactiveOnly, setInactiveOnly] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedSearch(search), 250);
+    return () => window.clearTimeout(id);
+  }, [search]);
+
+  React.useEffect(() => {
+    if (user?.role !== "admin") return;
+    let active = true;
+    fetchAdminDashboard()
+      .then((dash) => {
+        if (active) setDashboard(dash);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Could not load admin dashboard.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.role]);
 
   React.useEffect(() => {
     if (user?.role !== "admin") return;
     let active = true;
     setLoading(true);
-    Promise.all([
-      fetchAdminDashboard(),
-      fetchAdminStudents(search, inactiveOnly),
-    ])
-      .then(([dash, list]) => {
-        if (!active) return;
-        setDashboard(dash);
-        setStudents(list);
+    setError(null);
+    fetchAdminStudents(debouncedSearch, inactiveOnly)
+      .then((list) => {
+        if (active) setStudents(list);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Could not load students.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -37,7 +58,7 @@ export default function AdminPage() {
     return () => {
       active = false;
     };
-  }, [user?.role, search, inactiveOnly]);
+  }, [user?.role, debouncedSearch, inactiveOnly]);
 
   if (user?.role !== "admin") {
     return (
@@ -121,6 +142,12 @@ export default function AdminPage() {
             Inactive 3+ days only
           </button>
         </div>
+
+        {error && (
+          <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#E5484D]">
+            {error}
+          </div>
+        )}
 
         {loading ? (
           <div className="h-40 animate-pulse rounded-xl bg-[#EFF2F9]" />

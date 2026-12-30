@@ -413,24 +413,42 @@ export function lessonImageUrl(subject: string, number: number, filename: string
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const base = resolveApiBase();
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  const res = await fetch(`${base}${normalized}`, {
-    ...init,
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") msg = data.detail;
-    } catch {}
-    throw new Error(msg);
+  const controller = !init.signal ? new AbortController() : null;
+  const timeoutId =
+    controller && typeof window !== "undefined"
+      ? window.setTimeout(() => controller.abort(), 15000)
+      : null;
+
+  try {
+    const res = await fetch(`${base}${normalized}`, {
+      ...init,
+      signal: init.signal ?? controller?.signal,
+      cache: "no-store",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try {
+        const data = await res.json();
+        if (typeof data?.detail === "string") msg = data.detail;
+      } catch {}
+      throw new Error(msg);
+    }
+    return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error("Request timed out. Please try again.");
+    }
+    throw err;
+  } finally {
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+    }
   }
-  return (await res.json()) as T;
 }
 
 export async function loginWithGoogleToken(idToken: string): Promise<UserProfile> {
