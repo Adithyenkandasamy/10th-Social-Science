@@ -18,12 +18,12 @@ interface InteractiveMapCanvasProps {
   filterLesson?: string | null;
   initialViewZoom?: number;
   initialCenterPct?: { x: number; y: number } | null;
-  onLearnPin: (place: MapPlace) => Promise<void>;
+  onLearnPin: (place: MapPlace) => void | Promise<void>;
   onTestPin: (
     place: MapPlace,
     tapped: MapPlace,
     triggerEl?: HTMLElement | null,
-  ) => Promise<{ correct: boolean; points_delta: number }>;
+  ) => { correct: boolean; points_delta: number };
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -204,12 +204,12 @@ export function InteractiveMapCanvas({
     );
   }
 
-  async function handlePinTap(place: MapPlace) {
+  function handlePinTap(place: MapPlace) {
     setMapError(null);
     if (mode === "learn") {
       setSelectedLearnPlace(place);
       try {
-        await onLearnPin(place);
+        void onLearnPin(place);
       } catch (err) {
         setMapError(err instanceof Error ? err.message : "Could not save learned place.");
       }
@@ -218,12 +218,12 @@ export function InteractiveMapCanvas({
     }
   }
 
-  async function handleCheckTest() {
+  function handleCheckTest() {
     if (!testTarget || !tappedId || testResult) return;
     setMapError(null);
     const tappedPlace = places.find((p) => p.id === tappedId) || testTarget;
     try {
-      const res = await onTestPin(testTarget, tappedPlace, checkBtnRef.current);
+      const res = onTestPin(testTarget, tappedPlace, checkBtnRef.current);
       setTestResult({
         correct: res.correct,
         points_delta: res.points_delta,

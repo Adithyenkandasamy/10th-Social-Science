@@ -12,7 +12,7 @@ interface LearnPanelProps {
   words: LessonWord[];
   completedSections: string[];
   accentColor: string;
-  onCompleteSection: (sectionId: string, index: number) => Promise<void>;
+  onCompleteSection: (sectionId: string, index: number) => void | Promise<void>;
   onNextStage?: () => void;
 }
 
@@ -44,9 +44,9 @@ export function LearnPanel({
   const isDone = secId ? doneSet.has(secId) : false;
   const isLast = index >= sections.length - 1;
 
-  async function markAndNext() {
+  function markAndNext() {
     if (!sec) return;
-    await onCompleteSection(secId, index);
+    void onCompleteSection(secId, index);
     if (!isLast) {
       setIndex(index + 1);
     } else if (onNextStage) {

@@ -316,6 +316,9 @@ export interface TestQuestion {
   items: string[];
   options: string[];
   page: number;
+  correct_answer?: string;
+  accepted?: string[];
+  explanation?: string;
 }
 
 export interface TestOptionLesson {

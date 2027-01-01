@@ -1095,6 +1095,26 @@ def test_fresh_student_test_submit_no_500_and_unanswered_not_penalized(client: T
     rpaper = start.json()
     ids = [q["id"] for q in rpaper["questions"]]
     assert len(ids) == len(set(ids))
+    mcq_by_id = {f"history:1:{m['id']}": m for m in l1["mcq"]}
+    for q in rpaper["questions"]:
+        assert q["correct_answer"] == mcq_by_id[q["id"]]["answer"]
+        assert q["explanation"] == mcq_by_id[q["id"]].get("explanation", "")
+        assert q["accepted"] == []
+
+    # Also verify fill questions in /test/start include correct_answer, accepted, and explanation
+    fill_start = client.post(
+        "/test/start",
+        json={"subject": "history", "lesson_numbers": [1], "kinds": ["fill"], "count": 10},
+    )
+    assert fill_start.status_code == 200
+    fill_qs = fill_start.json()["questions"]
+    assert len(fill_qs) > 0
+    assert any(q["correct_answer"] for q in fill_qs)
+    fill_with_accepted = next((f for f in l1["fill"] if f.get("accepted")), None)
+    if fill_with_accepted is not None:
+        match_q = next(q for q in fill_qs if q["id"] == f"history:1:{fill_with_accepted['id']}")
+        assert match_q["accepted"] == fill_with_accepted["accepted"]
+        assert match_q["explanation"] == fill_with_accepted.get("explanation", "")
 
     ans_lookup = {f"history:1:{m['id']}": m["answer"] for m in l1["mcq"]}
     rsub = client.post(

@@ -262,6 +262,9 @@ class TestQuestionOut(BaseModel):
     items: list[str] = Field(default_factory=list)
     options: list[str]
     page: int = 0
+    correct_answer: str = ""
+    accepted: list[str] = Field(default_factory=list)
+    explanation: str = ""
 
 
 class TestOptionLessonOut(BaseModel):

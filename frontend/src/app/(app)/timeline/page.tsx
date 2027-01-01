@@ -13,11 +13,18 @@ export default function TimelineWorkspacePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
+  const lessonRef = React.useRef<LessonDetail | null>(null);
+  const queueRef = React.useRef<{ payload: Record<string, unknown>; animated: boolean; triggerEl?: HTMLElement | null }[]>([]);
+  const flushingRef = React.useRef(false);
+
   const loadTimeline = React.useCallback(() => {
     setLoading(true);
     setError(null);
     fetchLessonDetail("history", 1)
-      .then((res) => setLesson(res))
+      .then((res) => {
+        lessonRef.current = res;
+        setLesson(res);
+      })
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Could not load timeline.");
       })
@@ -27,6 +34,102 @@ export default function TimelineWorkspacePage() {
   React.useEffect(() => {
     loadTimeline();
   }, [loadTimeline]);
+
+  async function flushTimelineQueue() {
+    if (flushingRef.current || queueRef.current.length === 0) return;
+    flushingRef.current = true;
+    try {
+      while (queueRef.current.length > 0) {
+        const head = queueRef.current[0];
+        const updated = await saveLessonProgress("history", 1, head.payload);
+        queueRef.current.shift();
+        if (!head.animated && updated.points_delta > 0) {
+          awardPointsAnimation(updated.points_delta, head.triggerEl);
+        }
+        if (queueRef.current.length === 0) {
+          setLesson((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev, progress: updated };
+            lessonRef.current = next;
+            return next;
+          });
+          setPointsDirect(updated.user_points);
+        }
+      }
+    } catch (err) {
+      queueRef.current.shift();
+      setSaveError(err instanceof Error ? err.message : "Could not save progress.");
+    } finally {
+      flushingRef.current = false;
+      if (queueRef.current.length > 0) {
+        void flushTimelineQueue();
+      }
+    }
+  }
+
+  function sendTimelineProgress(
+    payload: Record<string, unknown>,
+    triggerEl?: HTMLElement | null,
+  ): { points_delta: number } {
+    setSaveError(null);
+    const cur = lessonRef.current;
+    let delta = 0;
+    if (cur) {
+      const prog = cur.progress;
+      const pointsAwarded = { ...(prog.points_awarded || {}) };
+      const remember = {
+        timeline_explored: [...(prog.remember_state?.timeline_explored || [])],
+        timeline_match_done: Boolean(prog.remember_state?.timeline_match_done),
+        timeline_order_done: Boolean(prog.remember_state?.timeline_order_done),
+        timeline_attempts: { ...(prog.remember_state?.timeline_attempts || {}) },
+      };
+
+      if (typeof payload.timeline_explored_id === "string") {
+        if (!remember.timeline_explored.includes(payload.timeline_explored_id)) {
+          remember.timeline_explored.push(payload.timeline_explored_id);
+        }
+      }
+      if (payload.timeline_match_done !== undefined) {
+        const prior = Number(remember.timeline_attempts.match || 0);
+        remember.timeline_attempts.match = prior + 1;
+        const ok = Boolean(payload.timeline_match_correct);
+        if (ok && !(Number(pointsAwarded["tl:match"] || 0) > 0)) {
+          delta = prior === 0 ? 10 : 5;
+          pointsAwarded["tl:match"] = delta;
+        }
+        if (ok) remember.timeline_match_done = true;
+      }
+      if (payload.timeline_order_done !== undefined) {
+        const prior = Number(remember.timeline_attempts.order || 0);
+        remember.timeline_attempts.order = prior + 1;
+        const ok = Boolean(payload.timeline_order_correct);
+        if (ok && !(Number(pointsAwarded["tl:order"] || 0) > 0)) {
+          delta = prior === 0 ? 10 : 5;
+          pointsAwarded["tl:order"] = delta;
+        }
+        if (ok) remember.timeline_order_done = true;
+      }
+
+      const nextProg = {
+        ...prog,
+        remember_state: remember,
+        points_awarded: pointsAwarded,
+        points_delta: delta,
+        user_points: prog.user_points + delta,
+      };
+      const nextLesson = { ...cur, progress: nextProg };
+      lessonRef.current = nextLesson;
+      setLesson(nextLesson);
+      if (delta > 0) {
+        setPointsDirect(nextProg.user_points);
+        awardPointsAnimation(delta, triggerEl);
+      }
+    }
+
+    queueRef.current.push({ payload, animated: delta > 0, triggerEl });
+    void flushTimelineQueue();
+    return { points_delta: delta };
+  }
 
   if (loading) {
     return <div className="h-72 animate-pulse rounded-2xl bg-[#EFF2F9]" />;
@@ -69,47 +172,15 @@ export default function TimelineWorkspacePage() {
       <TimelinePanel
         timeline={lesson.timeline}
         rememberState={lesson.progress.remember_state}
-        onExplore={async (id) => {
-          setSaveError(null);
-          try {
-            const updated = await saveLessonProgress("history", 1, { timeline_explored_id: id });
-            setLesson((prev) => (prev ? { ...prev, progress: updated } : prev));
-          } catch (err) {
-            setSaveError(err instanceof Error ? err.message : "Could not save progress.");
-          }
+        onExplore={(id) => {
+          sendTimelineProgress({ timeline_explored_id: id });
         }}
-        onMatchDone={async (ok, el) => {
-          setSaveError(null);
-          try {
-            const updated = await saveLessonProgress("history", 1, {
-              timeline_match_done: ok,
-              timeline_match_correct: ok,
-            });
-            setLesson((prev) => (prev ? { ...prev, progress: updated } : prev));
-            setPointsDirect(updated.user_points);
-            if (updated.points_delta > 0) awardPointsAnimation(updated.points_delta, el);
-            return { points_delta: updated.points_delta };
-          } catch (err) {
-            setSaveError(err instanceof Error ? err.message : "Could not save progress.");
-            return { points_delta: 0 };
-          }
-        }}
-        onOrderDone={async (ok, el) => {
-          setSaveError(null);
-          try {
-            const updated = await saveLessonProgress("history", 1, {
-              timeline_order_done: ok,
-              timeline_order_correct: ok,
-            });
-            setLesson((prev) => (prev ? { ...prev, progress: updated } : prev));
-            setPointsDirect(updated.user_points);
-            if (updated.points_delta > 0) awardPointsAnimation(updated.points_delta, el);
-            return { points_delta: updated.points_delta };
-          } catch (err) {
-            setSaveError(err instanceof Error ? err.message : "Could not save progress.");
-            return { points_delta: 0 };
-          }
-        }}
+        onMatchDone={(ok, el) =>
+          sendTimelineProgress({ timeline_match_done: ok, timeline_match_correct: ok }, el)
+        }
+        onOrderDone={(ok, el) =>
+          sendTimelineProgress({ timeline_order_done: ok, timeline_order_correct: ok }, el)
+        }
       />
     </div>
   );

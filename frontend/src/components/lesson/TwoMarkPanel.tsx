@@ -13,7 +13,7 @@ interface TwoMarkPanelProps {
   onAction: (
     payload: { question_id: string; mode: "flashcard" | "bowl"; is_correct: boolean },
     el?: HTMLElement | null,
-  ) => Promise<{ points_delta: number }>;
+  ) => { points_delta: number };
   onNextStage?: () => void;
 }
 
@@ -176,12 +176,12 @@ export function TwoMarkPanel({
     }
   }
 
-  async function handleBowlCheck(el: HTMLButtonElement) {
+  function handleBowlCheck(el: HTMLButtonElement) {
     if (!exercise || !currentQId) return;
     const isCorrect = exercise.answers.every(
       (ans, idx) => (filledBlanks[idx] || "").toLowerCase() === ans.toLowerCase(),
     );
-    const res = await onAction(
+    const res = onAction(
       { question_id: currentQId, mode: "bowl", is_correct: isCorrect },
       el,
     );
@@ -316,8 +316,8 @@ export function TwoMarkPanel({
             {recallRevealed && (
               <button
                 type="button"
-                onClick={async () => {
-                  await onAction({
+                onClick={() => {
+                  onAction({
                     question_id: currentQId,
                     mode: "flashcard",
                     is_correct: true,
@@ -450,7 +450,7 @@ export function TwoMarkPanel({
                 <button
                   type="button"
                   disabled={filledBlanks.some((f) => !f)}
-                  onClick={(e) => void handleBowlCheck(e.currentTarget)}
+                  onClick={(e) => handleBowlCheck(e.currentTarget)}
                   className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-6 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50"
                 >
                   <Sparkles className="h-4 w-4" />

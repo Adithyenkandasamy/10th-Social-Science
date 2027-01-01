@@ -17,7 +17,7 @@ interface FiveMarkPanelProps {
       is_correct: boolean;
     },
     el?: HTMLElement | null,
-  ) => Promise<{ points_delta: number }>;
+  ) => { points_delta: number };
   onNextStage?: () => void;
 }
 
@@ -204,8 +204,8 @@ export function FiveMarkPanel({
           <div className="flex justify-end border-t border-[#E2E7F3] pt-4">
             <button
               type="button"
-              onClick={async () => {
-                await onStep({ question_id: qid, step: "studied", is_correct: true });
+              onClick={() => {
+                onStep({ question_id: qid, step: "studied", is_correct: true });
                 setSubMode("match");
               }}
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA]"
@@ -268,7 +268,7 @@ export function FiveMarkPanel({
                       key={p.id}
                       type="button"
                       disabled={done || !selHeadId}
-                      onClick={async (e) => {
+                      onClick={(e) => {
                         if (!selHeadId) return;
                         if (selHeadId === p.id) {
                           const next = new Set(matchedIds);
@@ -276,7 +276,7 @@ export function FiveMarkPanel({
                           setMatchedIds(next);
                           setSelHeadId(null);
                           if (next.size === pairs.length) {
-                            const res = await onStep(
+                            const res = onStep(
                               { question_id: qid, step: "match", is_correct: true },
                               e.currentTarget,
                             );
@@ -291,7 +291,7 @@ export function FiveMarkPanel({
                           }
                         } else {
                           setMatchShake((k) => k + 1);
-                          await onStep({ question_id: qid, step: "match", is_correct: false });
+                          onStep({ question_id: qid, step: "match", is_correct: false });
                           setMatchMsg({
                             ok: false,
                             text: "Not a match — check the heading and try again.",
@@ -378,10 +378,10 @@ export function FiveMarkPanel({
                     key={opt.id}
                     type="button"
                     disabled={Boolean(chooseResult)}
-                    onClick={async (e) => {
+                    onClick={(e) => {
                       const ok = opt.id === chooseOptions.rightId;
                       setChosenOptId(opt.id);
-                      const res = await onStep(
+                      const res = onStep(
                         { question_id: qid, step: "choose", is_correct: ok },
                         e.currentTarget,
                       );
@@ -547,9 +547,9 @@ export function FiveMarkPanel({
             {points.length > 0 && arrangePicks.length === points.length && !arrangeResult && (
               <button
                 type="button"
-                onClick={async (e) => {
+                onClick={(e) => {
                   const ok = points.every((pt, idx) => arrangePicks[idx] === pt.id);
-                  const res = await onStep(
+                  const res = onStep(
                     { question_id: qid, step: "arrange", is_correct: ok },
                     e.currentTarget,
                   );

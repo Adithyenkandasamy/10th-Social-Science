@@ -23,7 +23,7 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 export default function TestPage() {
-  const { setPointsDirect, awardPointsAnimation } = useAuth();
+  const { points, setPointsDirect, awardPointsAnimation } = useAuth();
   const [options, setOptions] = React.useState<TestOptions | null>(null);
   const [subject, setSubject] = React.useState("");
   const [selectedLessons, setSelectedLessons] = React.useState<number[]>([]);
@@ -39,14 +39,21 @@ export default function TestPage() {
   const [retakeSeed, setRetakeSeed] = React.useState(0);
   const [shakeKey, setShakeKey] = React.useState(0);
   const submitBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const paperRef = React.useRef<TestPaper | null>(null);
+  const resultActiveRef = React.useRef(false);
+  const priorWrongIdsRef = React.useRef<Set<string>>(new Set());
+  const alreadyAwardedIdsRef = React.useRef<Set<string>>(new Set());
 
   const generateTest = React.useCallback(
     async (subj: string, lessons: number[], kinds: string[], count: number) => {
       setLoadingPaper(true);
       setTestError(null);
+      resultActiveRef.current = false;
       setResult(null);
       setAnswers({});
       setRetakeSeed(0);
+      priorWrongIdsRef.current = new Set();
+      alreadyAwardedIdsRef.current = new Set();
       try {
         const res = await startRandomTest({
           subject: subj,
@@ -54,8 +61,10 @@ export default function TestPage() {
           kinds,
           count,
         });
+        paperRef.current = res;
         setPaper(res);
       } catch (err) {
+        paperRef.current = null;
         setPaper(null);
         setTestError(err instanceof Error ? err.message : "Could not load test questions.");
       } finally {
@@ -104,11 +113,15 @@ export default function TestPage() {
   );
 
   function clearStalePaper() {
+    paperRef.current = null;
+    resultActiveRef.current = false;
     setPaper(null);
     setResult(null);
     setAnswers({});
     setTestError(null);
     setRetakeSeed(0);
+    priorWrongIdsRef.current = new Set();
+    alreadyAwardedIdsRef.current = new Set();
   }
 
   function toggleLessonNum(num: number) {
@@ -124,26 +137,119 @@ export default function TestPage() {
     );
   }
 
-  async function handleSubmit() {
+  function handleSubmit() {
     if (!paper) return;
-    setSubmitting(true);
     setTestError(null);
-    try {
-      const payload = Object.entries(answers).map(([id, answer]) => ({ id, answer }));
-      const res = await submitRandomTest(paper.test_id, payload);
-      setResult(res);
-      setPointsDirect(res.user_points);
-      if (res.points_delta > 0) {
-        awardPointsAnimation(res.points_delta, submitBtnRef.current);
+    const payload = Object.entries(answers).map(([id, answer]) => ({ id, answer }));
+
+    const canEvaluateLocally = paper.questions.every(
+      (q) => typeof q.correct_answer === "string" && q.correct_answer.length > 0,
+    );
+
+    if (canEvaluateLocally) {
+      let score = 0;
+      let optimisticDelta = 0;
+      const results = paper.questions.map((q) => {
+        const chosen = answers[q.id] || "";
+        const correctAns = q.correct_answer || "";
+        let isCorrect = false;
+        if (q.kind === "fill") {
+          const accepted = [correctAns, ...(q.accepted || [])].filter(Boolean);
+          isCorrect =
+            Boolean(chosen) &&
+            accepted.some((a) => a.trim().toLowerCase() === chosen.trim().toLowerCase());
+        } else {
+          isCorrect = Boolean(chosen) && chosen === correctAns;
+        }
+
+        let ptsEarned = 0;
+        if (isCorrect) {
+          score += 1;
+          if (!alreadyAwardedIdsRef.current.has(q.id)) {
+            ptsEarned = priorWrongIdsRef.current.has(q.id) ? 5 : 10;
+            alreadyAwardedIdsRef.current.add(q.id);
+            optimisticDelta += ptsEarned;
+          }
+        } else if (chosen) {
+          priorWrongIdsRef.current.add(q.id);
+        }
+
+        return {
+          id: q.id,
+          prompt: q.prompt,
+          chosen,
+          correct_answer: correctAns,
+          is_correct: isCorrect,
+          explanation: q.explanation || "",
+          points_earned: ptsEarned,
+        };
+      });
+
+      const total = results.length;
+      const pct = total > 0 ? Math.round((score / total) * 100) : 0;
+      const optimisticUserPoints = points + optimisticDelta;
+
+      resultActiveRef.current = true;
+      setResult({
+        score,
+        total,
+        pct,
+        points_delta: optimisticDelta,
+        user_points: optimisticUserPoints,
+        results,
+      });
+
+      if (optimisticDelta > 0) {
+        setPointsDirect(optimisticUserPoints);
+        awardPointsAnimation(optimisticDelta, submitBtnRef.current);
       }
-      if (res.score < res.total) {
+      if (score < total) {
         setShakeKey((k) => k + 1);
       }
-    } catch (err) {
-      setTestError(err instanceof Error ? err.message : "Could not submit test. Please try again.");
-    } finally {
-      setSubmitting(false);
+
+      const activeTestId = paper.test_id;
+      void submitRandomTest(activeTestId, payload)
+        .then((res) => {
+          if (paperRef.current?.test_id === activeTestId) {
+            if (resultActiveRef.current) {
+              setResult(res);
+            }
+            setPointsDirect(res.user_points);
+            if (res.points_delta > 0 && optimisticDelta === 0) {
+              awardPointsAnimation(res.points_delta, submitBtnRef.current);
+            }
+          }
+        })
+        .catch((err) => {
+          setTestError(
+            err instanceof Error
+              ? err.message
+              : "Answers checked locally, but could not sync to server.",
+          );
+        });
+      return;
     }
+
+    setSubmitting(true);
+    void submitRandomTest(paper.test_id, payload)
+      .then((res) => {
+        setResult(res);
+        setPointsDirect(res.user_points);
+        if (res.points_delta > 0) {
+          awardPointsAnimation(res.points_delta, submitBtnRef.current);
+        }
+        if (res.score < res.total) {
+          setShakeKey((k) => k + 1);
+        }
+      })
+      .catch((err) => {
+        setTestError(
+          err instanceof Error ? err.message : "Could not submit test. Please try again.",
+        );
+      })
+      .finally(() => {
+        setSubmitting(false);
+      });
   }
 
   const answeredCount = Object.keys(answers).length;
@@ -336,6 +442,7 @@ export default function TestPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      resultActiveRef.current = false;
                       setAnswers({});
                       setResult(null);
                       setTestError(null);

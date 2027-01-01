@@ -10,9 +10,9 @@ import type { LessonTimelineItem, RememberState } from "@/lib/api";
 interface TimelinePanelProps {
   timeline: LessonTimelineItem[];
   rememberState: RememberState;
-  onExplore: (id: string) => Promise<void>;
-  onMatchDone: (isCorrect: boolean, el?: HTMLElement | null) => Promise<{ points_delta: number }>;
-  onOrderDone: (isCorrect: boolean, el?: HTMLElement | null) => Promise<{ points_delta: number }>;
+  onExplore: (id: string) => void | Promise<void>;
+  onMatchDone: (isCorrect: boolean, el?: HTMLElement | null) => { points_delta: number };
+  onOrderDone: (isCorrect: boolean, el?: HTMLElement | null) => { points_delta: number };
   onNextStage?: () => void;
 }
 
@@ -166,7 +166,7 @@ export function TimelinePanel({
                       key={ev.id}
                       type="button"
                       disabled={done || !selYearId}
-                      onClick={async (e) => {
+                      onClick={(e) => {
                         if (!selYearId) return;
                         if (selYearId === ev.id) {
                           const next = new Set(matchedIds);
@@ -174,7 +174,7 @@ export function TimelinePanel({
                           setMatchedIds(next);
                           setSelYearId(null);
                           if (next.size === gameSet.length) {
-                            const res = await onMatchDone(true, e.currentTarget);
+                            const res = onMatchDone(true, e.currentTarget);
                             setMatchResult({
                               ok: true,
                               msg: `All dates matched! ${res.points_delta > 0 ? `+${res.points_delta} pts` : ""}`,
@@ -184,7 +184,7 @@ export function TimelinePanel({
                           }
                         } else {
                           setMatchShake((k) => k + 1);
-                          await onMatchDone(false);
+                          onMatchDone(false);
                           setMatchResult({ ok: false, msg: "Not a match — pick the right year." });
                         }
                       }}
@@ -308,9 +308,9 @@ export function TimelinePanel({
             {picks.length === gameSet.length && !orderResult && (
               <button
                 type="button"
-                onClick={async (e) => {
+                onClick={(e) => {
                   const ok = gameSet.every((g, idx) => picks[idx] === g.id);
-                  const res = await onOrderDone(ok, e.currentTarget);
+                  const res = onOrderDone(ok, e.currentTarget);
                   setOrderResult({ ok, delta: res.points_delta });
                   if (!ok) setOrderShake((k) => k + 1);
                 }}

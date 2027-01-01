@@ -20,7 +20,7 @@ interface OneMarkPanelProps {
   match: LessonMatch[];
   studiedFirst: boolean;
   practiceState: PracticeState;
-  onMarkStudied: () => Promise<void>;
+  onMarkStudied: () => void | Promise<void>;
   onAnswer: (
     payload: {
       question_id: string;
@@ -29,7 +29,7 @@ interface OneMarkPanelProps {
       is_correct: boolean;
     },
     triggerEl?: HTMLElement | null,
-  ) => Promise<{ points_delta: number }>;
+  ) => { points_delta: number };
   onNextStage?: () => void;
 }
 
@@ -253,7 +253,7 @@ export function OneMarkPanel({
     }
   }
 
-  async function handleOptionTap(option: string, el: HTMLButtonElement) {
+  function handleOptionTap(option: string, el: HTMLButtonElement) {
     if (!currentSingle || feedback) return;
     let isCorrect = false;
     if (currentSingle.type === "choice") {
@@ -262,7 +262,7 @@ export function OneMarkPanel({
       const accepted = [currentSingle.answer, ...currentSingle.accepted];
       isCorrect = accepted.some((a) => a.trim().toLowerCase() === option.trim().toLowerCase());
     }
-    const res = await onAnswer(
+    const res = onAnswer(
       {
         question_id: currentSingle.id,
         kind: currentSingle.kind,
@@ -278,12 +278,12 @@ export function OneMarkPanel({
     }
   }
 
-  async function handleMatchRightTap(rightText: string, el: HTMLButtonElement) {
+  function handleMatchRightTap(rightText: string, el: HTMLButtonElement) {
     if (!currentStep || currentStep.kind !== "match_group" || !selectedLeftId) return;
     const mItem = currentStep.items.find((m) => m.id === selectedLeftId);
     if (!mItem) return;
     const isCorrect = rightText === mItem.right;
-    const res = await onAnswer(
+    const res = onAnswer(
       {
         question_id: mItem.id,
         kind: "match",
@@ -412,7 +412,7 @@ export function OneMarkPanel({
 
             <button
               type="button"
-              onClick={async () => {
+              onClick={() => {
                 if (reads < 2) {
                   setReadCounts((prev) => ({
                     ...prev,
@@ -425,7 +425,7 @@ export function OneMarkPanel({
                   setStudyIdx(studyIdx + 1);
                 } else {
                   if (!studiedFirst) {
-                    await onMarkStudied();
+                    void onMarkStudied();
                   }
                   resetPracticeTransient();
                   setPracticeStepIdx(0);
@@ -532,7 +532,7 @@ export function OneMarkPanel({
                     key={opt}
                     type="button"
                     disabled={Boolean(feedback)}
-                    onClick={(e) => void handleOptionTap(opt, e.currentTarget)}
+                    onClick={(e) => handleOptionTap(opt, e.currentTarget)}
                     className={`flex min-h-14 cursor-pointer items-center justify-between rounded-xl border p-4 text-left text-sm font-semibold transition-colors ${cls}`}
                   >
                     <span>{opt}</span>
@@ -702,7 +702,7 @@ export function OneMarkPanel({
                         key={r.id}
                         type="button"
                         disabled={alreadyUsed || !selectedLeftId}
-                        onClick={(e) => void handleMatchRightTap(r.right, e.currentTarget)}
+                        onClick={(e) => handleMatchRightTap(r.right, e.currentTarget)}
                         className={`w-full cursor-pointer rounded-xl border p-4 text-left text-sm font-semibold transition-colors ${
                           alreadyUsed
                             ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]"

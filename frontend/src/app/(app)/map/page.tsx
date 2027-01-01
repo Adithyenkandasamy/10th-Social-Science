@@ -14,13 +14,28 @@ import {
   type MapSummary,
 } from "@/lib/api";
 
+interface QueuedMapCheck {
+  mapId: MapId;
+  payload: { action: "learn" | "test"; place_id: string; tapped_id?: string };
+  animated: boolean;
+  triggerEl?: HTMLElement | null;
+}
+
 export default function MapsWorkspacePage() {
-  const { setPointsDirect, awardPointsAnimation } = useAuth();
+  const { points, setPointsDirect, awardPointsAnimation } = useAuth();
   const [summaries, setSummaries] = React.useState<MapSummary[]>([]);
   const [activeMapId, setActiveMapId] = React.useState<MapId>("world");
   const [detail, setDetail] = React.useState<MapDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+
+  const detailRef = React.useRef<MapDetail | null>(null);
+  const pointsRef = React.useRef(points);
+  pointsRef.current = points;
+  const activeMapRef = React.useRef<MapId>(activeMapId);
+  activeMapRef.current = activeMapId;
+  const mapQueueRef = React.useRef<QueuedMapCheck[]>([]);
+  const mapFlushingRef = React.useRef(false);
 
   React.useEffect(() => {
     fetchMapsList()
@@ -28,14 +43,64 @@ export default function MapsWorkspacePage() {
       .catch(() => {});
   }, []);
 
+  async function flushMapQueue() {
+    if (mapFlushingRef.current || mapQueueRef.current.length === 0) return;
+    mapFlushingRef.current = true;
+    try {
+      while (mapQueueRef.current.length > 0) {
+        const head = mapQueueRef.current[0];
+        const res = await checkMapPlace(head.mapId, head.payload);
+        mapQueueRef.current.shift();
+        if (!head.animated && res.points_delta > 0) {
+          awardPointsAnimation(res.points_delta, head.triggerEl);
+        }
+        const remainingForMap = mapQueueRef.current.some((q) => q.mapId === head.mapId);
+        if (!remainingForMap) {
+          if (activeMapRef.current === head.mapId) {
+            setDetail((prev) => {
+              if (!prev || prev.id !== head.mapId) return prev;
+              const updated = { ...prev, progress: res.progress };
+              detailRef.current = updated;
+              return updated;
+            });
+          }
+          setSummaries((prev) =>
+            prev.map((s) =>
+              s.id === head.mapId
+                ? {
+                    ...s,
+                    learned_count: res.progress.learned_ids.length,
+                    tested_count: res.progress.correct_ids.length,
+                  }
+                : s,
+            ),
+          );
+        }
+        if (mapQueueRef.current.length === 0) {
+          setPointsDirect(res.user_points);
+        }
+      }
+    } catch {
+      // Clear failed head or stop flushing cleanly; optimistic UI stays responsive
+      mapQueueRef.current.shift();
+    } finally {
+      mapFlushingRef.current = false;
+      if (mapQueueRef.current.length > 0) {
+        void flushMapQueue();
+      }
+    }
+  }
+
   const loadMap = React.useCallback((mapId: MapId) => {
     setLoading(true);
     setError(null);
     return fetchMapDetail(mapId)
       .then((d) => {
+        detailRef.current = d;
         setDetail(d);
       })
       .catch((err) => {
+        detailRef.current = null;
         setDetail(null);
         setError(err instanceof Error ? err.message : "Could not load map.");
       })
@@ -50,10 +115,14 @@ export default function MapsWorkspacePage() {
     setError(null);
     fetchMapDetail(activeMapId)
       .then((d) => {
-        if (active) setDetail(d);
+        if (active) {
+          detailRef.current = d;
+          setDetail(d);
+        }
       })
       .catch((err) => {
         if (active) {
+          detailRef.current = null;
           setDetail(null);
           setError(err instanceof Error ? err.message : "Could not load map.");
         }
@@ -131,37 +200,74 @@ export default function MapsWorkspacePage() {
           mapDetail={detail}
           learnedIds={detail.progress.learned_ids}
           correctIds={detail.progress.correct_ids}
-          onLearnPin={async (place: MapPlace) => {
-            const res = await checkMapPlace(activeMapId, {
-              action: "learn",
-              place_id: place.id,
+          onLearnPin={(place: MapPlace) => {
+            const cur = detailRef.current;
+            if (cur && !cur.progress.learned_ids.includes(place.id)) {
+              const nextLearned = [...cur.progress.learned_ids, place.id];
+              const nextDetail = {
+                ...cur,
+                progress: { ...cur.progress, learned_ids: nextLearned },
+              };
+              detailRef.current = nextDetail;
+              setDetail(nextDetail);
+              setSummaries((prev) =>
+                prev.map((s) =>
+                  s.id === activeMapId ? { ...s, learned_count: nextLearned.length } : s,
+                ),
+              );
+            }
+            mapQueueRef.current.push({
+              mapId: activeMapId,
+              payload: { action: "learn", place_id: place.id },
+              animated: false,
             });
-            setDetail((prev) => (prev ? { ...prev, progress: res.progress } : prev));
-            setSummaries((prev) =>
-              prev.map((s) =>
-                s.id === activeMapId
-                  ? { ...s, learned_count: res.progress.learned_ids.length }
-                  : s,
-              ),
-            );
+            void flushMapQueue();
           }}
-          onTestPin={async (place: MapPlace, tapped: MapPlace, el) => {
-            const res = await checkMapPlace(activeMapId, {
-              action: "test",
-              place_id: place.id,
-              tapped_id: tapped.id,
+          onTestPin={(place: MapPlace, tapped: MapPlace, el) => {
+            const ok = place.id === tapped.id;
+            const cur = detailRef.current;
+            let optimisticDelta = 0;
+            if (cur) {
+              const prior = Number(cur.progress.attempts[place.id] ?? 0);
+              const alreadyCorrect = cur.progress.correct_ids.includes(place.id);
+              if (ok && !alreadyCorrect) {
+                optimisticDelta = prior === 0 ? 10 : 5;
+              }
+              const nextAttempts = { ...cur.progress.attempts, [place.id]: prior + 1 };
+              const nextCorrect =
+                ok && !alreadyCorrect
+                  ? [...cur.progress.correct_ids, place.id]
+                  : cur.progress.correct_ids;
+              const nextDetail = {
+                ...cur,
+                progress: {
+                  ...cur.progress,
+                  attempts: nextAttempts,
+                  correct_ids: nextCorrect,
+                },
+              };
+              detailRef.current = nextDetail;
+              setDetail(nextDetail);
+              setSummaries((prev) =>
+                prev.map((s) =>
+                  s.id === activeMapId ? { ...s, tested_count: nextCorrect.length } : s,
+                ),
+              );
+              if (optimisticDelta > 0) {
+                const nextPts = pointsRef.current + optimisticDelta;
+                pointsRef.current = nextPts;
+                setPointsDirect(nextPts);
+                awardPointsAnimation(optimisticDelta, el);
+              }
+            }
+            mapQueueRef.current.push({
+              mapId: activeMapId,
+              payload: { action: "test", place_id: place.id, tapped_id: tapped.id },
+              animated: optimisticDelta > 0,
+              triggerEl: el,
             });
-            setDetail((prev) => (prev ? { ...prev, progress: res.progress } : prev));
-            setPointsDirect(res.user_points);
-            if (res.points_delta > 0) awardPointsAnimation(res.points_delta, el);
-            setSummaries((prev) =>
-              prev.map((s) =>
-                s.id === activeMapId
-                  ? { ...s, tested_count: res.progress.correct_ids.length }
-                  : s,
-              ),
-            );
-            return { correct: res.correct, points_delta: res.points_delta };
+            void flushMapQueue();
+            return { correct: ok, points_delta: optimisticDelta };
           }}
         />
       )}

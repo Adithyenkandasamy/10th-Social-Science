@@ -1492,6 +1492,7 @@ def _build_full_lesson_pool(lesson_data: dict, slug: str, lesson_number: int) ->
             "items": [],
             "options": opts,
             "answer": ans,
+            "accepted": [str(a) for a in (item.get("accepted") or []) if isinstance(a, str) and a.strip()],
             "explanation": item.get("explanation", ""),
             "page": int(item.get("page", 0)),
             "subject": slug,
@@ -1672,11 +1673,15 @@ def start_random_test(
                 items=list(q.get("items", [])),
                 options=opts,
                 page=int(q.get("page", 0)),
+                correct_answer=q["answer"],
+                accepted=list(q.get("accepted", [])),
+                explanation=q.get("explanation", ""),
             )
         )
         session_answers[q["id"]] = {
             "prompt": q["prompt"],
             "answer": q["answer"],
+            "accepted": list(q.get("accepted", [])),
             "explanation": q.get("explanation", ""),
             "subject": q["subject"],
             "lesson_number": q["lesson_number"],
@@ -1775,7 +1780,11 @@ def submit_random_test(
 
         chosen = chosen_map.get(qid, "")
         correct_ans = str(meta["answer"])
-        is_ok = chosen == correct_ans
+        accepted_list = [correct_ans, *(str(a) for a in (meta.get("accepted") or []) if a)]
+        norm_chosen = chosen.strip().lower()
+        is_ok = (chosen == correct_ans) or (
+            bool(norm_chosen) and any(a.strip().lower() == norm_chosen for a in accepted_list if a)
+        )
         if is_ok:
             score += 1
 
